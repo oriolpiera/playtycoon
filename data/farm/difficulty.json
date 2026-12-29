@@ -1,0 +1,27 @@
+{
+  "max_difficulty": 6,
+  "daily_difficulty": 4,
+  "tick_ms": 100,
+  "starting_money": 30,
+  "starting_chickens": 1,
+  "starting_feed": 10,
+  "egg_value": 10,
+  "feed_bag_size": 10,
+  "feed_bag_cost": 8,
+  "feed_restock_at": 2,
+  "tray_capacity": 6,
+  "farmer_ticks": 2,
+  "seller_ticks": 10,
+  "chicken_cost_growth": 1.25,
+  "coop_upgrade_chickens": 2,
+  "coop_upgrade_slots": 2,
+  "coop_upgrade_tray": 2,
+  "difficulties": [
+    { "level": 1, "lay_ticks": 50, "coop_capacity": 4, "chicken_base_cost": 25, "max_chickens": 3, "farmer_cost": 35, "seller_cost": 50, "coop_upgrade_costs": [40, 70], "goal_coins": 100, "par_min_ticks": 200, "par_max_ticks": 500 },
+    { "level": 2, "lay_ticks": 45, "coop_capacity": 4, "chicken_base_cost": 25, "max_chickens": 4, "farmer_cost": 45, "seller_cost": 60, "coop_upgrade_costs": [50, 100], "goal_coins": 400, "par_min_ticks": 450, "par_max_ticks": 850 },
+    { "level": 3, "lay_ticks": 40, "coop_capacity": 5, "chicken_base_cost": 26, "max_chickens": 6, "farmer_cost": 55, "seller_cost": 75, "coop_upgrade_costs": [80, 150], "goal_coins": 800, "par_min_ticks": 600, "par_max_ticks": 950 },
+    { "level": 4, "lay_ticks": 35, "coop_capacity": 5, "chicken_base_cost": 28, "max_chickens": 7, "farmer_cost": 65, "seller_cost": 85, "coop_upgrade_costs": [100, 190], "goal_coins": 1700, "par_min_ticks": 850, "par_max_ticks": 1250 },
+    { "level": 5, "lay_ticks": 30, "coop_capacity": 5, "chicken_base_cost": 30, "max_chickens": 8, "farmer_cost": 75, "seller_cost": 100, "coop_upgrade_costs": [130, 240], "goal_coins": 3400, "par_min_ticks": 1100, "par_max_ticks": 1600 },
+    { "level": 6, "lay_ticks": 25, "coop_capacity": 6, "chicken_base_cost": 32, "max_chickens": 9, "farmer_cost": 85, "seller_cost": 120, "coop_upgrade_costs": [160, 300], "goal_coins": 6000, "par_min_ticks": 1350, "par_max_ticks": 2000 }
+  ]
+}

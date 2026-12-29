@@ -1,0 +1,34 @@
+# Godot 4
+.godot/
+.nomedia
+.import/
+/android/
+
+# Mono / exports
+~*.dll
+.mono/
+mono_crash.*.json
+export.cfg
+export_credentials.cfg
+
+# Exports / builds
+/build/
+*.exe
+*.apk
+*.aab
+*.pck
+
+# Signing material (never commit)
+*.jks
+*.keystore
+export_credentials.cfg
+
+# Translations (auto-generated)
+*.translation
+
+# OS / editor
+.DS_Store
+*.tmp
+
+# Godot UID cache sidecar files
+*.uid

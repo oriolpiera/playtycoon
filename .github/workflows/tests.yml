@@ -1,0 +1,247 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8-stable"
+
+jobs:
+  headless-tests:
+    name: Headless tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Cache Godot binary
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Install Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -sSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          rm -rf /tmp/godot_dl && mkdir -p /tmp/godot_dl
+          unzip -q /tmp/godot.zip -d /tmp/godot_dl
+          install -m 755 "/tmp/godot_dl/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Expose Godot on PATH (cache hit)
+        if: steps.godot-cache.outputs.cache-hit == 'true'
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Import project
+        run: |
+          set -euo pipefail
+          godot --version
+          godot --headless --path . --import
+
+      - name: Run pure generator tests
+        run: |
+          set -uo pipefail
+          results="$RUNNER_TEMP/test-results"
+          mkdir -p "$results/generators"
+          shopt -s nullglob
+          tests=(tests/test_*.gd)
+          if [ ${#tests[@]} -eq 0 ]; then
+            echo "::error::No generator tests found"
+            exit 1
+          fi
+          failed=0
+          for t in "${tests[@]}"; do
+            name="$(basename "$t" .gd)"
+            echo "::group::$t"
+            godot --headless --path . -s "$t" 2>&1 | tee "$results/generators/$name.log"
+            status=${PIPESTATUS[0]}
+            echo "$status" > "$results/generators/$name.status"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::$t failed (exit $status)"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Run scene smoke tests
+        run: |
+          set -uo pipefail
+          results="$RUNNER_TEMP/test-results"
+          mkdir -p "$results/smoke"
+          shopt -s nullglob
+          tests=(tests/smoke_*.tscn)
+          if [ ${#tests[@]} -eq 0 ]; then
+            echo "::error::No smoke tests found"
+            exit 1
+          fi
+          failed=0
+          for s in "${tests[@]}"; do
+            name="$(basename "$s" .tscn)"
+            echo "::group::$s"
+            godot --headless --path . "$s" 2>&1 | tee "$results/smoke/$name.log"
+            status=${PIPESTATUS[0]}
+            echo "$status" > "$results/smoke/$name.status"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::$s failed (exit $status)"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Comment test summary
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          comment="$RUNNER_TEMP/test-comment.md"
+          python3 - "$comment" <<'PY'
+          import glob
+          import os
+          import re
+          import sys
+
+          comment_path = sys.argv[1]
+          results_dir = os.path.join(os.environ["RUNNER_TEMP"], "test-results")
+          run_url = "%s/%s/actions/runs/%s" % (
+              os.environ["GITHUB_SERVER_URL"],
+              os.environ["GITHUB_REPOSITORY"],
+              os.environ["GITHUB_RUN_ID"],
+          )
+          sha = os.environ.get("GITHUB_SHA", "")[:7]
+
+
+          def load(kind):
+              rows = []
+              for log in sorted(glob.glob(os.path.join(results_dir, kind, "*.log"))):
+                  name = os.path.splitext(os.path.basename(log))[0]
+                  text = open(log, errors="replace").read()
+                  status_file = log[:-4] + ".status"
+                  status = 1
+                  if os.path.exists(status_file):
+                      try:
+                          status = int(open(status_file).read().strip())
+                      except ValueError:
+                          status = 1
+                  checks = None
+                  failures = None
+                  if kind == "generators":
+                      matches = re.findall(r"(\d+) checks, (\d+) failures", text)
+                      if matches:
+                          checks, failures = int(matches[-1][0]), int(matches[-1][1])
+                  passed = status == 0 and (failures is None or failures == 0)
+                  rows.append({
+                      "name": name,
+                      "passed": passed,
+                      "checks": checks,
+                      "failures": failures,
+                  })
+              return rows
+
+
+          generators = load("generators")
+          smoke = load("smoke")
+          all_rows = generators + smoke
+          total_suites = len(all_rows)
+          passed_suites = sum(1 for r in all_rows if r["passed"])
+          checks = sum((r["checks"] or 0) for r in generators)
+          failures = sum((r["failures"] or 0) for r in generators)
+          checks_passed = checks - failures
+          smoke_passed = sum(1 for r in smoke if r["passed"])
+
+          if total_suites == 0:
+              icon = "⚠️"
+              headline = "Tests did not run"
+              detail = "No test results were produced (checkout, Godot setup or import failed). See the run logs."
+          elif passed_suites < total_suites:
+              icon = "❌"
+              headline = "Tests failed — %d/%d suites passed" % (passed_suites, total_suites)
+              detail = "%s generator checks passed, %s failed; %d/%d smoke suites passed." % (
+                  format(checks_passed, ","),
+                  format(failures, ","),
+                  smoke_passed,
+                  len(smoke),
+              )
+          else:
+              icon = "✅"
+              headline = "Tests passed — %d/%d suites" % (passed_suites, total_suites)
+              detail = "**%s generator checks passed** (%d suites) and **%d/%d smoke suites passed** — 0 failures." % (
+                  format(checks_passed, ","),
+                  len(generators),
+                  smoke_passed,
+                  len(smoke),
+              )
+
+          lines = [
+              "<!-- playtycoon-tests -->",
+              "### %s %s" % (icon, headline),
+              "",
+              detail,
+              "",
+              "| Suite | Kind | Result | Checks |",
+              "|---|---|---|---|",
+          ]
+          for r in generators:
+              result = "✅ pass" if r["passed"] else "❌ fail"
+              count = "—"
+              if r["checks"] is not None:
+                  count = "%s passed" % format(r["checks"] - (r["failures"] or 0), ",")
+                  if r["failures"]:
+                      count += ", %s failed" % format(r["failures"], ",")
+              lines.append("| `%s` | generator | %s | %s |" % (r["name"], result, count))
+          for r in smoke:
+              result = "✅ pass" if r["passed"] else "❌ fail"
+              lines.append("| `%s` | smoke | %s | — |" % (r["name"], result))
+          lines += ["", "<sub>Run: [%s](%s)</sub>" % (sha, run_url), ""]
+
+          body = "\n".join(lines)
+          with open(comment_path, "w") as f:
+              f.write(body)
+          PY
+
+          cat "$comment" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${GITHUB_EVENT_NAME:-}" != "pull_request" ] || [ -z "${PR_NUMBER:-}" ]; then
+            echo "Not a pull request event; PR comment skipped."
+            exit 0
+          fi
+
+          existing_id="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- playtycoon-tests -->"))) | .id' \
+            2>/dev/null | tail -n 1 || true)"
+          payload="$(jq -Rs '{body: .}' "$comment")"
+
+          if [ -n "$existing_id" ]; then
+            if printf '%s' "$payload" | gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing_id}" --input - > /dev/null; then
+              echo "Updated PR comment ${existing_id}."
+            else
+              echo "::warning::Could not update PR comment (token may be read-only for fork PRs)."
+            fi
+          else
+            if printf '%s' "$payload" | gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --input - > /dev/null; then
+              echo "Created PR comment."
+            else
+              echo "::warning::Could not create PR comment (token may be read-only for fork PRs)."
+            fi
+          fi

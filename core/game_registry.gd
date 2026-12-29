@@ -1,0 +1,84 @@
+class_name GameRegistry
+extends RefCounted
+## Catalogue of playable games: ids, display titles, scenes, practice difficulty,
+## and per-game difficulty limits read from data/<game_id>/difficulty.json.
+
+const GAMES := {
+	"farm": {
+		"title": "FARM TYCOON",
+		"scene": "res://games/farm/farm_game.tscn",
+		"practice_difficulty": 3,
+	},
+}
+
+static var _configs: Dictionary = {}
+
+
+static func _config_for(game_id: String) -> Dictionary:
+	if _configs.has(game_id):
+		return _configs[game_id]
+	var path := "res://data/%s/difficulty.json" % game_id
+	var cfg: Dictionary = {}
+	if FileAccess.file_exists(path):
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f != null:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			if parsed is Dictionary:
+				cfg = parsed
+	_configs[game_id] = cfg
+	return cfg
+
+
+static func ids() -> Array:
+	var out: Array = GAMES.keys()
+	out.sort()
+	return out
+
+
+static func has_game(game_id: String) -> bool:
+	return GAMES.has(game_id)
+
+
+static func get_game(game_id: String) -> Dictionary:
+	return GAMES.get(game_id, {})
+
+
+static func scene_path(game_id: String) -> String:
+	return str(GAMES.get(game_id, {}).get("scene", ""))
+
+
+static func title(game_id: String) -> String:
+	return str(GAMES.get(game_id, {}).get("title", game_id))
+
+
+static func practice_difficulty(game_id: String) -> int:
+	return int(GAMES.get(game_id, {}).get("practice_difficulty", 1))
+
+
+static func max_difficulty(game_id: String) -> int:
+	var cfg := _config_for(game_id)
+	return maxi(1, int(cfg.get("max_difficulty", 1)))
+
+
+static func daily_difficulty(game_id: String) -> int:
+	var cfg := _config_for(game_id)
+	return clampi(int(cfg.get("daily_difficulty", 1)), 1, max_difficulty(game_id))
+
+
+## level_override == 0 means "use the game's defaults" (daily or practice).
+## Any override is clamped to the game's max difficulty.
+static func resolve_difficulty(game_id: String, mode: String, level_override: int) -> int:
+	var mx := max_difficulty(game_id)
+	if level_override > 0:
+		return clampi(level_override, 1, mx)
+	if mode == "daily":
+		return daily_difficulty(game_id)
+	return clampi(practice_difficulty(game_id), 1, mx)
+
+
+## Highest difficulty across all games (for the global selector).
+static func global_max_difficulty() -> int:
+	var mx := 1
+	for gid in ids():
+		mx = maxi(mx, max_difficulty(str(gid)))
+	return mx
