@@ -12,13 +12,8 @@ const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
 const FEED_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
 const COOP_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const TROUGH_CENTER := Vector2(640.0, 540.0)
-const SIGN_X := 930.0
-const CHICKEN_SIGN_CENTER := Vector2(930.0, 470.0)
-const COOP_SIGN_CENTER := Vector2(930.0, 600.0)
-const FARMHAND_SIGN_CENTER := Vector2(930.0, 726.0)
-const COLLECTOR_SIGN_CENTER := Vector2(930.0, 850.0)
-const SELLER_SIGN_CENTER := Vector2(930.0, 974.0)
 const STALL_CENTER := Vector2(840.0, 1395.0)
+const PAD_SIZE := Vector2(140.0, 74.0)
 const FIELD_RECT := Rect2(74.0, 1002.0, 440.0, 520.0)
 const PLOT_COUNT := 9
 const PLOT_COLS := 3
@@ -31,6 +26,8 @@ var plot_timers: Array = []
 var wheat_regrow_ticks := 20
 var feed_shown := 0
 var seller_hired := false
+var pads: Array = []
+var _pads_sig := ""
 
 
 func configure(p_coop_level: int, p_nest_count: int, p_plot_timers: Array, p_feed: int, p_regrow_ticks: int) -> void:
@@ -68,8 +65,16 @@ func set_seller(value: bool) -> void:
 	queue_redraw()
 
 
-static func sign_label_rect(center: Vector2) -> Rect2:
-	return Rect2(center.x - 118.0, center.y - 78.0, 236.0, 36.0)
+## In-world purchase pads: `[{"id": String, "center": Vector2, "affordable": bool}]`.
+func set_pads(new_pads: Array) -> void:
+	var sig := ""
+	for p in new_pads:
+		sig += "%s:%.0f:%.0f:%d;" % [str(p["id"]), (p["center"] as Vector2).x, (p["center"] as Vector2).y, 1 if bool(p["affordable"]) else 0]
+	if sig == _pads_sig:
+		return
+	_pads_sig = sig
+	pads = new_pads.duplicate(true)
+	queue_redraw()
 
 
 func plot_center(i: int) -> Vector2:
@@ -108,15 +113,10 @@ func _draw() -> void:
 	_draw_paths()
 	_draw_barn()
 	_draw_trough()
-	_draw_sign(CHICKEN_SIGN_CENTER, "chicken")
-	_draw_sign(COOP_SIGN_CENTER, "coop")
-	_draw_sign(FARMHAND_SIGN_CENTER, "farmhand")
-	_draw_sign(COLLECTOR_SIGN_CENTER, "collector")
-	_draw_sign(SELLER_SIGN_CENTER, "seller")
-	_draw_label_pills()
 	_draw_nests()
 	_draw_field()
 	_draw_stall()
+	_draw_pads()
 	_draw_stat_pills()
 
 
@@ -138,13 +138,6 @@ func _draw_playfield() -> void:
 		var fy2: float = rect.position.y + rect.size.y - 36.0 - float((i * 53) % 70)
 		draw_line(Vector2(fx + 30.0, fy2), Vector2(fx + 24.0, fy2 - 11.0), Color(0.15, 0.42, 0.22, 0.45), 4.0, true)
 		draw_line(Vector2(fx + 30.0, fy2), Vector2(fx + 36.0, fy2 - 11.0), Color(0.15, 0.42, 0.22, 0.45), 4.0, true)
-
-
-func _draw_label_pills() -> void:
-	# Backing pills behind the signpost labels (keep text readable over posts).
-	for center in [CHICKEN_SIGN_CENTER, COOP_SIGN_CENTER, FARMHAND_SIGN_CENTER, COLLECTOR_SIGN_CENTER, SELLER_SIGN_CENTER]:
-		var r: Rect2 = sign_label_rect(center)
-		Style.glossy_pill(self, r, r.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
 
 
 func _draw_paths() -> void:
@@ -232,51 +225,39 @@ func _draw_trough() -> void:
 			draw_circle(Vector2(gx, c.y + 6.0 - ry * 0.35), 4.5, Color("#ffe28a"))
 
 
-func _draw_sign(center: Vector2, kind: String) -> void:
-	var post := Rect2(center.x - 9.0, center.y - 4.0, 18.0, 90.0)
-	Style.gradient_round_rect(self, post.grow(3.0), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, post, 6.0, Color("#d39a5a"), Color("#9a6633"), 4)
-	var board := Rect2(center.x - 70.0, center.y - 38.0, 140.0, 76.0)
-	Style.gradient_round_rect(self, Rect2(board.position + Vector2(0.0, 6.0), board.size), 16.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.20), 6)
-	Style.gradient_round_rect(self, board, 16.0, Color("#fff3d9"), Color("#e6cfa2"), 6)
-	Style.outline_round_rect(self, board, 16.0, Style.OUTLINE_DEEP, 5.0, 6)
-	var c := center + Vector2(0.0, 4.0)
-	match kind:
-		"chicken":
-			# Little chicken head: white circle, red comb, orange beak.
-			draw_circle(c + Vector2(0.0, 0.0), 23.0, Style.OUTLINE_DEEP)
-			Style.gradient_circle(self, c, 19.0, Color("#fffdf5"), Color("#efe5cf"))
-			for cc in [Vector2(-10.0, -20.0), Vector2(0.0, -24.0), Vector2(10.0, -20.0)]:
-				draw_circle(c + cc, 7.0, Style.OUTLINE_DEEP)
-				draw_circle(c + cc, 5.0, Color("#ff4d5e"))
-			draw_colored_polygon(PackedVector2Array([c + Vector2(16.0, -2.0), c + Vector2(34.0, 4.0), c + Vector2(16.0, 10.0)]), Color("#ffb02e"))
-			draw_circle(c + Vector2(4.0, -3.0), 3.5, Style.OUTLINE_DEEP)
-			draw_circle(c + Vector2(7.0, 12.0), 5.0, Color("#ff4d5e"))
-		"coop":
-			draw_colored_polygon(PackedVector2Array([Vector2(c.x - 30.0, c.y - 2.0), Vector2(c.x, c.y - 28.0), Vector2(c.x + 30.0, c.y - 2.0)]), Style.OUTLINE_DEEP)
-			draw_colored_polygon(PackedVector2Array([Vector2(c.x - 24.0, c.y - 3.0), Vector2(c.x, c.y - 22.0), Vector2(c.x + 24.0, c.y - 3.0)]), Color("#c2473c"))
-			var body := Rect2(c.x - 21.0, c.y - 3.0, 42.0, 26.0)
-			Style.gradient_round_rect(self, body.grow(3.5), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-			Style.gradient_round_rect(self, body, 6.0, Color("#e2564a"), Color("#b23a32"), 4)
-			Style.gradient_round_rect(self, Rect2(c.x - 7.0, c.y + 5.0, 14.0, 18.0), 4.0, Color("#5c2413"), Color("#3d170b"), 4)
-		"farmhand":
-			# Golden wheat sheaf.
-			for sx in [-14.0, 0.0, 14.0]:
-				draw_line(c + Vector2(sx * 0.4, 26.0), c + Vector2(sx, -22.0), Color("#b98a2c"), 5.0, true)
-				var head := Rect2(c.x + sx - 7.0, c.y - 32.0, 14.0, 24.0)
-				Style.gradient_round_rect(self, head.grow(3.0), 8.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
-				Style.gradient_round_rect(self, head, 8.0, Color("#ffe06a"), Color("#e0a52a"), 6)
-		"collector":
-			# Egg resting in a small straw nest.
-			_outlined_ellipse(c + Vector2(0.0, 18.0), Vector2(30.0, 9.0), Color("#b9853c"), 3.0)
-			_outlined_ellipse(c + Vector2(0.0, -4.0), Vector2(15.0, 20.0), Color("#fffdf4"), 3.5)
-			Style.fill_ellipse(self, c + Vector2(-5.0, -10.0), Vector2(4.0, 6.0), Color(1, 1, 1, 0.85))
-		_:
-			# Seller: gold coin.
-			draw_circle(c, 26.0, Style.OUTLINE_DEEP)
-			Style.gradient_circle(self, c, 22.0, Color("#ffe27a"), Color("#e8a318"))
-			draw_arc(c, 13.0, 0.0, TAU, 20, Color("#b8780d"), 4.0, true)
-			Style.fill_ellipse(self, c + Vector2(-6.0, -7.0), Vector2(6.0, 4.0), Color(1, 1, 1, 0.6))
+func _draw_pads() -> void:
+	for p in pads:
+		var c: Vector2 = p["center"]
+		var enabled := bool(p["affordable"])
+		var half := PAD_SIZE * 0.5
+		# Drop shadow on the ground.
+		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 8.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.24), 8)
+		if enabled:
+			Style.outline_round_rect(self, Rect2(c.x - half.x - 6.0, c.y - half.y - 6.0, PAD_SIZE.x + 12.0, PAD_SIZE.y + 12.0), 22.0, Color(0.45, 0.75, 1.0, 0.28), 6.0, 8)
+		var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
+		var bottom := Color("#1f74e8") if enabled else Color("#234f96")
+		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
+		Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
+		var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
+		Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
+		Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.28), Color(1, 1, 1, 0.02), 4)
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
+				draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
+				draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		# Down arrow above the pad.
+		var ac := Vector2(c.x, c.y - half.y - 22.0)
+		var arrow := PackedVector2Array([
+			ac + Vector2(-26.0, -20.0), ac + Vector2(26.0, -20.0), ac + Vector2(0.0, 6.0),
+		])
+		var arrow_out := PackedVector2Array()
+		for pt in arrow:
+			arrow_out.append(ac + Vector2(0.0, -9.0) + (pt - ac) * 1.18)
+		draw_colored_polygon(arrow_out, Style.OUTLINE_DEEP)
+		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
+		if enabled:
+			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
 
 
 func _draw_nests() -> void:

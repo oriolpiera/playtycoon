@@ -16,13 +16,18 @@ Drive the farmer with the **virtual joystick** (press and drag anywhere below th
 - Drop carried eggs in the **crate at the market stall**. A **queue of customers** walks
   in from the right and waits in line; serving them pays the egg price (reaching the coin
   goal wins).
-- Walk into the **signposts** to buy chickens (`BUY CHICKEN`) and upgrade the coop
-  (`UPGRADE COOP`): each coop tier adds nests, chicken room and a barn wing.
-- **Hire helpers** at the signposts (one purchase per entry):
-  - `HIRE FARMHAND` - automates wheat: harvests ripe plots and fills the feed bin.
-  - `HIRE COLLECTOR` - picks eggs from the nests and delivers them to the stall crate.
-  - `HIRE SELLER` - stands behind the stall counter and serves the customer queue
-    automatically from the crate.
+- **In-world purchase pads**: free upgrade spots show a blue pad with a down arrow and
+  its name + price right where the upgrade will happen (walk onto it to buy; one
+  purchase per entry; the pad disappears once bought):
+  - `CHICKEN` pad by the barn buys the next chicken up to the coop cap;
+  - `COOP` pad marks the next barn wing spot and buys the next coop tier (nests, chicken
+    room and the actual wing art appear where the pad was);
+  - `FARMHAND` pad by the wheat field hires the feed worker: automates wheat (harvests
+    ripe plots and fills the feed bin);
+  - `COLLECTOR` pad by the nests hires the egg worker: picks eggs and delivers them to
+    the stall crate;
+  - `SELLER` pad by the market stall hires the vendor: stands behind the counter and
+    serves the customer queue automatically from the crate.
 
 Daily seeds, practice mode, difficulty menu (1–6, daily default 4, practice default 3),
 win overlay, streak and saves reuse the shared shell. Level economy (goal, prices, coop

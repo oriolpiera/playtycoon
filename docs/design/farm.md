@@ -330,17 +330,24 @@ pressing action buttons.
   standing at the stall (every `PLAYER_SERVE_TICKS`); unfilled queue slots stop new
   arrivals until the line drains, so a full queue is the visible sign that the stall
   needs a seller.
-- **Signposts** (edge-triggered: one purchase per entry, leave and re-enter to repeat):
-  - chicken sign buys the next chicken for `chicken_costs[chickens]` up to the coop cap;
-  - coop sign buys the next coop upgrade for `coop_upgrade_costs[coop_level]`, adding
-    nests (+`coop_upgrade_slots`), chicken cap (+`coop_upgrade_chickens`) and the barn
-    wing art;
-  - `HIRE FARMHAND` (`farmer_cost`): autonomous worker that harvests ripe wheat plots
-    into a 4-item carry and drops it at the feed bin;
-  - `HIRE COLLECTOR` (`round5(farmer_cost * 1.4)`): autonomous worker that picks eggs
-    into a 3-item carry and delivers them to the stall crate drop point;
-  - `HIRE SELLER` (`seller_cost`): vendor appears behind the stall counter and serves
-    the queue from the crate every `SELLER_SERVE_TICKS`, even while the player is away.
+- **In-world purchase pads** (edge-triggered: one purchase per entry, leave and re-enter
+  to repeat; walk within `PAD_RADIUS` of the pad centre). Each pad is drawn on the farm
+  right where the upgrade happens, with a down arrow and a name + price label; it is
+  bright when affordable, darker when not, and disappears once bought:
+  - `CHICKEN` pad at (150, 742) by the barn buys the next chicken for
+    `chicken_costs[chickens]`; hidden while the coop is full (reappears after upgrade);
+  - `COOP` pad sits on the next barn wing footprint (`(398, 622) + coop_level * 98` in
+    x) and buys the next coop upgrade for `coop_upgrade_costs[coop_level]`, adding nests
+    (+`coop_upgrade_slots`), chicken cap (+`coop_upgrade_chickens`) and the barn wing
+    art where the pad was; hidden when maxed;
+  - `FARMHAND` pad at (606, 1090) by the wheat field (`farmer_cost`): autonomous worker
+    that harvests ripe wheat plots into a 4-item carry and drops it at the feed bin;
+  - `COLLECTOR` pad at (900, 960) by the nests (`round5(farmer_cost * 1.4)`): autonomous
+    worker that picks eggs into a 3-item carry and delivers them to the stall crate
+    drop point;
+  - `SELLER` pad at (628, 1330) by the market stall (`seller_cost`): vendor appears
+    behind the stall counter and serves the queue from the crate every
+    `SELLER_SERVE_TICKS`, even while the player is away.
 - **No deadlock**: wheat always regrows for free, so the run only ends at the goal.
   Daily/practice seeds, streak/save, difficulty menu, win overlay and hub integration
   reuse the shared shell; the level economy (goal, prices, coop upgrades) still comes

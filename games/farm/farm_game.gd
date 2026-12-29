@@ -28,14 +28,14 @@ const HARVEST_RADIUS := 48.0
 const PICK_RADIUS := 56.0
 const TROUGH_RADIUS := 96.0
 const STALL_RADIUS := 108.0
-const SIGN_RADIUS := 52.0
+const PAD_RADIUS := 52.0
 const JOYSTICK_RADIUS := 110.0
 const JOYSTICK_DEADZONE := 0.18
 const PLAY_MIN := Vector2(112.0, 440.0)
 const PLAY_MAX := Vector2(968.0, 1530.0)
 const PLOT_COUNT := 9
 const WHEAT_REGROW_TICKS := 20
-const START_POS := Vector2(506.0, 700.0)
+const START_POS := Vector2(430.0, 740.0)
 const WORKER_CARRY_CAP := 4
 const COLLECTOR_CARRY_CAP := 3
 const FARMHAND_SPEED := 320.0
@@ -130,11 +130,11 @@ var coop_label: Label
 var carry_label: Label
 var field_label: Label
 var trough_label: Label
-var chicken_sign_label: Label
-var coop_sign_label: Label
-var farmhand_sign_label: Label
-var collector_sign_label: Label
-var seller_sign_label: Label
+var chicken_pad_label: Label
+var coop_pad_label: Label
+var farmhand_pad_label: Label
+var collector_pad_label: Label
+var seller_pad_label: Label
 var stall_label: Label
 var chicken_views: Array = []
 var egg_views: Dictionary = {}
@@ -323,11 +323,11 @@ func _build_scene() -> void:
 
 	field_label = _station_label("WHEAT FIELD", Rect2(154.0, 1004.0, 280.0, 30.0), Color("#ffe6a8"))
 	trough_label = _station_label("FEED BIN", Rect2(WorldView.TROUGH_CENTER.x - 150.0, 592.0, 300.0, 32.0), Color("#ffe6a8"))
-	chicken_sign_label = _station_label("BUY CHICKEN", WorldView.sign_label_rect(WorldView.CHICKEN_SIGN_CENTER), Color("#ffe15a"))
-	coop_sign_label = _station_label("UPGRADE COOP", WorldView.sign_label_rect(WorldView.COOP_SIGN_CENTER), Color("#ffe15a"))
-	farmhand_sign_label = _station_label("HIRE FARMHAND", WorldView.sign_label_rect(WorldView.FARMHAND_SIGN_CENTER), Color("#9ff0b0"))
-	collector_sign_label = _station_label("HIRE COLLECTOR", WorldView.sign_label_rect(WorldView.COLLECTOR_SIGN_CENTER), Color("#9ff0b0"))
-	seller_sign_label = _station_label("HIRE SELLER", WorldView.sign_label_rect(WorldView.SELLER_SIGN_CENTER), Color("#9ff0b0"))
+	chicken_pad_label = _pad_label()
+	coop_pad_label = _pad_label()
+	farmhand_pad_label = _pad_label()
+	collector_pad_label = _pad_label()
+	seller_pad_label = _pad_label()
 	stall_label = _station_label("CRATE 0  QUEUE 0", Rect2(WorldView.STALL_CENTER.x - 140.0, 1106.0, 280.0, 32.0), Color("#ffe6a8"))
 
 	carry_label = _station_label("", Rect2(player_pos.x - 90.0, player_pos.y - 118.0, 180.0, 32.0), Color("#ffe15a"))
@@ -355,6 +355,39 @@ func _station_label(text: String, rect: Rect2, color: Color) -> Label:
 	l.add_theme_color_override("font_outline_color", Style.HUD_OUTLINE)
 	ui_layer.add_child(l)
 	return l
+
+
+func _pad_label() -> Label:
+	var l := Ui.label("", 23, Color("#ffffff"))
+	l.size = Vector2(140.0, 74.0)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_constant_override("outline_size", 7)
+	l.add_theme_color_override("font_outline_color", Style.HUD_OUTLINE)
+	ui_layer.add_child(l)
+	return l
+
+
+func pad_chicken_pos() -> Vector2:
+	return Vector2(150.0, 742.0)
+
+
+## Purchase pad for the next coop tier sits where the next barn wing (or
+## workshop) will be built.
+func pad_coop_pos() -> Vector2:
+	return Vector2(398.0 + float(coop_level) * 98.0, 622.0)
+
+
+func pad_farmhand_pos() -> Vector2:
+	return Vector2(606.0, 1090.0)
+
+
+func pad_collector_pos() -> Vector2:
+	return Vector2(900.0, 960.0)
+
+
+func pad_seller_pos() -> Vector2:
+	return Vector2(628.0, 1330.0)
 
 
 func _build_views() -> void:
@@ -579,24 +612,24 @@ func _interact() -> void:
 		AudioManager.play("place", 1.05, -4.0)
 		Juice.dust(fx_layer, WorldView.STALL_CENTER + Vector2(0.0, -20.0), Color("#ffe08a"))
 		_float_text("+%d CRATE" % dropped_eggs, WorldView.STALL_CENTER + Vector2(0.0, -112.0), Color("#bfe8ff"))
-	# 5. Signposts: edge-triggered purchases.
-	var in_chicken := player_pos.distance_to(WorldView.CHICKEN_SIGN_CENTER) <= SIGN_RADIUS
+	# 5. Purchase pads: edge-triggered purchases while standing on a pad.
+	var in_chicken := player_pos.distance_to(pad_chicken_pos()) <= PAD_RADIUS
 	if in_chicken and not in_chicken_zone:
 		_try_buy_chicken()
 	in_chicken_zone = in_chicken
-	var in_coop := player_pos.distance_to(WorldView.COOP_SIGN_CENTER) <= SIGN_RADIUS
+	var in_coop := player_pos.distance_to(pad_coop_pos()) <= PAD_RADIUS
 	if in_coop and not in_coop_zone:
 		_try_upgrade_coop()
 	in_coop_zone = in_coop
-	var in_fh := player_pos.distance_to(WorldView.FARMHAND_SIGN_CENTER) <= SIGN_RADIUS
+	var in_fh := player_pos.distance_to(pad_farmhand_pos()) <= PAD_RADIUS
 	if in_fh and not in_farmhand_zone:
 		_try_hire_farmhand()
 	in_farmhand_zone = in_fh
-	var in_col := player_pos.distance_to(WorldView.COLLECTOR_SIGN_CENTER) <= SIGN_RADIUS
+	var in_col := player_pos.distance_to(pad_collector_pos()) <= PAD_RADIUS
 	if in_col and not in_collector_zone:
 		_try_hire_collector()
 	in_collector_zone = in_col
-	var in_sell := player_pos.distance_to(WorldView.SELLER_SIGN_CENTER) <= SIGN_RADIUS
+	var in_sell := player_pos.distance_to(pad_seller_pos()) <= PAD_RADIUS
 	if in_sell and not in_seller_zone:
 		_try_hire_seller()
 	in_seller_zone = in_sell
@@ -610,11 +643,11 @@ func _try_buy_chicken() -> void:
 	var cost := next_chicken_cost()
 	if cost < 0:
 		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("COOP FULL", WorldView.CHICKEN_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		_float_text("COOP FULL", pad_chicken_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
 		return
 	if money < cost:
 		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, WorldView.CHICKEN_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		_float_text("NEED %d" % cost, pad_chicken_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
 		return
 	money -= cost
 	chickens += 1
@@ -624,20 +657,20 @@ func _try_buy_chicken() -> void:
 	var cv = chicken_views[chicken_views.size() - 1]
 	if cv != null and is_instance_valid(cv):
 		cv.appear()
-	Juice.dust(fx_layer, WorldView.CHICKEN_SIGN_CENTER, Color("#fff1b8"))
+	Juice.dust(fx_layer, pad_chicken_pos(), Color("#fff1b8"))
 	AudioManager.play("unlock", 1.05, -4.0)
-	_float_text("+1 CHICKEN", WorldView.CHICKEN_SIGN_CENTER + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_float_text("+1 CHICKEN", pad_chicken_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
 
 
 func _try_upgrade_coop() -> void:
 	var cost := next_coop_cost()
 	if cost < 0:
 		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("COOP MAX", WorldView.COOP_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		_float_text("COOP MAX", pad_coop_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
 		return
 	if money < cost:
 		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, WorldView.COOP_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		_float_text("NEED %d" % cost, pad_coop_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
 		return
 	money -= cost
 	coop_level += 1
@@ -645,7 +678,7 @@ func _try_upgrade_coop() -> void:
 	_relayout_eggs()
 	Juice.dust(fx_layer, Vector2(240.0, 560.0), Color("#ffd76a"))
 	AudioManager.play("unlock", 0.9, -4.0)
-	_float_text("COOP LV %d" % coop_level, WorldView.COOP_SIGN_CENTER + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_float_text("COOP LV %d" % coop_level, pad_coop_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
 
 
 # --- world tick (chickens + wheat regrowth) --------------------------------
@@ -721,29 +754,8 @@ func _sync_labels() -> void:
 	feed_label.text = "%d" % feed
 	coop_label.text = "LV %d/%d" % [coop_level, coop_upgrade_count()]
 	progress_label.text = "Earned %d / %d" % [earned, int(level["goal_coins"])]
-	var ccost := next_chicken_cost()
-	if ccost < 0:
-		chicken_sign_label.text = "COOP FULL"
-	else:
-		chicken_sign_label.text = "BUY CHICKEN %d" % ccost
-	var ucost := next_coop_cost()
-	if ucost < 0:
-		coop_sign_label.text = "COOP MAX"
-	else:
-		coop_sign_label.text = "UPGRADE COOP %d" % ucost
-	if bool((workers["farmhand"] as Dictionary)["hired"]):
-		farmhand_sign_label.text = "FARMHAND HIRED"
-	else:
-		farmhand_sign_label.text = "HIRE FARMHAND %d" % farmhand_cost()
-	if bool((workers["collector"] as Dictionary)["hired"]):
-		collector_sign_label.text = "COLLECTOR HIRED"
-	else:
-		collector_sign_label.text = "HIRE COLLECTOR %d" % collector_cost()
-	if seller_hired:
-		seller_sign_label.text = "SELLER HIRED"
-	else:
-		seller_sign_label.text = "HIRE SELLER %d" % seller_cost()
 	stall_label.text = "CRATE %d  QUEUE %d" % [stall_stock, queue.size()]
+	_sync_pads()
 	carry_label.visible = carry_total() > 0
 	if carry_total() > 0:
 		var parts: Array = []
@@ -757,6 +769,33 @@ func _sync_labels() -> void:
 		if cv != null and is_instance_valid(cv):
 			cv.set_hungry(hungry)
 	_update_hint()
+
+
+func _sync_pads() -> void:
+	var pads: Array = []
+	var ccost := next_chicken_cost()
+	_sync_pad(chicken_pad_label, pad_chicken_pos(), ccost >= 0, "CHICKEN", maxi(0, ccost), money >= ccost and ccost >= 0, pads)
+	var ucost := next_coop_cost()
+	_sync_pad(coop_pad_label, pad_coop_pos(), ucost >= 0, "COOP", maxi(0, ucost), money >= ucost and ucost >= 0, pads)
+	var fcost := farmhand_cost()
+	var fh_hired := bool((workers["farmhand"] as Dictionary)["hired"])
+	_sync_pad(farmhand_pad_label, pad_farmhand_pos(), not fh_hired, "FARMHAND", fcost, money >= fcost, pads)
+	var ccost2 := collector_cost()
+	var col_hired := bool((workers["collector"] as Dictionary)["hired"])
+	_sync_pad(collector_pad_label, pad_collector_pos(), not col_hired, "COLLECTOR", ccost2, money >= ccost2, pads)
+	var scost := seller_cost()
+	_sync_pad(seller_pad_label, pad_seller_pos(), not seller_hired, "SELLER", scost, money >= scost, pads)
+	world_view.set_pads(pads)
+
+
+func _sync_pad(label: Label, center: Vector2, visible: bool, title: String, cost: int, affordable: bool, pads: Array) -> void:
+	label.visible = visible
+	if not visible:
+		return
+	label.position = center - Vector2(70.0, 37.0)
+	label.text = "%s\n%d" % [title, cost]
+	label.modulate = Color(1, 1, 1, 1) if affordable else Color(0.80, 0.85, 0.96, 1.0)
+	pads.append({"id": title, "center": center, "affordable": affordable})
 
 
 func _update_hint() -> void:
@@ -820,14 +859,14 @@ func _try_hire_farmhand() -> void:
 	var cost := farmhand_cost()
 	if money < cost:
 		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, WorldView.FARMHAND_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		_float_text("NEED %d" % cost, pad_farmhand_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
 		return
 	money -= cost
 	w["hired"] = true
 	w["has_target"] = false
 	w["state"] = "idle"
 	w["carry"] = 0
-	w["pos"] = WorldView.FARMHAND_SIGN_CENTER + Vector2(0.0, 36.0)
+	w["pos"] = pad_farmhand_pos() + Vector2(0.0, 36.0)
 	var wv = WorkerView.new()
 	wv.setup("farmer", 88.0, 1)
 	wv.position = w["pos"]
@@ -836,7 +875,7 @@ func _try_hire_farmhand() -> void:
 	wv.appear()
 	Juice.dust(fx_layer, w["pos"], Color("#fff1b8"))
 	AudioManager.play("unlock", 1.05, -4.0)
-	_float_text("FARMHAND HIRED", WorldView.FARMHAND_SIGN_CENTER + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_float_text("FARMHAND HIRED", pad_farmhand_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
 
 
 func _try_hire_collector() -> void:
@@ -846,14 +885,14 @@ func _try_hire_collector() -> void:
 	var cost := collector_cost()
 	if money < cost:
 		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, WorldView.COLLECTOR_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		_float_text("NEED %d" % cost, pad_collector_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
 		return
 	money -= cost
 	w["hired"] = true
 	w["has_target"] = false
 	w["state"] = "idle"
 	w["carry"] = 0
-	w["pos"] = WorldView.COLLECTOR_SIGN_CENTER + Vector2(0.0, 36.0)
+	w["pos"] = pad_collector_pos() + Vector2(0.0, 36.0)
 	var wv = WorkerView.new()
 	wv.setup("farmer", 88.0, 2)
 	wv.position = w["pos"]
@@ -862,7 +901,7 @@ func _try_hire_collector() -> void:
 	wv.appear()
 	Juice.dust(fx_layer, w["pos"], Color("#fff1b8"))
 	AudioManager.play("unlock", 1.05, -4.0)
-	_float_text("COLLECTOR HIRED", WorldView.COLLECTOR_SIGN_CENTER + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_float_text("COLLECTOR HIRED", pad_collector_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
 
 
 func _try_hire_seller() -> void:
@@ -871,14 +910,14 @@ func _try_hire_seller() -> void:
 	var cost := seller_cost()
 	if money < cost:
 		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, WorldView.SELLER_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		_float_text("NEED %d" % cost, pad_seller_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
 		return
 	money -= cost
 	seller_hired = true
 	world_view.set_seller(true)
 	Juice.dust(fx_layer, WorldView.STALL_CENTER + Vector2(0.0, -80.0), Color("#fff1b8"))
 	AudioManager.play("unlock", 1.0, -4.0)
-	_float_text("SELLER HIRED", WorldView.SELLER_SIGN_CENTER + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_float_text("SELLER HIRED", pad_seller_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
 
 
 func _update_workers(delta: float) -> void:
