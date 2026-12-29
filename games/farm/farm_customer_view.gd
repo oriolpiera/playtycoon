@@ -70,3 +70,32 @@ func _draw() -> void:
 		Style.fill_ellipse(self, Vector2(0.0, 10.0), Vector2(9.0, 11.0), Style.OUTLINE_DEEP)
 		Style.fill_ellipse(self, Vector2(0.0, 10.0), Vector2(6.5, 8.5), Color("#fffdf4"))
 		Style.fill_ellipse(self, Vector2(-2.0, 7.0), Vector2(2.0, 3.0), Color(1, 1, 1, 0.85))
+	# Demand bubble while waiting in line: white card with an egg icon.
+	if waiting and not has_egg:
+		var bc := Vector2(2.0, -80.0)
+		var bubble := Rect2(bc.x - 24.0, bc.y - 19.0, 48.0, 38.0)
+		Style.gradient_round_rect(self, Rect2(bubble.position + Vector2(0.0, 4.0), bubble.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.18), 6)
+		Style.gradient_round_rect(self, bubble, 14.0, Color("#ffffff"), Color("#e3eefc"), 6)
+		Style.outline_round_rect(self, bubble, 14.0, Color("#22406f"), 3.5, 6)
+		draw_colored_polygon(PackedVector2Array([
+			bc + Vector2(-8.0, 19.0), bc + Vector2(2.0, 31.0), bc + Vector2(10.0, 19.0),
+		]), Color("#22406f"))
+		draw_colored_polygon(PackedVector2Array([
+			bc + Vector2(-5.0, 17.0), bc + Vector2(2.0, 26.0), bc + Vector2(7.0, 17.0),
+		]), Color("#eef5ff"))
+		# Egg icon.
+		Style.fill_ellipse(self, bc + Vector2(0.0, 1.0), Vector2(10.0, 12.5), Color("#22406f"))
+		Style.gradient_polygon(self, _egg_points(bc + Vector2(0.0, 1.0), 8.5, 11.0), Color("#fffdf4"), Color("#e2d5ba"))
+		Style.fill_ellipse(self, bc + Vector2(-2.5, -4.0), Vector2(2.2, 3.4), Color(1, 1, 1, 0.85))
+
+
+func _egg_points(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var segs := 20
+	for i in segs:
+		var ang := TAU * float(i) / float(segs)
+		var sx := cos(ang)
+		var sy := sin(ang)
+		var taper := 1.0 - 0.16 * maxf(0.0, -sy)
+		pts.append(center + Vector2(sx * rx * taper, sy * ry))
+	return pts

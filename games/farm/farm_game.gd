@@ -289,7 +289,7 @@ func _build_scene() -> void:
 	player_root.position = player_pos
 	add_child(player_root)
 	player_view = WorkerView.new()
-	player_view.setup("farmer", 104.0)
+	player_view.setup("farmer", 114.0)
 	player_root.add_child(player_view)
 
 	fx_layer = Node2D.new()
@@ -328,7 +328,7 @@ func _build_scene() -> void:
 	farmhand_pad_label = _pad_label()
 	collector_pad_label = _pad_label()
 	seller_pad_label = _pad_label()
-	stall_label = _station_label("CRATE 0  QUEUE 0", Rect2(WorldView.STALL_CENTER.x - 140.0, 1106.0, 280.0, 32.0), Color("#ffe6a8"))
+	stall_label = _station_label("CRATE 0  QUEUE 0", Rect2(WorldView.STALL_CENTER.x - 140.0, 1090.0, 280.0, 32.0), Color("#ffe6a8"))
 
 	carry_label = _station_label("", Rect2(player_pos.x - 90.0, player_pos.y - 118.0, 180.0, 32.0), Color("#ffe15a"))
 	carry_label.add_theme_font_size_override("font_size", 28)
@@ -375,7 +375,7 @@ func pad_chicken_pos() -> Vector2:
 ## Purchase pad for the next coop tier sits where the next barn wing (or
 ## workshop) will be built.
 func pad_coop_pos() -> Vector2:
-	return Vector2(398.0 + float(coop_level) * 98.0, 622.0)
+	return Vector2(410.0 + float(coop_level) * 88.0, 624.0)
 
 
 func pad_farmhand_pos() -> Vector2:
@@ -402,7 +402,7 @@ func _build_views() -> void:
 func _ensure_chicken_views() -> void:
 	while chicken_views.size() < chickens:
 		var cv = ChickenView.new()
-		cv.setup(80.0)
+		cv.setup(90.0)
 		chicken_layer.add_child(cv)
 		chicken_views.append(cv)
 	_relayout_chickens()
@@ -868,7 +868,7 @@ func _try_hire_farmhand() -> void:
 	w["carry"] = 0
 	w["pos"] = pad_farmhand_pos() + Vector2(0.0, 36.0)
 	var wv = WorkerView.new()
-	wv.setup("farmer", 88.0, 1)
+	wv.setup("farmer", 96.0, 1)
 	wv.position = w["pos"]
 	npc_layer.add_child(wv)
 	w["view"] = wv
@@ -894,7 +894,7 @@ func _try_hire_collector() -> void:
 	w["carry"] = 0
 	w["pos"] = pad_collector_pos() + Vector2(0.0, 36.0)
 	var wv = WorkerView.new()
-	wv.setup("farmer", 88.0, 2)
+	wv.setup("farmer", 96.0, 2)
 	wv.position = w["pos"]
 	npc_layer.add_child(wv)
 	w["view"] = wv
@@ -1082,7 +1082,7 @@ func _spawn_customer() -> void:
 	view.setup(customer_counter * 7 + 3)
 	var pos := CUSTOMER_SPAWN_POINT
 	view.position = pos
-	view.scale = Vector2(0.86, 0.86)
+	view.scale = Vector2(0.95, 0.95)
 	view.modulate.a = 0.0
 	npc_layer.add_child(view)
 	var tw = view.create_tween()
@@ -1147,8 +1147,8 @@ func _serve_customer() -> void:
 		view.set_has_egg(true)
 		view.set_waiting(false)
 		var tw = view.create_tween()
-		tw.tween_property(view, "scale", Vector2(0.98, 0.98), 0.10).set_ease(Tween.EASE_OUT)
-		tw.tween_property(view, "scale", Vector2(0.86, 0.86), 0.14).set_ease(Tween.EASE_IN)
+		tw.tween_property(view, "scale", Vector2(1.08, 1.08), 0.10).set_ease(Tween.EASE_OUT)
+		tw.tween_property(view, "scale", Vector2(0.95, 0.95), 0.14).set_ease(Tween.EASE_IN)
 	leavers.append({"view": view, "pos": c["pos"], "lane": customer_served_count})
 	customer_served_count += 1
 	stall_stock -= 1
