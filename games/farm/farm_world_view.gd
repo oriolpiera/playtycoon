@@ -12,8 +12,12 @@ const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
 const FEED_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
 const COOP_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const TROUGH_CENTER := Vector2(640.0, 540.0)
-const CHICKEN_SIGN_CENTER := Vector2(890.0, 470.0)
-const COOP_SIGN_CENTER := Vector2(890.0, 600.0)
+const SIGN_X := 930.0
+const CHICKEN_SIGN_CENTER := Vector2(930.0, 470.0)
+const COOP_SIGN_CENTER := Vector2(930.0, 600.0)
+const FARMHAND_SIGN_CENTER := Vector2(930.0, 726.0)
+const COLLECTOR_SIGN_CENTER := Vector2(930.0, 850.0)
+const SELLER_SIGN_CENTER := Vector2(930.0, 974.0)
 const STALL_CENTER := Vector2(840.0, 1395.0)
 const FIELD_RECT := Rect2(74.0, 1002.0, 440.0, 520.0)
 const PLOT_COUNT := 9
@@ -26,6 +30,7 @@ var nest_count := 5
 var plot_timers: Array = []
 var wheat_regrow_ticks := 20
 var feed_shown := 0
+var seller_hired := false
 
 
 func configure(p_coop_level: int, p_nest_count: int, p_plot_timers: Array, p_feed: int, p_regrow_ticks: int) -> void:
@@ -56,6 +61,17 @@ func set_coop(p_coop_level: int, p_nest_count: int, p_regrow_ticks: int) -> void
 	queue_redraw()
 
 
+func set_seller(value: bool) -> void:
+	if seller_hired == value:
+		return
+	seller_hired = value
+	queue_redraw()
+
+
+static func sign_label_rect(center: Vector2) -> Rect2:
+	return Rect2(center.x - 118.0, center.y - 78.0, 236.0, 36.0)
+
+
 func plot_center(i: int) -> Vector2:
 	var col := i % PLOT_COLS
 	var row := i / PLOT_COLS
@@ -67,8 +83,8 @@ func nest_center(slot: int) -> Vector2:
 	var row := slot / per_row
 	var col := slot % per_row
 	var in_row := mini(per_row, maxi(1, nest_count - row * per_row))
-	var x := 540.0 + (float(col) - float(in_row - 1) * 0.5) * 150.0
-	var y := 820.0 + float(row) * 112.0
+	var x := 506.0 + (float(col) - float(in_row - 1) * 0.5) * 136.0
+	var y := 836.0 + float(row) * 112.0
 	return Vector2(x, y)
 
 
@@ -77,7 +93,7 @@ func chicken_anchor(i: int, total: int) -> Vector2:
 	var row := 0 if i < row0 else 1
 	var cols := row0 if row == 0 else maxi(1, total - row0)
 	var col := i if row == 0 else i - row0
-	var x := 540.0 + (float(col) - float(cols - 1) * 0.5) * 122.0
+	var x := 506.0 + (float(col) - float(cols - 1) * 0.5) * 122.0
 	var y := 676.0 if row == 0 else 746.0
 	return Vector2(x, y)
 
@@ -94,6 +110,9 @@ func _draw() -> void:
 	_draw_trough()
 	_draw_sign(CHICKEN_SIGN_CENTER, "chicken")
 	_draw_sign(COOP_SIGN_CENTER, "coop")
+	_draw_sign(FARMHAND_SIGN_CENTER, "farmhand")
+	_draw_sign(COLLECTOR_SIGN_CENTER, "collector")
+	_draw_sign(SELLER_SIGN_CENTER, "seller")
 	_draw_label_pills()
 	_draw_nests()
 	_draw_field()
@@ -122,10 +141,9 @@ func _draw_playfield() -> void:
 
 
 func _draw_label_pills() -> void:
-	# Backing pills behind the two signpost price labels (keep text readable
-	# over the posts and boards).
-	for rect in [Rect2(760.0, 392.0, 260.0, 36.0), Rect2(760.0, 522.0, 260.0, 36.0)]:
-		var r: Rect2 = rect
+	# Backing pills behind the signpost labels (keep text readable over posts).
+	for center in [CHICKEN_SIGN_CENTER, COOP_SIGN_CENTER, FARMHAND_SIGN_CENTER, COLLECTOR_SIGN_CENTER, SELLER_SIGN_CENTER]:
+		var r: Rect2 = sign_label_rect(center)
 		Style.glossy_pill(self, r, r.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
 
 
@@ -218,21 +236,47 @@ func _draw_sign(center: Vector2, kind: String) -> void:
 	var post := Rect2(center.x - 9.0, center.y - 4.0, 18.0, 90.0)
 	Style.gradient_round_rect(self, post.grow(3.0), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 	Style.gradient_round_rect(self, post, 6.0, Color("#d39a5a"), Color("#9a6633"), 4)
-	var board := Rect2(center.x - 74.0, center.y - 38.0, 148.0, 76.0)
+	var board := Rect2(center.x - 70.0, center.y - 38.0, 140.0, 76.0)
 	Style.gradient_round_rect(self, Rect2(board.position + Vector2(0.0, 6.0), board.size), 16.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.20), 6)
 	Style.gradient_round_rect(self, board, 16.0, Color("#fff3d9"), Color("#e6cfa2"), 6)
 	Style.outline_round_rect(self, board, 16.0, Style.OUTLINE_DEEP, 5.0, 6)
-	if kind == "chicken":
-		_outlined_ellipse(center + Vector2(0.0, 2.0), Vector2(20.0, 26.0), Color("#fffdf4"), 4.0)
-		Style.fill_ellipse(self, center + Vector2(-7.0, -9.0), Vector2(5.0, 8.0), Color(1, 1, 1, 0.85))
-	else:
-		var c := center + Vector2(0.0, 4.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(c.x - 30.0, c.y - 2.0), Vector2(c.x, c.y - 28.0), Vector2(c.x + 30.0, c.y - 2.0)]), Style.OUTLINE_DEEP)
-		draw_colored_polygon(PackedVector2Array([Vector2(c.x - 24.0, c.y - 3.0), Vector2(c.x, c.y - 22.0), Vector2(c.x + 24.0, c.y - 3.0)]), Color("#c2473c"))
-		var body := Rect2(c.x - 21.0, c.y - 3.0, 42.0, 26.0)
-		Style.gradient_round_rect(self, body.grow(3.5), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-		Style.gradient_round_rect(self, body, 6.0, Color("#e2564a"), Color("#b23a32"), 4)
-		Style.gradient_round_rect(self, Rect2(c.x - 7.0, c.y + 5.0, 14.0, 18.0), 4.0, Color("#5c2413"), Color("#3d170b"), 4)
+	var c := center + Vector2(0.0, 4.0)
+	match kind:
+		"chicken":
+			# Little chicken head: white circle, red comb, orange beak.
+			draw_circle(c + Vector2(0.0, 0.0), 23.0, Style.OUTLINE_DEEP)
+			Style.gradient_circle(self, c, 19.0, Color("#fffdf5"), Color("#efe5cf"))
+			for cc in [Vector2(-10.0, -20.0), Vector2(0.0, -24.0), Vector2(10.0, -20.0)]:
+				draw_circle(c + cc, 7.0, Style.OUTLINE_DEEP)
+				draw_circle(c + cc, 5.0, Color("#ff4d5e"))
+			draw_colored_polygon(PackedVector2Array([c + Vector2(16.0, -2.0), c + Vector2(34.0, 4.0), c + Vector2(16.0, 10.0)]), Color("#ffb02e"))
+			draw_circle(c + Vector2(4.0, -3.0), 3.5, Style.OUTLINE_DEEP)
+			draw_circle(c + Vector2(7.0, 12.0), 5.0, Color("#ff4d5e"))
+		"coop":
+			draw_colored_polygon(PackedVector2Array([Vector2(c.x - 30.0, c.y - 2.0), Vector2(c.x, c.y - 28.0), Vector2(c.x + 30.0, c.y - 2.0)]), Style.OUTLINE_DEEP)
+			draw_colored_polygon(PackedVector2Array([Vector2(c.x - 24.0, c.y - 3.0), Vector2(c.x, c.y - 22.0), Vector2(c.x + 24.0, c.y - 3.0)]), Color("#c2473c"))
+			var body := Rect2(c.x - 21.0, c.y - 3.0, 42.0, 26.0)
+			Style.gradient_round_rect(self, body.grow(3.5), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+			Style.gradient_round_rect(self, body, 6.0, Color("#e2564a"), Color("#b23a32"), 4)
+			Style.gradient_round_rect(self, Rect2(c.x - 7.0, c.y + 5.0, 14.0, 18.0), 4.0, Color("#5c2413"), Color("#3d170b"), 4)
+		"farmhand":
+			# Golden wheat sheaf.
+			for sx in [-14.0, 0.0, 14.0]:
+				draw_line(c + Vector2(sx * 0.4, 26.0), c + Vector2(sx, -22.0), Color("#b98a2c"), 5.0, true)
+				var head := Rect2(c.x + sx - 7.0, c.y - 32.0, 14.0, 24.0)
+				Style.gradient_round_rect(self, head.grow(3.0), 8.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
+				Style.gradient_round_rect(self, head, 8.0, Color("#ffe06a"), Color("#e0a52a"), 6)
+		"collector":
+			# Egg resting in a small straw nest.
+			_outlined_ellipse(c + Vector2(0.0, 18.0), Vector2(30.0, 9.0), Color("#b9853c"), 3.0)
+			_outlined_ellipse(c + Vector2(0.0, -4.0), Vector2(15.0, 20.0), Color("#fffdf4"), 3.5)
+			Style.fill_ellipse(self, c + Vector2(-5.0, -10.0), Vector2(4.0, 6.0), Color(1, 1, 1, 0.85))
+		_:
+			# Seller: gold coin.
+			draw_circle(c, 26.0, Style.OUTLINE_DEEP)
+			Style.gradient_circle(self, c, 22.0, Color("#ffe27a"), Color("#e8a318"))
+			draw_arc(c, 13.0, 0.0, TAU, 20, Color("#b8780d"), 4.0, true)
+			Style.fill_ellipse(self, c + Vector2(-6.0, -7.0), Vector2(6.0, 4.0), Color(1, 1, 1, 0.6))
 
 
 func _draw_nests() -> void:
@@ -292,18 +336,6 @@ func _draw_stall() -> void:
 		var post := Rect2(px, 1212.0, 14.0, 158.0)
 		Style.gradient_round_rect(self, post.grow(3.0), 5.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 		Style.gradient_round_rect(self, post, 5.0, Color("#f1e7d2"), Color("#c6b695"), 4)
-	var counter := Rect2(cx - 128.0, 1272.0, 256.0, 84.0)
-	Style.gradient_round_rect(self, counter.grow(4.0), 14.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
-	Style.gradient_round_rect(self, counter, 14.0, Color("#d18a48"), Color("#8f5626"), 6)
-	Style.gradient_round_rect(self, Rect2(cx - 116.0, 1280.0, 232.0, 18.0), 8.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.04), 4)
-	for i in 3:
-		var lx := cx - 64.0 + float(i) * 64.0
-		draw_line(Vector2(lx, 1308.0), Vector2(lx, 1352.0), Color(0.25, 0.13, 0.05, 0.45), 4.0, true)
-	for i in 2:
-		var crate := Rect2(cx - 86.0 + float(i) * 112.0, 1240.0, 44.0, 34.0)
-		Style.gradient_round_rect(self, crate.grow(3.0), 7.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-		Style.gradient_round_rect(self, crate, 7.0, Color("#e0b070"), Color("#b47c3c"), 4)
-		draw_line(Vector2(crate.position.x + 8.0, crate.position.y + 12.0), Vector2(crate.position.x + 36.0, crate.position.y + 12.0), Color("#8a5a26"), 4.0, true)
 	# Striped awning with scalloped hem.
 	var awning := Rect2(cx - 132.0, 1150.0, 264.0, 76.0)
 	var stripe := 44.0
@@ -313,6 +345,33 @@ func _draw_stall() -> void:
 		Style.gradient_round_rect(self, rect, 10.0, col.lightened(0.10), col.darkened(0.10), 4)
 		Style.fill_ellipse(self, Vector2(rect.position.x + stripe * 0.5, awning.position.y + awning.size.y), Vector2(stripe * 0.5, 16.0), col)
 	Style.outline_round_rect(self, awning, 12.0, Style.OUTLINE_DEEP, 5.0, 6)
+	# Crates on the counter.
+	for i in 2:
+		var crate := Rect2(cx - 86.0 + float(i) * 112.0, 1240.0, 44.0, 34.0)
+		Style.gradient_round_rect(self, crate.grow(3.0), 7.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+		Style.gradient_round_rect(self, crate, 7.0, Color("#e0b070"), Color("#b47c3c"), 4)
+		draw_line(Vector2(crate.position.x + 8.0, crate.position.y + 12.0), Vector2(crate.position.x + 36.0, crate.position.y + 12.0), Color("#8a5a26"), 4.0, true)
+	# Vendor behind the counter once the seller is hired.
+	if seller_hired:
+		var hc := Vector2(cx, 1246.0)
+		Style.gradient_round_rect(self, Rect2(cx - 27.0, 1258.0, 54.0, 20.0), 8.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+		Style.gradient_round_rect(self, Rect2(cx - 23.0, 1260.0, 46.0, 18.0), 7.0, Color("#fff6ea"), Color("#d8c6a8"), 4)
+		draw_circle(hc, 23.0, Style.OUTLINE_DEEP)
+		Style.gradient_circle(self, hc, 19.0, Color("#ffe2c4"), Color("#f2bd91"))
+		Style.fill_ellipse(self, hc + Vector2(0.0, -12.0), Vector2(19.0, 10.0), Color("#3b2a20"))
+		draw_circle(hc + Vector2(-6.0, -1.0), 2.6, Style.OUTLINE_DEEP)
+		draw_circle(hc + Vector2(6.0, -1.0), 2.6, Style.OUTLINE_DEEP)
+		draw_arc(hc + Vector2(0.0, 4.0), 6.0, 0.25, PI - 0.25, 10, Style.OUTLINE_DEEP, 2.6, true)
+		draw_circle(hc + Vector2(-13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
+		draw_circle(hc + Vector2(13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
+	# Counter drawn last so the vendor sits behind it.
+	var counter := Rect2(cx - 128.0, 1272.0, 256.0, 84.0)
+	Style.gradient_round_rect(self, counter.grow(4.0), 14.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
+	Style.gradient_round_rect(self, counter, 14.0, Color("#d18a48"), Color("#8f5626"), 6)
+	Style.gradient_round_rect(self, Rect2(cx - 116.0, 1280.0, 232.0, 18.0), 8.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.04), 4)
+	for i in 3:
+		var lx := cx - 64.0 + float(i) * 64.0
+		draw_line(Vector2(lx, 1308.0), Vector2(lx, 1352.0), Color(0.25, 0.13, 0.05, 0.45), 4.0, true)
 
 
 func _draw_stat_pills() -> void:

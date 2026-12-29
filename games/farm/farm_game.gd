@@ -12,6 +12,7 @@ const JoystickView := preload("res://games/farm/farm_joystick_view.gd")
 const ChickenView := preload("res://games/farm/farm_chicken_view.gd")
 const EggView := preload("res://games/farm/farm_egg_view.gd")
 const WorkerView := preload("res://games/farm/farm_worker_view.gd")
+const CustomerView := preload("res://games/farm/farm_customer_view.gd")
 const Juice := preload("res://scripts/fx/juice.gd")
 const WinOverlay := preload("res://scripts/ui/win_overlay.gd")
 const Menu := preload("res://scripts/ui/hamburger_menu.gd")
@@ -27,14 +28,30 @@ const HARVEST_RADIUS := 48.0
 const PICK_RADIUS := 56.0
 const TROUGH_RADIUS := 96.0
 const STALL_RADIUS := 108.0
-const SIGN_RADIUS := 62.0
+const SIGN_RADIUS := 52.0
 const JOYSTICK_RADIUS := 110.0
 const JOYSTICK_DEADZONE := 0.18
 const PLAY_MIN := Vector2(112.0, 440.0)
 const PLAY_MAX := Vector2(968.0, 1530.0)
 const PLOT_COUNT := 9
 const WHEAT_REGROW_TICKS := 20
-const START_POS := Vector2(540.0, 700.0)
+const START_POS := Vector2(506.0, 700.0)
+const WORKER_CARRY_CAP := 4
+const COLLECTOR_CARRY_CAP := 3
+const FARMHAND_SPEED := 320.0
+const COLLECTOR_SPEED := 340.0
+const CUSTOMER_SPEED := 230.0
+const MAX_QUEUE := 4
+const FIRST_CUSTOMER_TICKS := 4
+const CUSTOMER_INTERVAL_TICKS := 8
+const SELLER_SERVE_TICKS := 10
+const PLAYER_SERVE_TICKS := 4
+const FARMHAND_BIN_POINT := Vector2(640.0, 604.0)
+const STALL_DROP_POINT := Vector2(946.0, 1412.0)
+const CUSTOMER_SPAWN_POINT := Vector2(1010.0, 1450.0)
+const QUEUE_SLOTS := [
+	Vector2(840.0, 1425.0), Vector2(748.0, 1448.0), Vector2(656.0, 1471.0), Vector2(564.0, 1494.0),
+]
 
 var level: Dictionary = {}
 var mode := "daily"
@@ -67,6 +84,20 @@ var eggs_sold := 0
 var feed_deposits := 0
 var in_chicken_zone := false
 var in_coop_zone := false
+var in_farmhand_zone := false
+var in_collector_zone := false
+var in_seller_zone := false
+
+# Hired helpers and market-stall customer queue.
+var workers: Dictionary = {}
+var seller_hired := false
+var stall_stock := 0
+var queue: Array = []
+var leavers: Array = []
+var customer_spawn_timer := FIRST_CUSTOMER_TICKS
+var customer_counter := 0
+var customer_served_count := 0
+var serve_cooldown := 0
 
 var start_ms := 0
 var elapsed_ms := 0
@@ -84,6 +115,7 @@ var manual_sim := false
 var world_view: Node2D
 var egg_layer: Node2D
 var chicken_layer: Node2D
+var npc_layer: Node2D
 var player_root: Node2D
 var player_view: Node2D
 var joystick_view: Node2D
@@ -100,6 +132,9 @@ var field_label: Label
 var trough_label: Label
 var chicken_sign_label: Label
 var coop_sign_label: Label
+var farmhand_sign_label: Label
+var collector_sign_label: Label
+var seller_sign_label: Label
 var stall_label: Label
 var chicken_views: Array = []
 var egg_views: Dictionary = {}
@@ -161,6 +196,21 @@ func _prepare_level() -> void:
 	feed_deposits = 0
 	in_chicken_zone = false
 	in_coop_zone = false
+	in_farmhand_zone = false
+	in_collector_zone = false
+	in_seller_zone = false
+	workers = {
+		"farmhand": {"hired": false, "pos": Vector2(930.0, 762.0), "target": Vector2.ZERO, "has_target": false, "state": "idle", "carry": 0, "plot": -1, "view": null, "phase": 0.0},
+		"collector": {"hired": false, "pos": Vector2(930.0, 886.0), "target": Vector2.ZERO, "has_target": false, "state": "idle", "carry": 0, "slot": -1, "view": null, "phase": 0.0},
+	}
+	seller_hired = false
+	stall_stock = 0
+	queue = []
+	leavers = []
+	customer_spawn_timer = FIRST_CUSTOMER_TICKS
+	customer_counter = 0
+	customer_served_count = 0
+	serve_cooldown = 0
 	player_pos = START_POS
 	move_dir = Vector2.ZERO
 	joystick_active = false
@@ -230,6 +280,10 @@ func _build_scene() -> void:
 	chicken_layer.z_index = 6
 	add_child(chicken_layer)
 
+	npc_layer = Node2D.new()
+	npc_layer.z_index = 7
+	add_child(npc_layer)
+
 	player_root = Node2D.new()
 	player_root.z_index = 8
 	player_root.position = player_pos
@@ -267,11 +321,14 @@ func _build_scene() -> void:
 	coop_label = _stat_label(Vector2(692.0 + 86.0, 288.0), 230.0)
 	ui_layer.add_child(coop_label)
 
-	field_label = _station_label("WHEAT FIELD", Rect2(154.0, 964.0, 280.0, 32.0), Color("#ffe6a8"))
+	field_label = _station_label("WHEAT FIELD", Rect2(154.0, 1004.0, 280.0, 30.0), Color("#ffe6a8"))
 	trough_label = _station_label("FEED BIN", Rect2(WorldView.TROUGH_CENTER.x - 150.0, 592.0, 300.0, 32.0), Color("#ffe6a8"))
-	chicken_sign_label = _station_label("BUY CHICKEN", Rect2(760.0, 392.0, 260.0, 36.0), Color("#ffe15a"))
-	coop_sign_label = _station_label("UPGRADE COOP", Rect2(760.0, 522.0, 260.0, 36.0), Color("#ffe15a"))
-	stall_label = _station_label("SELL EGGS", Rect2(WorldView.STALL_CENTER.x - 140.0, 1106.0, 280.0, 32.0), Color("#ffe6a8"))
+	chicken_sign_label = _station_label("BUY CHICKEN", WorldView.sign_label_rect(WorldView.CHICKEN_SIGN_CENTER), Color("#ffe15a"))
+	coop_sign_label = _station_label("UPGRADE COOP", WorldView.sign_label_rect(WorldView.COOP_SIGN_CENTER), Color("#ffe15a"))
+	farmhand_sign_label = _station_label("HIRE FARMHAND", WorldView.sign_label_rect(WorldView.FARMHAND_SIGN_CENTER), Color("#9ff0b0"))
+	collector_sign_label = _station_label("HIRE COLLECTOR", WorldView.sign_label_rect(WorldView.COLLECTOR_SIGN_CENTER), Color("#9ff0b0"))
+	seller_sign_label = _station_label("HIRE SELLER", WorldView.sign_label_rect(WorldView.SELLER_SIGN_CENTER), Color("#9ff0b0"))
+	stall_label = _station_label("CRATE 0  QUEUE 0", Rect2(WorldView.STALL_CENTER.x - 140.0, 1106.0, 280.0, 32.0), Color("#ffe6a8"))
 
 	carry_label = _station_label("", Rect2(player_pos.x - 90.0, player_pos.y - 118.0, 180.0, 32.0), Color("#ffe15a"))
 	carry_label.add_theme_font_size_override("font_size", 28)
@@ -290,7 +347,7 @@ func _stat_label(pos: Vector2, width: float) -> Label:
 
 
 func _station_label(text: String, rect: Rect2, color: Color) -> Label:
-	var l := Ui.label(text, 25, color)
+	var l := Ui.label(text, 23, color)
 	l.position = rect.position
 	l.size = rect.size
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -365,6 +422,8 @@ func _process(delta: float) -> void:
 	if manual_sim:
 		return
 	_move_player(delta)
+	_update_workers(delta)
+	_update_customers(delta)
 	_interact()
 	_animate_player(delta)
 	carry_label.position = player_root.position + Vector2(-90.0, -118.0)
@@ -512,18 +571,14 @@ func _interact() -> void:
 		world_view.set_feed(feed)
 		AudioManager.play("place", 1.05, -4.0)
 		_float_text("+%d FEED" % dropped, WorldView.TROUGH_CENTER + Vector2(0.0, -72.0), Color("#ffe15a"))
-	# 4. Sell carried eggs at the market stall.
+	# 4. Drop carried eggs into the market stall crate (customers buy from it).
 	if carry_eggs > 0 and player_pos.distance_to(WorldView.STALL_CENTER) <= STALL_RADIUS:
-		var sold := carry_eggs
-		var coins := sold * int(level["egg_value"])
+		var dropped_eggs := carry_eggs
 		carry_eggs = 0
-		money += coins
-		earned += coins
-		eggs_sold += sold
-		AudioManager.play("box_full", 1.1, -4.0)
+		stall_stock += dropped_eggs
+		AudioManager.play("place", 1.05, -4.0)
 		Juice.dust(fx_layer, WorldView.STALL_CENTER + Vector2(0.0, -20.0), Color("#ffe08a"))
-		_float_text("+%d" % coins, WorldView.STALL_CENTER + Vector2(0.0, -112.0), Color("#ffe15a"))
-		_punch_label(coins_label)
+		_float_text("+%d CRATE" % dropped_eggs, WorldView.STALL_CENTER + Vector2(0.0, -112.0), Color("#bfe8ff"))
 	# 5. Signposts: edge-triggered purchases.
 	var in_chicken := player_pos.distance_to(WorldView.CHICKEN_SIGN_CENTER) <= SIGN_RADIUS
 	if in_chicken and not in_chicken_zone:
@@ -533,6 +588,18 @@ func _interact() -> void:
 	if in_coop and not in_coop_zone:
 		_try_upgrade_coop()
 	in_coop_zone = in_coop
+	var in_fh := player_pos.distance_to(WorldView.FARMHAND_SIGN_CENTER) <= SIGN_RADIUS
+	if in_fh and not in_farmhand_zone:
+		_try_hire_farmhand()
+	in_farmhand_zone = in_fh
+	var in_col := player_pos.distance_to(WorldView.COLLECTOR_SIGN_CENTER) <= SIGN_RADIUS
+	if in_col and not in_collector_zone:
+		_try_hire_collector()
+	in_collector_zone = in_col
+	var in_sell := player_pos.distance_to(WorldView.SELLER_SIGN_CENTER) <= SIGN_RADIUS
+	if in_sell and not in_seller_zone:
+		_try_hire_seller()
+	in_seller_zone = in_sell
 
 	_sync_labels()
 	if not finished and earned >= int(level["goal_coins"]):
@@ -616,7 +683,28 @@ func _world_tick() -> void:
 				AudioManager.play("pop", 1.18, -10.0)
 	if feed_changed:
 		world_view.set_feed(feed)
+
+	# Customers arrive at the stall until the queue is full.
+	customer_spawn_timer -= 1
+	if customer_spawn_timer <= 0:
+		if queue.size() < MAX_QUEUE:
+			_spawn_customer()
+		customer_spawn_timer = CUSTOMER_INTERVAL_TICKS
+
+	# Serving: the seller (or the player standing at the stall) serves the
+	# front customer from the egg crate.
+	if serve_cooldown > 0:
+		serve_cooldown -= 1
+	var player_at_stall := player_pos.distance_to(WorldView.STALL_CENTER) <= STALL_RADIUS
+	var can_serve := seller_hired or player_at_stall
+	if serve_cooldown == 0 and can_serve and stall_stock > 0 and not queue.is_empty() \
+			and bool((queue[0] as Dictionary)["arrived"]):
+		_serve_customer()
+		serve_cooldown = PLAYER_SERVE_TICKS if player_at_stall else SELLER_SERVE_TICKS
+
 	_sync_labels()
+	if not finished and earned >= int(level["goal_coins"]):
+		_win()
 
 
 func _lowest_free_nest(nests: int) -> int:
@@ -643,7 +731,19 @@ func _sync_labels() -> void:
 		coop_sign_label.text = "COOP MAX"
 	else:
 		coop_sign_label.text = "UPGRADE COOP %d" % ucost
-	stall_label.text = "SELL EGGS x%d" % carry_eggs if carry_eggs > 0 else "SELL EGGS"
+	if bool((workers["farmhand"] as Dictionary)["hired"]):
+		farmhand_sign_label.text = "FARMHAND HIRED"
+	else:
+		farmhand_sign_label.text = "HIRE FARMHAND %d" % farmhand_cost()
+	if bool((workers["collector"] as Dictionary)["hired"]):
+		collector_sign_label.text = "COLLECTOR HIRED"
+	else:
+		collector_sign_label.text = "HIRE COLLECTOR %d" % collector_cost()
+	if seller_hired:
+		seller_sign_label.text = "SELLER HIRED"
+	else:
+		seller_sign_label.text = "HIRE SELLER %d" % seller_cost()
+	stall_label.text = "CRATE %d  QUEUE %d" % [stall_stock, queue.size()]
 	carry_label.visible = carry_total() > 0
 	if carry_total() > 0:
 		var parts: Array = []
@@ -666,9 +766,11 @@ func _update_hint() -> void:
 	if feed_deposits > 0:
 		text = "Chickens eat feed and lay eggs in the nests - walk over an egg to pick it up"
 	if carry_eggs > 0 and eggs_sold == 0:
-		text = "Walk to the market stall to sell your eggs"
+		text = "Drop your eggs in the crate at the market stall"
 	if eggs_sold > 0:
-		text = "Walk into the signposts to buy chickens and upgrade the coop"
+		text = "Hire a farmhand, a collector and a seller at the signposts"
+	if seller_hired:
+		text = "The seller serves the queue - customers pay at the stall"
 	if coop_level >= coop_upgrade_count() and coop_upgrade_count() > 0:
 		text = "Farm fully upgraded - reach the coin goal as fast as you can"
 	hint_label.text = text
@@ -695,6 +797,329 @@ func _punch_label(label: Label) -> void:
 	label.modulate = Color("#ffe15a")
 	var tw: Tween = label.create_tween()
 	tw.tween_property(label, "modulate", base, 0.28)
+
+
+# --- hired helpers ---------------------------------------------------------
+
+func farmhand_cost() -> int:
+	return int(level["farmer_cost"])
+
+
+func collector_cost() -> int:
+	return int(round(float(int(level["farmer_cost"])) * 1.4 / 5.0)) * 5
+
+
+func seller_cost() -> int:
+	return int(level["seller_cost"])
+
+
+func _try_hire_farmhand() -> void:
+	var w: Dictionary = workers["farmhand"]
+	if bool(w["hired"]):
+		return
+	var cost := farmhand_cost()
+	if money < cost:
+		AudioManager.play("invalid", 1.0, -6.0)
+		_float_text("NEED %d" % cost, WorldView.FARMHAND_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		return
+	money -= cost
+	w["hired"] = true
+	w["has_target"] = false
+	w["state"] = "idle"
+	w["carry"] = 0
+	w["pos"] = WorldView.FARMHAND_SIGN_CENTER + Vector2(0.0, 36.0)
+	var wv = WorkerView.new()
+	wv.setup("farmer", 88.0, 1)
+	wv.position = w["pos"]
+	npc_layer.add_child(wv)
+	w["view"] = wv
+	wv.appear()
+	Juice.dust(fx_layer, w["pos"], Color("#fff1b8"))
+	AudioManager.play("unlock", 1.05, -4.0)
+	_float_text("FARMHAND HIRED", WorldView.FARMHAND_SIGN_CENTER + Vector2(0.0, -84.0), Color("#9ff0b0"))
+
+
+func _try_hire_collector() -> void:
+	var w: Dictionary = workers["collector"]
+	if bool(w["hired"]):
+		return
+	var cost := collector_cost()
+	if money < cost:
+		AudioManager.play("invalid", 1.0, -6.0)
+		_float_text("NEED %d" % cost, WorldView.COLLECTOR_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		return
+	money -= cost
+	w["hired"] = true
+	w["has_target"] = false
+	w["state"] = "idle"
+	w["carry"] = 0
+	w["pos"] = WorldView.COLLECTOR_SIGN_CENTER + Vector2(0.0, 36.0)
+	var wv = WorkerView.new()
+	wv.setup("farmer", 88.0, 2)
+	wv.position = w["pos"]
+	npc_layer.add_child(wv)
+	w["view"] = wv
+	wv.appear()
+	Juice.dust(fx_layer, w["pos"], Color("#fff1b8"))
+	AudioManager.play("unlock", 1.05, -4.0)
+	_float_text("COLLECTOR HIRED", WorldView.COLLECTOR_SIGN_CENTER + Vector2(0.0, -84.0), Color("#9ff0b0"))
+
+
+func _try_hire_seller() -> void:
+	if seller_hired:
+		return
+	var cost := seller_cost()
+	if money < cost:
+		AudioManager.play("invalid", 1.0, -6.0)
+		_float_text("NEED %d" % cost, WorldView.SELLER_SIGN_CENTER + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		return
+	money -= cost
+	seller_hired = true
+	world_view.set_seller(true)
+	Juice.dust(fx_layer, WorldView.STALL_CENTER + Vector2(0.0, -80.0), Color("#fff1b8"))
+	AudioManager.play("unlock", 1.0, -4.0)
+	_float_text("SELLER HIRED", WorldView.SELLER_SIGN_CENTER + Vector2(0.0, -84.0), Color("#9ff0b0"))
+
+
+func _update_workers(delta: float) -> void:
+	if finished:
+		return
+	_update_farmhand(delta)
+	_update_collector(delta)
+
+
+func _move_worker(w: Dictionary, delta: float, speed: float, arrive: Callable) -> void:
+	if not bool(w["has_target"]):
+		return
+	var view = w["view"]
+	var pos: Vector2 = w["pos"]
+	var target: Vector2 = w["target"]
+	var step := speed * delta
+	var moved := false
+	var arrived := false
+	if pos.distance_to(target) <= step:
+		pos = target
+		arrived = true
+	else:
+		pos = pos.move_toward(target, step)
+		moved = true
+	w["pos"] = pos
+	if arrived:
+		w["has_target"] = false
+		if view != null and is_instance_valid(view):
+			view.position = pos
+			view.rotation = 0.0
+		arrive.call()
+	else:
+		if moved:
+			w["phase"] = float(w["phase"]) + delta * 12.0
+		if view != null and is_instance_valid(view):
+			var bob := -absf(sin(float(w["phase"]))) * 4.0 if moved else 0.0
+			view.position = pos + Vector2(0.0, bob)
+			view.rotation = sin(float(w["phase"])) * 0.05 if moved else 0.0
+
+
+func _update_farmhand(delta: float) -> void:
+	var w: Dictionary = workers["farmhand"]
+	if not bool(w["hired"]):
+		return
+	if not bool(w["has_target"]):
+		_plan_farmhand(w)
+	_move_worker(w, delta, FARMHAND_SPEED, _farmhand_arrive.bind(w))
+
+
+func _plan_farmhand(w: Dictionary) -> void:
+	var plot := _nearest_ripe_plot(w["pos"])
+	if plot >= 0 and int(w["carry"]) < WORKER_CARRY_CAP:
+		w["state"] = "to_plot"
+		w["plot"] = plot
+		w["target"] = world_view.plot_center(plot)
+		w["has_target"] = true
+	elif int(w["carry"]) > 0 or (w["pos"] as Vector2).distance_to(FARMHAND_BIN_POINT) > 4.0:
+		w["state"] = "to_bin"
+		w["target"] = FARMHAND_BIN_POINT
+		w["has_target"] = true
+
+
+func _farmhand_arrive(w: Dictionary) -> void:
+	var state := str(w["state"])
+	if state == "to_plot":
+		var plot := int(w["plot"])
+		if plot >= 0 and int(plot_timers[plot]) == 0 and int(w["carry"]) < WORKER_CARRY_CAP:
+			plot_timers[plot] = WHEAT_REGROW_TICKS
+			w["carry"] = int(w["carry"]) + 1
+			wheat_harvested += 1
+			world_view.set_plots(plot_timers)
+			AudioManager.play("pop", 1.22, -10.0)
+			Juice.dust(fx_layer, world_view.plot_center(plot) + Vector2(0.0, -10.0), Color("#ffe08a"))
+			_float_text("+1", world_view.plot_center(plot) + Vector2(0.0, -58.0), Color("#ffe6a8"))
+	elif state == "to_bin" and int(w["carry"]) > 0:
+		var dropped := int(w["carry"])
+		w["carry"] = 0
+		feed += dropped
+		feed_deposits += dropped
+		world_view.set_feed(feed)
+		AudioManager.play("place", 1.06, -6.0)
+		_float_text("+%d FEED" % dropped, WorldView.TROUGH_CENTER + Vector2(-40.0, -72.0), Color("#ffe15a"))
+	w["state"] = "idle"
+
+
+func _nearest_ripe_plot(from: Vector2) -> int:
+	var best := -1
+	var best_dist := INF
+	for i in PLOT_COUNT:
+		if int(plot_timers[i]) != 0:
+			continue
+		var d := from.distance_to(world_view.plot_center(i))
+		if d < best_dist:
+			best_dist = d
+			best = i
+	return best
+
+
+func _update_collector(delta: float) -> void:
+	var w: Dictionary = workers["collector"]
+	if not bool(w["hired"]):
+		return
+	if not bool(w["has_target"]):
+		_plan_collector(w)
+	_move_worker(w, delta, COLLECTOR_SPEED, _collector_arrive.bind(w))
+
+
+func _plan_collector(w: Dictionary) -> void:
+	var slot := _nearest_egg_nest(w["pos"])
+	if slot >= 0 and int(w["carry"]) < COLLECTOR_CARRY_CAP:
+		w["state"] = "to_nest"
+		w["slot"] = slot
+		w["target"] = world_view.nest_center(slot)
+		w["has_target"] = true
+	elif int(w["carry"]) > 0 or (w["pos"] as Vector2).distance_to(STALL_DROP_POINT) > 4.0:
+		w["state"] = "to_stall"
+		w["target"] = STALL_DROP_POINT
+		w["has_target"] = true
+
+
+func _collector_arrive(w: Dictionary) -> void:
+	var state := str(w["state"])
+	if state == "to_nest":
+		var slot := int(w["slot"])
+		if eggs.has(slot) and int(w["carry"]) < COLLECTOR_CARRY_CAP:
+			eggs.erase(slot)
+			w["carry"] = int(w["carry"]) + 1
+			var ev = egg_views.get(slot)
+			egg_views.erase(slot)
+			if ev != null and is_instance_valid(ev):
+				var tw = ev.create_tween()
+				tw.set_parallel(true)
+				tw.tween_property(ev, "scale", Vector2(0.3, 0.3), 0.12)
+				tw.tween_property(ev, "modulate:a", 0.0, 0.12)
+				tw.chain().tween_callback(ev.queue_free)
+			AudioManager.play("pop", 1.25, -7.0)
+	elif state == "to_stall" and int(w["carry"]) > 0:
+		var dropped := int(w["carry"])
+		w["carry"] = 0
+		stall_stock += dropped
+		AudioManager.play("place", 1.1, -6.0)
+		_float_text("+%d CRATE" % dropped, WorldView.STALL_CENTER + Vector2(40.0, -112.0), Color("#bfe8ff"))
+	w["state"] = "idle"
+
+
+func _nearest_egg_nest(from: Vector2) -> int:
+	var best := -1
+	var best_dist := INF
+	for slot_v in eggs:
+		var slot := int(slot_v)
+		var d := from.distance_to(world_view.nest_center(slot))
+		if d < best_dist:
+			best_dist = d
+			best = slot
+	return best
+
+
+# --- market stall queue ----------------------------------------------------
+
+func _spawn_customer() -> void:
+	var view = CustomerView.new()
+	view.setup(customer_counter * 7 + 3)
+	var pos := CUSTOMER_SPAWN_POINT
+	view.position = pos
+	view.scale = Vector2(0.86, 0.86)
+	view.modulate.a = 0.0
+	npc_layer.add_child(view)
+	var tw = view.create_tween()
+	tw.tween_property(view, "modulate:a", 1.0, 0.2)
+	queue.append({"view": view, "pos": pos, "arrived": false, "bob": float(customer_counter) * 1.7})
+	customer_counter += 1
+
+
+func _update_customers(delta: float) -> void:
+	if finished:
+		return
+	# Queue customers walk toward their slot and idle-bob once waiting.
+	for i in queue.size():
+		var c: Dictionary = queue[i]
+		var slot := mini(i, QUEUE_SLOTS.size() - 1)
+		var target: Vector2 = QUEUE_SLOTS[slot]
+		var pos: Vector2 = c["pos"]
+		var view = c["view"]
+		if pos.distance_to(target) > 0.5:
+			pos = pos.move_toward(target, CUSTOMER_SPEED * delta)
+			c["pos"] = pos
+			if view != null and is_instance_valid(view):
+				var phase := float(c["bob"]) + Time.get_ticks_msec() * 0.013
+				view.position = pos + Vector2(0.0, -absf(sin(phase)) * 3.5)
+		else:
+			if not bool(c["arrived"]):
+				c["pos"] = target
+				c["arrived"] = true
+				if view != null and is_instance_valid(view):
+					view.position = target
+					view.set_waiting(true)
+			elif view != null and is_instance_valid(view):
+				var phase2 := float(c["bob"]) + Time.get_ticks_msec() * 0.004
+				view.position = target + Vector2(0.0, sin(phase2) * 1.5)
+	# Served customers walk off with their egg, fading at the edge.
+	for i in range(leavers.size() - 1, -1, -1):
+		var l: Dictionary = leavers[i]
+		var lpos: Vector2 = l["pos"]
+		var exit_pt := Vector2(1100.0, 1436.0 + float(int(l["lane"]) % 4) * 22.0)
+		var lv = l["view"]
+		if lpos.distance_to(exit_pt) <= CUSTOMER_SPEED * 1.15 * delta:
+			lpos = exit_pt
+		else:
+			lpos = lpos.move_toward(exit_pt, CUSTOMER_SPEED * 1.15 * delta)
+		l["pos"] = lpos
+		if lv != null and is_instance_valid(lv):
+			var phase3 := Time.get_ticks_msec() * 0.02 + float(int(l["lane"]) % 4)
+			lv.position = lpos + Vector2(0.0, -absf(sin(phase3)) * 4.0)
+			lv.modulate.a = clampf((exit_pt.x - lpos.x) / 70.0, 0.0, 1.0)
+		if lpos == exit_pt:
+			if lv != null and is_instance_valid(lv):
+				lv.queue_free()
+			leavers.remove_at(i)
+
+
+func _serve_customer() -> void:
+	if queue.is_empty():
+		return
+	var c: Dictionary = queue.pop_front()
+	var view = c["view"]
+	if view != null and is_instance_valid(view):
+		view.set_has_egg(true)
+		view.set_waiting(false)
+		var tw = view.create_tween()
+		tw.tween_property(view, "scale", Vector2(0.98, 0.98), 0.10).set_ease(Tween.EASE_OUT)
+		tw.tween_property(view, "scale", Vector2(0.86, 0.86), 0.14).set_ease(Tween.EASE_IN)
+	leavers.append({"view": view, "pos": c["pos"], "lane": customer_served_count})
+	customer_served_count += 1
+	stall_stock -= 1
+	var coins := int(level["egg_value"])
+	money += coins
+	earned += coins
+	eggs_sold += 1
+	AudioManager.play("box_full", 1.08, -8.0)
+	_float_text("+%d" % coins, WorldView.STALL_CENTER + Vector2(40.0, -100.0), Color("#ffe15a"))
+	_punch_label(coins_label)
 
 
 # --- win -------------------------------------------------------------------

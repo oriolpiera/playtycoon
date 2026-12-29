@@ -10,11 +10,13 @@ const SKIN_BOTTOM := Color("#f2bd91")
 
 var kind := "farmer"
 var size := 118.0
+var variant := 0  # 0 player/classic blue, 1 farmhand green, 2 collector orange
 
 
-func setup(p_kind: String, p_size: float) -> void:
+func setup(p_kind: String, p_size: float, p_variant: int = 0) -> void:
 	kind = p_kind
 	size = p_size
+	variant = p_variant
 	queue_redraw()
 
 
@@ -66,14 +68,22 @@ func _draw_farmer() -> void:
 		var arm := Rect2(s * (0.20 * side - 0.055), s * 0.02, s * 0.11, s * 0.24)
 		Style.gradient_round_rect(self, arm.grow(line * 0.5), s * 0.06, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 		Style.gradient_round_rect(self, arm, s * 0.06, SKIN_TOP, SKIN_BOTTOM, 4)
-	# Overalls.
+	# Overalls (palette depends on worker variant).
+	var ov_top := Color("#5c88e8")
+	var ov_bottom := Color("#3352b5")
+	if variant == 1:
+		ov_top = Color("#57a86a")
+		ov_bottom = Color("#2f6b3e")
+	elif variant == 2:
+		ov_top = Color("#e89a45")
+		ov_bottom = Color("#ad5f1c")
 	var body := Rect2(-s * 0.20, -s * 0.04, s * 0.40, s * 0.42)
 	Style.gradient_round_rect(self, body.grow(line * 0.5), s * 0.10, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
-	Style.gradient_round_rect(self, body, s * 0.10, Color("#5c88e8"), Color("#3352b5"), 6)
+	Style.gradient_round_rect(self, body, s * 0.10, ov_top, ov_bottom, 6)
 	# Bib highlight and straps.
 	Style.gradient_round_rect(self, Rect2(-s * 0.10, s * 0.02, s * 0.20, s * 0.14), s * 0.04, Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.04), 4)
 	for side in [-1.0, 1.0]:
-		draw_line(Vector2(s * 0.12 * side, -s * 0.04), Vector2(s * 0.16 * side, -s * 0.16), Color("#3352b5"), s * 0.06, true)
+		draw_line(Vector2(s * 0.12 * side, -s * 0.04), Vector2(s * 0.16 * side, -s * 0.16), ov_bottom, s * 0.06, true)
 		draw_circle(Vector2(s * 0.10 * side, s * 0.06), s * 0.032 + line * 0.5, Style.OUTLINE_DEEP)
 		draw_circle(Vector2(s * 0.10 * side, s * 0.06), s * 0.032, Color("#ffd45e"))
 	# Head.

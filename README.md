@@ -13,9 +13,16 @@ Drive the farmer with the **virtual joystick** (press and drag anywhere below th
 - Harvest ripe **wheat** from the field plots (they regrow) — the carry bag holds 4 items.
 - Drop carried wheat at the **feed bin** to turn it into chicken feed.
 - Chickens eat feed and lay **eggs** in the nests; walk over an egg to pick it up.
-- Sell carried eggs at the **market stall** for coins (reaching the coin goal wins).
+- Drop carried eggs in the **crate at the market stall**. A **queue of customers** walks
+  in from the right and waits in line; serving them pays the egg price (reaching the coin
+  goal wins).
 - Walk into the **signposts** to buy chickens (`BUY CHICKEN`) and upgrade the coop
   (`UPGRADE COOP`): each coop tier adds nests, chicken room and a barn wing.
+- **Hire helpers** at the signposts (one purchase per entry):
+  - `HIRE FARMHAND` - automates wheat: harvests ripe plots and fills the feed bin.
+  - `HIRE COLLECTOR` - picks eggs from the nests and delivers them to the stall crate.
+  - `HIRE SELLER` - stands behind the stall counter and serves the customer queue
+    automatically from the crate.
 
 Daily seeds, practice mode, difficulty menu (1–6, daily default 4, practice default 3),
 win overlay, streak and saves reuse the shared shell. Level economy (goal, prices, coop

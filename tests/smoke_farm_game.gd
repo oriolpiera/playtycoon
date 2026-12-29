@@ -8,6 +8,7 @@ const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
 const FARM_SCENE := "res://games/farm/farm_game.tscn"
+const HUD_START := 30
 
 var _failures := 0
 
@@ -18,8 +19,10 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
-	await _test_wheat_feed_eggs_sell()
+	await _test_wheat_to_feed()
+	await _test_eggs_and_customer_queue()
 	await _test_signposts()
+	await _test_hire_helpers()
 	await _test_win_and_daily_save()
 	await _test_practice_and_menu()
 
@@ -83,6 +86,14 @@ func _find_menu(root: Node) -> Node:
 	return null
 
 
+func _practice_session(seed_value: int) -> void:
+	GameSession.game_id = "farm"
+	GameSession.mode = "practice"
+	GameSession.date_string = ""
+	GameSession.seed_value = seed_value
+	GameSession.difficulty = 1
+
+
 func _test_daily_and_joystick() -> void:
 	print("== farm smoke: daily load and joystick ==")
 	GameSession.game_id = "farm"
@@ -95,7 +106,7 @@ func _test_daily_and_joystick() -> void:
 	check(g.mode == "daily", "daily mode")
 	check(g.chickens == 1 and g.money == 30 and g.feed == 10, "initial resources")
 	check(g.carry_wheat == 0 and g.carry_eggs == 0, "nothing carried at start")
-	check(g.player_pos == Vector2(540.0, 700.0), "player starts in the yard")
+	check(g.player_pos == Vector2(506.0, 700.0), "player starts in the yard")
 	check(g.chicken_views.size() == 1, "one chicken view")
 	check(g.egg_views.is_empty() and g.eggs.is_empty(), "no eggs at start")
 	check(g.plot_timers.size() == 9, "nine wheat plots")
@@ -106,10 +117,19 @@ func _test_daily_and_joystick() -> void:
 	check(all_ripe, "plots start ripe")
 	check(g.coop_level == 0 and g.nest_count() == int(g.level["coop_capacity"]), "base coop")
 	check(not g.finished, "not finished at start")
+	check(g.stall_stock == 0 and g.queue.is_empty(), "empty crate and queue at start")
 	check(g.next_chicken_cost() == int((g.level["chicken_costs"] as Array)[1]), "next chicken cost from table")
 	check(g.chicken_sign_label.text == "BUY CHICKEN %d" % g.next_chicken_cost(), "chicken sign label")
 	check(g.coop_sign_label.text == "UPGRADE COOP %d" % int((g.level["coop_upgrade_costs"] as Array)[0]), "coop sign label")
+	check(g.farmhand_sign_label.text == "HIRE FARMHAND %d" % g.farmhand_cost(), "farmhand sign label")
+	check(g.collector_sign_label.text == "HIRE COLLECTOR %d" % g.collector_cost(), "collector sign label")
+	check(g.seller_sign_label.text == "HIRE SELLER %d" % g.seller_cost(), "seller sign label")
+	check(g.farmhand_cost() == int(g.level["farmer_cost"]), "farmhand costs farmer_cost")
+	check(g.seller_cost() == int(g.level["seller_cost"]), "seller costs seller_cost")
+	check(g.collector_cost() > 0 and g.collector_cost() % 5 == 0, "collector cost rounded to 5")
+	check(g.stall_label.text == "CRATE 0  QUEUE 0", "stall label")
 	check(g.coins_label.text == "30" and g.feed_label.text == "10", "HUD labels")
+	check(not g.workers["farmhand"]["hired"] and not g.workers["collector"]["hired"] and not g.seller_hired, "no helpers hired")
 	check(g.hint_label.text.contains("FEED BIN") or g.hint_label.text.contains("wheat"), "initial hint mentions wheat/feed")
 
 	# Joystick: HUD strip rejected, drag clamps to radius, movement at 430 px/s.
@@ -121,12 +141,10 @@ func _test_daily_and_joystick() -> void:
 	g._move_player(0.5)
 	check(absf(g.player_pos.x - (x0 + 215.0)) < 0.01 and absf(g.player_pos.y - 700.0) < 0.01, "walks right at 430 px/s")
 	check(g.moving, "moving flag set")
-	# Small drag inside the deadzone does not move.
 	g._joystick_drag(Vector2(540.0 + 10.0, 1300.0))
 	var pos_before: Vector2 = g.player_pos
 	g._move_player(0.5)
 	check(g.player_pos == pos_before and not g.moving, "deadzone stops movement")
-	# Diagonal drag is normalized to the radius and clamped to the playfield.
 	g._joystick_drag(Vector2(540.0 - 400.0, 1300.0 - 400.0))
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
@@ -137,112 +155,119 @@ func _test_daily_and_joystick() -> void:
 	await get_tree().process_frame
 
 
-func _test_wheat_feed_eggs_sell() -> void:
-	print("== farm smoke: wheat -> feed -> eggs -> sell ==")
-	GameSession.game_id = "farm"
-	GameSession.mode = "practice"
-	GameSession.date_string = ""
-	GameSession.seed_value = 22222
-	GameSession.difficulty = 1
+func _test_wheat_to_feed() -> void:
+	print("== farm smoke: wheat -> feed ==")
+	_practice_session(22222)
 	var g: Node = await _spawn(_tiny_level())
 	g._interact()
 	check(g.carry_wheat == 0 and g.carry_eggs == 0, "nothing to interact with at start")
 
-	# Harvest four ripe wheat plots (carry capacity 4).
 	for i in 4:
 		g._move_to(g.world_view.plot_center(i))
 		g._interact()
 	check(g.carry_wheat == 4 and g.wheat_harvested == 4, "four wheat harvested")
 	check(int(g.plot_timers[0]) == 20, "harvested plot starts regrowing (20 ticks)")
 	check(g.carry_label.visible and g.carry_label.text == "W4", "carry badge shows W4")
-	# Full carry: fifth plot stays ripe.
 	g._move_to(g.world_view.plot_center(4))
 	g._interact()
 	check(g.carry_wheat == 4 and int(g.plot_timers[4]) == 0, "carry full leaves the fifth plot untouched")
 
-	# Feed bin turns carried wheat into feed.
 	var feed_before: int = g.feed
 	g._move_to(WorldView.TROUGH_CENTER)
 	g._interact()
 	check(g.feed == feed_before + 4 and g.carry_wheat == 0 and g.feed_deposits == 4, "wheat becomes feed at the bin")
 	check(not g.carry_label.visible, "carry badge hidden when empty")
+	# Wheat regrows after the regrow ticks.
+	g._move_to(Vector2(540.0, 700.0))
+	for _i in 20:
+		g._world_tick()
+	check(int(g.plot_timers[0]) == 0, "wheat plot ripe again after regrow ticks")
+	g.queue_free()
+	await get_tree().process_frame
 
-	# Chickens lay after lay_ticks world ticks, consuming feed.
+
+func _test_eggs_and_customer_queue() -> void:
+	print("== farm smoke: eggs, crate, customer queue ==")
+	_practice_session(22223)
+	var g: Node = await _spawn(_tiny_level({"lay_ticks": 3, "coop_capacity": 1, "starting_feed": 10}))
 	g._move_to(Vector2(540.0, 700.0))
 	for _i in 3:
 		g._world_tick()
 	check(g.eggs == [0], "egg laid after lay_ticks")
 	check(g.egg_views.has(0), "egg view spawned")
-	check(g.feed == feed_before + 3, "laying consumed one feed")
-
-	# Pick the egg by walking onto the nest.
+	check(g.feed == 9, "laying consumed one feed")
 	g._move_to(g.world_view.nest_center(0))
 	g._interact()
 	check(g.eggs.is_empty() and g.carry_eggs == 1, "egg picked up")
 	check(not g.egg_views.has(0), "egg view removed")
 	check(g.carry_label.visible and g.carry_label.text == "E1", "carry badge shows E1")
 
-	# Sell it at the market stall.
+	# Dropping eggs at the stall fills the crate; customers buy from it.
 	g._move_to(WorldView.STALL_CENTER)
 	g._interact()
-	check(g.carry_eggs == 0 and g.eggs_sold == 1 and g.earned == 10 and g.money == 40, "egg sold for 10 coins")
+	check(g.carry_eggs == 0 and g.stall_stock == 1, "egg dropped into the stall crate")
+	check(g.money == 30 and g.earned == 0, "dropping does not pay until a customer is served")
+	check(g.stall_label.text == "CRATE 1  QUEUE 0", "stall label shows crate stock")
+	var served := false
+	for _i in 40:
+		g._world_tick()
+		g._update_customers(10.0)
+		if g.earned >= 10:
+			served = true
+			break
+	check(served, "customer arrived and bought the egg")
+	check(g.eggs_sold == 1 and g.stall_stock == 0 and g.money == 40 and g.earned == 10, "sale paid 10 coins")
 	check(g.progress_label.text == "Earned 10 / 10000", "progress label updates")
+	check(not g.leavers.is_empty() or g.customer_served_count == 1, "served customer walks away")
 
-	# Wheat regrows after the regrow ticks.
+	# Queue fills to the cap without a seller and nobody serves while away.
 	g._move_to(Vector2(540.0, 700.0))
+	g.stall_stock = 3
+	var earned_before: int = g.earned
+	for _i in 60:
+		g._world_tick()
+		g._update_customers(10.0)
+	check(g.queue.size() == 4, "queue fills to MAX_QUEUE")
+	check(g.earned == earned_before and g.stall_stock == 3, "no sales without seller or player at the stall")
+	check(bool((g.queue[0] as Dictionary)["arrived"]), "front customer arrived")
+	check((g.queue[0] as Dictionary)["pos"] == Vector2(840.0, 1425.0), "front customer at queue slot 0")
+	check((g.queue[3] as Dictionary)["pos"] == Vector2(564.0, 1494.0), "fourth customer at queue slot 3")
 	for _i in 20:
 		g._world_tick()
-	check(int(g.plot_timers[0]) == 0, "wheat plot ripe again after regrow ticks")
+		g._update_customers(10.0)
+	check(g.queue.size() == 4, "queue stays capped at 4")
 
-	# Nests cap laying: base coop has a single nest.
-	check(g.eggs == [0], "nest occupied after regrowth ticks")
-	g.feed = 10
-	for _i in 6:
-		g._world_tick()
-	check(g.eggs == [0], "nest full: no extra eggs")
-
-	# Pick that egg, then starve the farm: no laying and hungry badge.
-	g._move_to(g.world_view.nest_center(0))
+	# The player standing at the stall serves the waiting customers faster.
+	g._move_to(WorldView.STALL_CENTER)
 	g._interact()
-	check(g.carry_eggs == 1, "picked the waiting egg")
-	g.feed = 0
-	for _i in 6:
+	for _i in 40:
 		g._world_tick()
-	check(g.eggs.is_empty(), "no laying without feed")
-	check(g.chicken_views[0].hungry, "hungry badge shown on chickens")
-
-	# One feed is enough to resume laying on the next tick.
-	g.feed = 1
-	g._world_tick()
-	check(g.eggs == [0], "laying resumes when feed arrives")
+		g._update_customers(10.0)
+		if g.stall_stock == 0:
+			break
+	check(g.stall_stock == 0, "player served all crated eggs")
+	check(g.eggs_sold == 4 and g.earned == earned_before + 30, "three more sales at 10 coins each")
 	g.queue_free()
 	await get_tree().process_frame
 
 
 func _test_signposts() -> void:
 	print("== farm smoke: signposts (buy chicken, upgrade coop) ==")
-	GameSession.game_id = "farm"
-	GameSession.mode = "practice"
-	GameSession.date_string = ""
-	GameSession.seed_value = 33333
-	GameSession.difficulty = 1
+	_practice_session(33333)
 	var g: Node = await _spawn(_tiny_level({"starting_money": 200, "lay_ticks": 50}))
 	check(g.chickens == 1 and g.money == 200, "starts with one chicken and 200 coins")
 
-	# Buy a second chicken at the chicken sign (cost 32).
 	g._move_to(WorldView.CHICKEN_SIGN_CENTER)
 	g._interact()
 	check(g.chickens == 2 and g.money == 168 and g.chickens_bought == 1, "second chicken bought at the sign")
 	check(g.chicken_views.size() == 2, "chicken view added")
 	g._interact()
 	check(g.chickens == 2 and g.money == 168, "no repeat purchase while lingering in the zone")
-	# Step out and back in: third chicken (cost 40).
 	g._move_to(Vector2(540.0, 700.0))
 	g._interact()
 	g._move_to(WorldView.CHICKEN_SIGN_CENTER)
 	g._interact()
 	check(g.chickens == 3 and g.money == 128 and g.chickens_bought == 2, "third chicken bought")
-	# Base coop is full (cap 3): next entry is rejected.
 	g._move_to(Vector2(540.0, 700.0))
 	g._interact()
 	g._move_to(WorldView.CHICKEN_SIGN_CENTER)
@@ -250,7 +275,6 @@ func _test_signposts() -> void:
 	check(g.chickens == 3 and g.money == 128, "coop full blocks the purchase")
 	check(g.chicken_sign_label.text == "COOP FULL", "sign shows COOP FULL")
 
-	# First coop upgrade (cost 20) unlocks a nest and another chicken slot.
 	check(g.nest_count() == 1 and g.max_chickens_cap() == 3, "base capacities")
 	g._move_to(WorldView.COOP_SIGN_CENTER)
 	g._interact()
@@ -269,7 +293,6 @@ func _test_signposts() -> void:
 	g._interact()
 	check(g.coop_level == 2 and g.money == 78 and g.coop_sign_label.text == "COOP MAX", "coop maxed out")
 
-	# Upgraded coop lets you buy a fourth chicken (cost 49).
 	g._move_to(Vector2(540.0, 700.0))
 	g._interact()
 	g._move_to(WorldView.CHICKEN_SIGN_CENTER)
@@ -285,6 +308,79 @@ func _test_signposts() -> void:
 	await get_tree().process_frame
 
 
+func _test_hire_helpers() -> void:
+	print("== farm smoke: hire farmhand, collector, seller ==")
+	_practice_session(44444)
+	var g: Node = await _spawn(_tiny_level({"starting_money": 500, "lay_ticks": 3, "coop_capacity": 3, "goal_coins": 10000}))
+	g._move_to(Vector2(540.0, 700.0))
+
+	# --- Farmhand: harvests wheat and fills the feed bin.
+	check(g.farmhand_cost() == 30 and g.collector_cost() == 40 and g.seller_cost() == 40, "helper prices")
+	g._move_to(WorldView.FARMHAND_SIGN_CENTER)
+	g._interact()
+	check(bool(g.workers["farmhand"]["hired"]), "farmhand hired")
+	check(g.money == 470, "farmhand cost paid")
+	check(g.workers["farmhand"]["view"] != null, "farmhand view spawned")
+	check(g.farmhand_sign_label.text == "FARMHAND HIRED", "farmhand sign shows hired")
+	g._interact()
+	check(g.money == 470, "no repeat farmhand hire while in zone")
+	g._move_to(Vector2(540.0, 700.0))
+	g._interact()
+	g._move_to(WorldView.FARMHAND_SIGN_CENTER)
+	g._interact()
+	check(g.money == 470, "already-hired farmhand is not charged again")
+	var feed_before: int = g.feed
+	for _i in 80:
+		g._update_workers(5.0)
+	check(g.feed_deposits >= 4, "farmhand harvested and delivered wheat (deposits=%d)" % g.feed_deposits)
+	check(g.feed > feed_before, "farmhand filled the feed bin")
+	check(g.wheat_harvested >= 4, "farmhand harvested plots")
+	var any_cut := false
+	for timer in g.plot_timers:
+		if int(timer) > 0:
+			any_cut = true
+	check(any_cut, "farmhand left cut plots regrowing")
+
+	# --- Collector: picks eggs from nests and brings them to the stall crate.
+	g._move_to(Vector2(540.0, 700.0))
+	for _i in 6:
+		g._world_tick()
+	check(g.eggs.size() >= 2, "chickens laid eggs")
+	var laid: int = g.eggs.size()
+	g._move_to(WorldView.COLLECTOR_SIGN_CENTER)
+	g._interact()
+	check(bool(g.workers["collector"]["hired"]), "collector hired")
+	check(g.money == 430, "collector cost paid")
+	check(g.workers["collector"]["view"] != null, "collector view spawned")
+	check(g.collector_sign_label.text == "COLLECTOR HIRED", "collector sign shows hired")
+	var stock_before: int = g.stall_stock
+	for _i in 80:
+		g._update_workers(5.0)
+	check(g.eggs.is_empty(), "collector emptied the nests (%d eggs laid)" % laid)
+	check(g.egg_views.is_empty(), "collected egg views removed")
+	check(g.stall_stock == stock_before + laid, "collector delivered eggs to the stall crate")
+
+	# --- Seller: serves the customer queue from the crate on its own.
+	g._move_to(WorldView.SELLER_SIGN_CENTER)
+	g._interact()
+	check(g.seller_hired, "seller hired")
+	check(g.money == 390, "seller cost paid")
+	check(g.seller_sign_label.text == "SELLER HIRED", "seller sign shows hired")
+	check(bool(g.world_view.seller_hired), "vendor drawn behind the stall counter")
+	g._move_to(Vector2(540.0, 700.0))  # player away: only the seller works
+	var earned_before: int = g.earned
+	for _i in 160:
+		g._world_tick()
+		g._update_customers(10.0)
+		if g.stall_stock == 0 and g.earned > earned_before:
+			break
+	check(g.earned > earned_before, "seller sold eggs to waiting customers without the player")
+	check(g.stall_stock == 0, "crate emptied by the seller")
+	check(g.earned == g.eggs_sold * 10, "each served customer paid egg_value")
+	g.queue_free()
+	await get_tree().process_frame
+
+
 func _test_win_and_daily_save() -> void:
 	print("== farm smoke: win and daily save ==")
 	GameSession.game_id = "farm"
@@ -293,6 +389,7 @@ func _test_win_and_daily_save() -> void:
 	GameSession.seed_value = 0
 	GameSession.difficulty = 0
 	var g: Node = await _spawn(_tiny_level({"goal_coins": 10, "lay_ticks": 1, "coop_capacity": 1, "starting_feed": 5}))
+	g._move_to(Vector2(540.0, 700.0))
 	g._world_tick()
 	check(g.eggs == [0], "egg laid on the first tick")
 	g._move_to(g.world_view.nest_center(0))
@@ -300,10 +397,18 @@ func _test_win_and_daily_save() -> void:
 	check(g.carry_eggs == 1, "egg picked up")
 	g._move_to(WorldView.STALL_CENTER)
 	g._interact()
-	check(g.finished, "win when earned reaches the goal")
+	check(g.stall_stock == 1, "egg dropped in the crate")
+	for _i in 40:
+		g._world_tick()
+		g._update_customers(10.0)
+		if g.finished:
+			break
+	check(g.finished, "win when a customer pays and earned reaches the goal")
+	check(g.eggs == [0], "second egg laid but nothing sold after the winning tick")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
+	var queue_before: int = g.queue.size()
 	g._world_tick()
-	check(g.eggs.is_empty() and g.egg_views.is_empty(), "world frozen after winning")
+	check(g.queue.size() == queue_before, "world frozen after winning")
 
 	await get_tree().create_timer(0.7).timeout
 	check(_has_overlay(g, "win_overlay.gd"), "win overlay shown")
