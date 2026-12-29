@@ -95,7 +95,7 @@ SECRETS_RAW="$(gh secret list 2>/dev/null | awk '{print $1}' || true)"
 if [ -z "$SECRETS_RAW" ]; then
 	warn "could not list GitHub secrets; make sure these exist: ${REQUIRED_SECRETS[*]}"
 else
-	for s in smoke_farm_game; do
+	for s in "${REQUIRED_SECRETS[@]}"; do
 		case $'\n'"$SECRETS_RAW"$'\n' in
 			*$'\n'"$s"$'\n'*) ;;
 			*) die "missing GitHub Actions secret: $s (set it with 'gh secret set $s')" ;;
