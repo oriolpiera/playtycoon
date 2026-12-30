@@ -4,6 +4,7 @@ extends Node2D
 ## the seller (market stall that automates selling).
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/farm/farm_art.gd")
 
 const SKIN_TOP := Color("#ffe2c4")
 const SKIN_BOTTOM := Color("#f2bd91")
@@ -33,9 +34,25 @@ func appear() -> void:
 
 
 func _draw() -> void:
+	var s := size
 	if kind == "farmer":
+		var key := "farmer"
+		if variant == 1:
+			key = "farmer_farmhand"
+		elif variant == 2:
+			key = "farmer_collector"
+		var art := Art.texture(key)
+		if art != null:
+			Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
+			Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14)
+			return
 		_draw_farmer()
 	else:
+		var art := Art.texture("seller")
+		if art != null:
+			Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.36, s * 0.075), Color(0.02, 0.02, 0.10, 0.26))
+			Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.10)
+			return
 		_draw_seller()
 
 

@@ -3,6 +3,7 @@ extends Node2D
 ## Vector-drawn glossy egg used on the coop ground and in the tray.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/farm/farm_art.gd")
 
 var egg_size := 42.0
 var glow := false
@@ -26,6 +27,10 @@ func _draw() -> void:
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.32, s * 0.09), Color(0.02, 0.02, 0.10, 0.26))
 	if glow:
 		Style.fill_ellipse(self, Vector2(0.0, 0.0), Vector2(s * 0.60, s * 0.72), Color(1.0, 0.88, 0.42, 0.30))
+	var art := Art.texture("egg")
+	if art != null:
+		Art.draw_centered(self, art, Vector2.ZERO, s * 0.96)
+		return
 
 	var segs := 28
 	var pts := PackedVector2Array()

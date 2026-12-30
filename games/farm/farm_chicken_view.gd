@@ -3,6 +3,7 @@ extends Node2D
 ## Vector-drawn glossy chicken: idle breathing bob, lay hop, hungry badge.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/farm/farm_art.gd")
 
 const BODY := Color("#fff8ec")
 const BODY_SHADE := Color("#e6dabd")
@@ -79,6 +80,12 @@ func _draw() -> void:
 	var s := size
 	# Shadow on the grass.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.44), Vector2(s * 0.30, s * 0.085), Color(0.02, 0.02, 0.10, 0.26))
+	var art := Art.texture("chicken")
+	if art != null:
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.44), s * 1.11)
+		if hungry:
+			_draw_hungry_badge(Vector2(s * 0.20, -s * 0.80), s)
+		return
 
 	# Legs and feet.
 	var leg_w := maxf(3.0, s * 0.045)
@@ -136,9 +143,12 @@ func _draw() -> void:
 	draw_circle(Vector2(s * 0.237, -s * 0.236), maxf(1.2, s * 0.011), Color(1, 1, 1, 0.9))
 
 	if hungry:
-		# Red hungry badge with an exclamation mark.
-		var bc := Vector2(s * 0.18, -s * 0.70)
-		draw_circle(bc, s * 0.135, Style.OUTLINE_DEEP)
-		draw_circle(bc, s * 0.108, Color("#ff4d5e"))
-		Style.gradient_round_rect(self, Rect2(bc.x - s * 0.022, bc.y - s * 0.072, s * 0.044, s * 0.095), s * 0.022, Color.WHITE, Color("#ffe6e6"), 4)
-		draw_circle(Vector2(bc.x, bc.y + s * 0.056), s * 0.026, Color.WHITE)
+		_draw_hungry_badge(Vector2(s * 0.18, -s * 0.70), s)
+
+
+## Red hungry badge with an exclamation mark.
+func _draw_hungry_badge(bc: Vector2, s: float) -> void:
+	draw_circle(bc, s * 0.135, Style.OUTLINE_DEEP)
+	draw_circle(bc, s * 0.108, Color("#ff4d5e"))
+	Style.gradient_round_rect(self, Rect2(bc.x - s * 0.022, bc.y - s * 0.072, s * 0.044, s * 0.095), s * 0.022, Color.WHITE, Color("#ffe6e6"), 4)
+	draw_circle(Vector2(bc.x, bc.y + s * 0.056), s * 0.026, Color.WHITE)

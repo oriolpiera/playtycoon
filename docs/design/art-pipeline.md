@@ -1,9 +1,9 @@
 # Farm Tycoon art pipeline
 
-Status: **phase 1 delivered** (2.5D cartoon vector pass, see bottom). The AI sprite
-kit route is on hold until an image model is usable (the OpenCode image models need
-API balance; the Go plan currently exposes no image model). Alternative: licensed /
-CC0 isometric farm asset pack through the same swap layer.
+Status: **phase 2 delivered** (AI sprite kit from local FLUX.2 klein 4B + BiRefNet,
+wired into the farm views behind `farm_art.gd`, with the phase 1 vector pass kept
+as fallback). Local FLUX pipeline runs on this laptop's CPU, see "Local FLUX
+pipeline" below.
 
 Goal: bring the farm prototype close to the look of casual mobile farm ads
 (3/4 isometric, lush, warm light, soft baked shadows, chunky readable characters,
@@ -33,16 +33,73 @@ Fallback if AI consistency is not good enough: free/paid isometric 2D farm packs
 
 ## Pipeline for each asset
 
-- Generate at 1K/2K, square, object centered, on a flat chroma background
-  (`#00FF00`), no ground shadow drawn in the sprite (shadows are drawn in-engine
+- Generate at 1024x1024, square, object centered, on a pure solid white
+  background, no ground shadow drawn in the sprite (shadows are drawn in-engine
   as soft ellipses so they sit on any ground).
-- Cut out with PIL: colour-distance chroma key + despill + flood-fill cleanup,
-  crop to content with 8 px padding, save as RGBA PNG into
+- Cut out with BiRefNet (native ComfyUI node, MIT weights) to a real RGBA PNG;
+  chroma key on `#00FF00` with PIL remains the fallback if BiRefNet fails on a
+  white subject.
+- Auto-crop to the alpha bounding box with a 16 px safety margin, save as RGBA
+  PNG into `output_godot/<name>.png`, then copy selected sprites into
   `games/farm/assets/<name>.png`.
 - Record the tight content rect and anchor (feet / bottom-center) so layout code
   places sprites by feet.
 - Keep a contact sheet of all cutouts (`tools/build_art_contact_sheet.py`) to
   check style consistency at a glance.
+
+## Local FLUX pipeline (CPU, FLOSS weights)
+
+Installed in `~/src/ComfyUI` (outside the repo, GPL-3.0, headless `--cpu`):
+
+- Model: FLUX.2 [klein] 4B distilled, `flux-2-klein-4b-Q4_K_M.gguf` (Apache 2.0)
+  via `ComfyUI-GGUF` (Apache 2.0).
+- Text encoder: `Qwen3-4B-Q4_K_M.gguf` (Apache 2.0), type `flux2`.
+- VAE: `flux2-vae.safetensors` (from the FLUX.2 klein 4B repo, Apache 2.0).
+- Background removal: `birefnet.safetensors` (MIT), native `RemoveBackground` +
+  `InvertMask` + `JoinImageWithAlpha`.
+- Settings: 1024x1024, 4 steps, euler, `Flux2Scheduler`, CFG 1.0 via
+  `BasicGuider` (single positive prompt; negative prompt has no effect).
+- No CUDA GPU on this laptop: Intel Core Ultra 7 255H + 30 GB RAM, CPU-only.
+  Measured: ~7 min per 1024x1024 asset (4 steps ~89 s/step + Qwen encode +
+  BiRefNet), ~2.5 min for a 512x512 smoke test.
+- Do not download klein 9B / FLUX.2 dev / FLUX.1 dev (non-commercial licenses) or
+  RMBG-2.0/3.0 weights (non-commercial); BiRefNet is the licensed choice.
+
+Repo files:
+
+- `tools/art/workflow_tycoon_api.json` — ComfyUI API workflow (prompt template
+  with `[ASSET_DESCRIPTION]`, seed, sampling, BiRefNet, RGBA save).
+- `tools/art/generate_assets.py` — batch runner: launches/attaches to ComfyUI,
+  queues prompts from `--prompt` or `--list assets.txt`, polls `/api/history`,
+  then auto-crops with 16 px margin into `output_godot/`.
+- `tools/art/assets.txt` — batch list (`name | size | description`, size is the
+  generation square resolution).
+
+Usage:
+
+```bash
+~/src/ComfyUI/.venv/bin/python tools/art/generate_assets.py \
+  --prompt "a small colorful burger stand with a giant burger sign on the roof" \
+  --name burger_stand --outdir output_godot --launch
+# batch with seed variations
+~/src/ComfyUI/.venv/bin/python tools/art/generate_assets.py \
+  --list tools/art/assets.txt --launch --seed 42 --variations 2
+```
+
+The runner prints per-asset size, transparent/opaque ratio, corner alpha and
+near-white opaque ratio (warns if corners are not transparent). Test asset:
+`output_godot/burger_stand.png` (659x879, 37.5% transparent, corner alpha 0,
+opaque near-white 0.0%).
+
+Farm batch (phase 2, generated with seed 42, all 17 sprites in `output_godot/`,
+corners alpha 0; contact sheet at `output_godot/contact_sheet.png`): `chicken`
+284x400 (154 s), `farmer` 283x450 (142 s), `barn` 778x867 (369 s, 1024 gen),
+`barn_wing` 549x617 (220 s, 768 gen), `stall` 514x629 (222 s, 768 gen), `trough`
+345x366, `nest` 411x393, `egg` 304x393, `wheat_ripe` 373x443, `wheat_grow`
+381x365, `tree` 368x419, `fence` 448x275, `customer_a` 269x449, `customer_b`
+297x452, `customer_c` 293x439, `seller` 323x489, `pad` 493x365 (512 gen,
+~140-145 s each). Total batch ~50 min on CPU. Wired into the game in phase 2
+(below).
 
 ## Asset list (first slice marked *)
 
@@ -71,6 +128,32 @@ Fallback if AI consistency is not good enough: free/paid isometric 2D farm packs
 - Dirt path: wider, soft-edged path connecting barn, trough, field, stall.
 - Decor sprites (trees, fence, flowers, hay bales, crates) placed behind gameplay
   layers to add density without touching hit zones.
+
+## Phase 2 delivered (AI sprite integration)
+
+- Sprites copied to `games/farm/assets/` (17 PNGs + `.import` files). Derived
+  recolours for the helpers: `farmer_farmhand.png` (green overalls) and
+  `farmer_collector.png` (orange overalls), hue-shifted from `farmer.png`.
+- `games/farm/farm_art.gd`: texture loader/cache with `use_art` flag (set
+  `FarmArt.use_art = false` to force the vector pass) plus
+  `draw_bottom_centered` / `draw_centered` helpers.
+- Anchors: bottom-center at feet/base for characters, barn, barn_wing, stall,
+  trough, tree, fence, wheat, customers and seller; centered for egg, nest and
+  pad. Display heights follow the target sizes (chicken 100, farmer 130,
+  seller 110, customers 100, egg 48, barn 302, barn_wing 205, stall 292,
+  trough 165, nest 100, wheat 104 ripe / 92*growth growing, tree 155 tile 6x,
+  pad 92, fence tiled across the back edge).
+- In-engine vector keeps: ground shadows, hay bale, bushes, dirt path, field
+  soil, stall/stall label, purchase-pad arrow/label/glow, customer demand
+  bubble and held egg, chicken hungry badge, HUD pills.
+- `farm_world_view.gd` swaps barn/barn_wing (per coop level), trough (dimmed
+  when empty), nests, wheat plots (ripe/grow sprite), stall + hired seller,
+  tree, fence and pad sprites; `farm_chicken_view.gd`, `farm_egg_view.gd`,
+  `farm_customer_view.gd` (a/b/c variants) and `farm_worker_view.gd` (farmer
+  variants + seller) use sprites when available and fall back to vector.
+- Verified: `smoke_farm_game.tscn` OK, `test_farm_generator.gd` 729 checks OK,
+  `tools/capture_preview.tscn` visual QA of default and hired-seller/coop-1
+  states.
 
 ## Phase 1 delivered (2.5D vector pass)
 
