@@ -2,5 +2,117 @@
   "max_difficulty": 6,
   "daily_difficulty": 4,
   "tick_ms": 100,
-  "difficulties": []
+  "starting_money": 30,
+  "starting_workbenches": 1,
+  "starting_logs": 6,
+  "furniture_value": 10,
+  "timber_plots": 6,
+  "regrow_ticks": 10,
+  "log_capacity": 10,
+  "plank_capacity": 6,
+  "counter_capacity": 4,
+  "queue_capacity": 4,
+  "carry_capacity": 4,
+  "furniture_carry": 2,
+  "logger_ticks": 2,
+  "sawyer_ticks": 2,
+  "runner_ticks": 2,
+  "cashier_ticks": 10,
+  "workbench_cost_growth": 1.25,
+  "workshop_upgrade_workbenches": 1,
+  "workshop_upgrade_planks": 2,
+  "workshop_upgrade_counter": 2,
+  "workshop_upgrade_carry": 1,
+  "difficulties": [
+    {
+      "level": 1,
+      "craft_ticks": 45,
+      "max_workbenches": 3,
+      "workbench_base_cost": 25,
+      "logger_cost": 35,
+      "cashier_cost": 50,
+      "workshop_upgrade_costs": [
+        40,
+        70
+      ],
+      "goal_coins": 100,
+      "par_min_ticks": 200,
+      "par_max_ticks": 650
+    },
+    {
+      "level": 2,
+      "craft_ticks": 42,
+      "max_workbenches": 4,
+      "workbench_base_cost": 25,
+      "logger_cost": 45,
+      "cashier_cost": 60,
+      "workshop_upgrade_costs": [
+        50,
+        100
+      ],
+      "goal_coins": 400,
+      "par_min_ticks": 400,
+      "par_max_ticks": 1050
+    },
+    {
+      "level": 3,
+      "craft_ticks": 39,
+      "max_workbenches": 6,
+      "workbench_base_cost": 26,
+      "logger_cost": 55,
+      "cashier_cost": 75,
+      "workshop_upgrade_costs": [
+        80,
+        150
+      ],
+      "goal_coins": 800,
+      "par_min_ticks": 550,
+      "par_max_ticks": 1250
+    },
+    {
+      "level": 4,
+      "craft_ticks": 36,
+      "max_workbenches": 7,
+      "workbench_base_cost": 28,
+      "logger_cost": 65,
+      "cashier_cost": 85,
+      "workshop_upgrade_costs": [
+        100,
+        190
+      ],
+      "goal_coins": 1700,
+      "par_min_ticks": 800,
+      "par_max_ticks": 1550
+    },
+    {
+      "level": 5,
+      "craft_ticks": 32,
+      "max_workbenches": 8,
+      "workbench_base_cost": 30,
+      "logger_cost": 75,
+      "cashier_cost": 100,
+      "workshop_upgrade_costs": [
+        130,
+        240
+      ],
+      "goal_coins": 3400,
+      "par_min_ticks": 1050,
+      "par_max_ticks": 1900
+    },
+    {
+      "level": 6,
+      "craft_ticks": 28,
+      "max_workbenches": 9,
+      "workbench_base_cost": 32,
+      "logger_cost": 85,
+      "cashier_cost": 120,
+      "workshop_upgrade_costs": [
+        160,
+        300
+      ],
+      "goal_coins": 6000,
+      "par_min_ticks": 1400,
+      "par_max_ticks": 2400
+    }
+  ]
 }
