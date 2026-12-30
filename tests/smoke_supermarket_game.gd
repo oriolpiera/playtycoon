@@ -210,27 +210,49 @@ func _test_camera_follow() -> void:
 	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_tl != start_center, "camera follows the player when walking")
 	_check_player_in_view(g, center_tl, bounds, zoom, "top-left")
+	g.moving = true
+	for phase in [PI * 0.5, PI * 1.5]:
+		g.walk_phase = phase
+		g._animate_player(0.0)
+		_check_player_in_view(g, center_tl, bounds, zoom, "top-left walking")
+	g.moving = false
+	g.player_view.position = Vector2.ZERO
+	g.player_view.rotation = 0.0
+	g.player_view.scale = Vector2.ONE
 	g._move_to(Vector2(968.0, 1530.0))
 	g._process(0.016)
 	await get_tree().process_frame
 	var center_br: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the supermarket")
 	_check_player_in_view(g, center_br, bounds, zoom, "bottom-right")
+	g.moving = true
+	for phase in [PI * 0.5, PI * 1.5]:
+		g.walk_phase = phase
+		g._animate_player(0.0)
+		_check_player_in_view(g, center_br, bounds, zoom, "bottom-right walking")
 	g.queue_free()
 	await get_tree().process_frame
 
 
 func _check_player_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
-	var sprite_h := 114.0 * 1.14
-	var sprite_w := sprite_h * (295.0 / 452.0)
-	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
-	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
-	var left := feet_screen.x - sprite_w * 0.5 * zoom
-	var right := feet_screen.x + sprite_w * 0.5 * zoom
-	var top := feet_screen.y - sprite_h * zoom
-	var bottom := feet_screen.y
-	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
-		"manager fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
+	var local_rect: Rect2 = g.player_view.visual_local_rect()
+	var corners := [
+		local_rect.position,
+		Vector2(local_rect.end.x, local_rect.position.y),
+		local_rect.end,
+		Vector2(local_rect.position.x, local_rect.end.y),
+	]
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for corner in corners:
+		var world: Vector2 = g.player_pos + g.player_view.transform * (corner as Vector2)
+		var screen: Vector2 = (world - center) * zoom + bounds * 0.5
+		lo.x = minf(lo.x, screen.x)
+		lo.y = minf(lo.y, screen.y)
+		hi.x = maxf(hi.x, screen.x)
+		hi.y = maxf(hi.y, screen.y)
+	check(lo.x >= -0.01 and hi.x <= bounds.x + 0.01 and lo.y >= -0.01 and hi.y <= bounds.y + 0.01,
+		"manager fully visible at %s edge (l=%.1f t=%.1f r=%.1f b=%.1f)" % [edge, lo.x, lo.y, hi.x, hi.y])
 
 
 func _test_warehouse_shelves_and_boxes() -> void:
