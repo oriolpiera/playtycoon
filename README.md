@@ -9,12 +9,13 @@ puzzles.
 ## Games
 
 The daily rotation (`data/schedule.json`) includes **Farm Tycoon** (`farm`), **Pizza
-Tycoon** (`pizzeria`), **Cafeteria Tycoon** (`cafeteria`), **Hotel Tycoon** (`hotel`) and
-**Car Wash Tycoon** (`carwash`), cycling by day. All have daily + practice modes and reuse
-the shared shell. Daily streaks follow each game's scheduled appearances. Rotation changes
-are date-stamped in `data/schedule.json` (`rotations` segments), so past daily assignments
-and saved streaks stay continuous across the switch (the 3-game cycle starts on 2026-12-30,
-the 4-game cycle on 2026-12-31 and the 5-game cycle on 2027-01-01).
+Tycoon** (`pizzeria`), **Cafeteria Tycoon** (`cafeteria`), **Hotel Tycoon** (`hotel`),
+**Car Wash Tycoon** (`carwash`) and **Bakery Tycoon** (`bakery`), cycling by day. All have
+daily + practice modes and reuse the shared shell. Daily streaks follow each game's
+scheduled appearances. Rotation changes are date-stamped in `data/schedule.json`
+(`rotations` segments), so past daily assignments and saved streaks stay continuous across
+the switch (the 3-game cycle starts on 2026-12-30, the 4-game cycle on 2026-12-31 and the
+6-game cycle on 2027-01-01).
 
 ## Farm Tycoon (first game, prototype)
 
@@ -122,6 +123,33 @@ Drive the car wash crew with the **virtual joystick**:
 Economy/level generation comes from `CarwashGenerator` (`data/carwash/difficulty.json`,
 6-level ladder, daily default 4, practice default 3). See `docs/design/carwash.md`.
 
+## Bakery Tycoon (sixth game, prototype)
+
+Drive the baker with the **virtual joystick** through two-stage bread making:
+
+- **Prep dough** at the prep table: standing there fills free **proofing trays** with
+  dough portions (dough starts at 10; refill bags at the flour sacks when low and you
+  have coins). The carry bag holds 4 items shared between proofed dough and baked
+  loaves (+2 per bakery upgrade).
+- **Proofing**: trays rise over `proof_ticks`; a puffed tray with a check badge is
+  **proofed** and waits safely (no burn/over-proof fail states). Walk to a proofed tray
+  to pick it up into the carry bag.
+- **Baking**: carry proofed dough to a free **oven** to start the `bake_ticks` timer.
+  When the oven finishes, pick up the golden loaf (it waits safely until collected).
+  Walking up to a finished oven while carrying proofed dough swaps the loaf into your bag
+  and loads the dough into the freed oven.
+- **Display baskets & counter**: drop baked loaves at the glass counter up to the
+  display capacity (base 4-6, +2 per upgrade). Customers queue in front; serving at the
+  counter or hiring the cashier pays `bread_value` coins per loaf (reaching the goal
+  wins).
+- **Purchase pads**: `OVEN` buys the next oven, `PROOF` the next proofing tray,
+  `UPGRADE` expands the bakery (oven/proof caps, display slots, carry capacity and new
+  facade bay), `BAKER` automates prep + proofed-to-oven moves + dough restocking,
+  `PACKER` moves baked loaves to the display, `CASHIER` serves the queue.
+
+Economy/level generation comes from `BakeryGenerator` (`data/bakery/difficulty.json`,
+same 6-level ladder and par contract). See `docs/design/bakery.md`.
+
 ## Run
 
 ```bash
@@ -139,6 +167,7 @@ godot --headless --path . -s tests/test_pizzeria_generator.gd  # pizzeria level 
 godot --headless --path . -s tests/test_cafeteria_generator.gd # cafeteria level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_hotel_generator.gd     # hotel level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_carwash_generator.gd   # carwash level economy: rules, policy, generator, validator, 360 seeds
+godot --headless --path . -s tests/test_bakery_generator.gd    # bakery level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd            # registry, rotation history, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
@@ -147,6 +176,7 @@ godot --headless --path . tests/smoke_pizzeria_game.tscn    # tomatoes->sauce->p
 godot --headless --path . tests/smoke_cafeteria_game.tscn   # beans->grounds->coffee, tables & cleaning, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_hotel_game.tscn       # reception rental, room cleaning + toilet paper, dynamic map, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_carwash_game.tscn     # car queue, 4-stage wash workflow, bays/equipment pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_bakery_game.tscn      # dough->proof->oven->baskets, display/queue selling, pads, helpers, win/save, practice, menu
 
 # visual QA preview
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game farm --date 2026-12-28 --out /tmp/opencode/farm.png
@@ -154,6 +184,7 @@ godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game pizzeri
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game cafeteria --date 2026-12-28 --out /tmp/opencode/cafeteria.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game hotel --date 2026-12-28 --out /tmp/opencode/hotel.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game carwash --date 2026-12-28 --out /tmp/opencode/carwash.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game bakery --date 2026-12-28 --out /tmp/opencode/bakery.png
 ```
 
 ## Layout
@@ -172,11 +203,15 @@ games/hotel/          hotel_world_view.gd, hotel_game.gd, hotel_worker_view.gd, 
 games/carwash/        carwash_world_view.gd, carwash_game.gd, carwash_car_view.gd,
                       carwash_customer_view.gd, carwash_worker_view.gd,
                       level economy: carwash_rules / carwash_policy / carwash_generator / carwash_validator
+games/bakery/         bakery_world_view.gd, bakery_game.gd, bakery_dough_view.gd, bakery_oven_view.gd,
+                      bakery_bread_view.gd, bakery_worker_view.gd, bakery_customer_view.gd,
+                      level economy: bakery_rules / bakery_policy / bakery_generator / bakery_validator
 data/farm/            difficulty.json (6 levels; daily default 4, practice default 3)
 data/pizzeria/        difficulty.json (6 levels; daily default 4, practice default 3)
 data/cafeteria/       difficulty.json (6 levels; daily default 4, practice default 3)
 data/hotel/           difficulty.json (6 levels; daily default 4, practice default 3)
 data/carwash/         difficulty.json (6 levels; daily default 4, practice default 3)
+data/bakery/          difficulty.json (6 levels; daily default 4, practice default 3)
 scripts/world/        shared joystick_view, queue_flow, pad_zone
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
@@ -184,7 +219,8 @@ scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
 scripts/fx/           juice.gd
 tests/                headless + scene smoke suites
 tools/                capture_preview, build_android_release.sh, publish_release.sh
-docs/                 design/farm.md, design/pizzeria.md, design/cafeteria.md, design/hotel.md, design/carwash.md, release-android.md
+docs/                 design/farm.md, design/pizzeria.md, design/cafeteria.md, design/hotel.md,
+                      design/carwash.md, design/bakery.md, release-android.md
 ```
 
 ## Android release
