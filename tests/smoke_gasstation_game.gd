@@ -164,7 +164,7 @@ func _test_car_arrival_pumping_and_payment() -> void:
 	print("== gasstation smoke: car arrival, pumping, payment, queue ==")
 	_practice_session(22222)
 	var g: Node = await _spawn(_tiny_level({
-		"service_ticks": 2, "arrival_ticks": 4, "first_arrival_ticks": 1,
+		"service_ticks": 2, "arrival_ticks": 6, "first_arrival_ticks": 1,
 	}))
 	# First tick spawns a car at the right edge of the queue road.
 	g._move_to(Vector2(530.0, 1040.0))
@@ -189,23 +189,40 @@ func _test_car_arrival_pumping_and_payment() -> void:
 	check(g.fuel_label.text == "9/20" and g.queue_label.text == "QUEUE 0/4", "fuel and queue labels update")
 	check(g.hint_label.text.contains("fill"), "hint explains filling")
 	check(g.pump_views[0].fuel_progress == 0.0, "car starts with an empty tank")
+	check(g.pump_view_pos[0] == g.world_view.queue_slot(0), "loaded car starts driving from the queue slot")
 
-	# Walking away pauses progress; only the player near the pump fills it.
+	# The tank does not progress while the car is still driving to the pump.
+	g._world_tick()
+	check(int(g.pump_progress[0]) == 0 and g.fill_works == 0, "no fill work before the car parks")
+	g._update_cars(0.1)
+	check(g.pump_view_pos[0] != g.world_view.pump_car_point(0), "small movement step leaves the car en route")
+	check((g.pump_view_pos[0] as Vector2).distance_to(g.world_view.queue_slot(0)) > 0.5, "car moved toward the pump")
+	g._world_tick()
+	check(int(g.pump_progress[0]) == 0 and g.fill_works == 0, "still no fill progress midway to the pump")
+	var drive_steps := 0
+	while drive_steps < 20 and (g.pump_view_pos[0] as Vector2).distance_to(g.world_view.pump_car_point(0)) > 1.0:
+		g._update_cars(0.1)
+		drive_steps += 1
+	check(g.pump_view_pos[0] == g.world_view.pump_car_point(0), "car parks at the pump after small driving steps")
+	check(drive_steps >= 2, "car took multiple small steps to park")
+
+	# Walking away pauses progress; only the player near the parked car fills it.
 	g._move_to(Vector2(530.0, 1040.0))
 	g._world_tick()
 	check(int(g.pump_progress[0]) == 0 and int(g.pump_state[0]) == 0, "no pumping while away")
 	g._move_to(g.world_view.pump_center(0))
 	g._world_tick()
 	check(int(g.pump_progress[0]) == 1 and int(g.pump_state[0]) == 0, "first pump work tick fills progress")
-	check(g.fill_works == 1 and g.queue.size() == 1, "queue received another arriving car")
+	check(g.fill_works == 1 and g.queue.size() == 1, "queue received another arriving car while en route")
+	check(not bool((g.queue[0] as Dictionary)["arrived"]), "new queue car still driving in")
 	g._update_cars(10.0)
 	g._world_tick()
 	check(int(g.pump_state[0]) == 1 and int(g.pump_progress[0]) == 0, "tank full after service_ticks")
 	check(g.cars_filled == 1 and g.earned == 0 and g.cars_paid == 0, "no payment before collecting")
 	check(bool(g.pump_views[0].full), "full car shows its PAY bubble")
 	check(g.hint_label.text.contains("pay"), "hint tells the player to collect payment")
-	g._update_cars(10.0)
 	check(g.pump_view_pos[0] == g.world_view.pump_car_point(0), "pump car parked at the pump island")
+	check(bool((g.queue[0] as Dictionary)["arrived"]), "second queue car reached its slot")
 
 	# Collecting at the pump pays fuel_value and frees the pump.
 	g._world_tick()
@@ -433,6 +450,7 @@ func _test_win_and_daily_save() -> void:
 	g._move_to(g.world_view.pump_center(0))
 	g._world_tick()
 	check(int(g.pump_state[0]) == 0 and int(g.pump_progress[0]) == 0, "car loaded on winning setup tick")
+	g._update_cars(10.0)
 	g._world_tick()
 	check(int(g.pump_state[0]) == 1 and g.cars_filled == 1, "tank filled on the next tick")
 	g._world_tick()

@@ -18,10 +18,11 @@ and **tanker fuel storage** as the distinct mechanics.
   `(780, 880)`, `(280, 1150)`, `(780, 1150)`): 1 pump at start, base cap 2,
   +1 per canopy level (max 4 at canopy level 2). Each pump has a state:
   - `-1` empty (unbuilt slots are drawn as dashed outlines once unlocked);
-  - `0` filling: a car is parked at the pump and its tank progress accumulates
-    while the player is within `PUMP_RADIUS = 118` (or the attendant works the
-    pump). One work tick per pump per 100 ms tick; progress reaches
-    `service_ticks` and consumes one fuel unit from the tanker storage at load;
+  - `0` filling: a car drives from its queue slot to the pump (`pump_car_point`)
+    and only starts accumulating tank progress once parked, while the player is
+    within `PUMP_RADIUS = 118` (or the attendant works the pump). One work tick
+    per pump per 100 ms tick; progress reaches `service_ticks` and consumes one
+    fuel unit from the tanker storage at load;
   - `1` full / awaiting payment: the car shows a golden PAY bubble and blocks
     the pump until the player collects at the pump, the player collects at the
     kiosk, or the cashier serves it.

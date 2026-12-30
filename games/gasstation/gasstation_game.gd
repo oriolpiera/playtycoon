@@ -724,9 +724,9 @@ func _attendant_tick() -> void:
 	if attendant_timer == 0:
 		for i in pumps:
 			if int(pump_state[i]) == 0 and int(pump_work_tick[i]) != sim_tick:
-				_fill_pump(i)
-				attendant_timer = int(level["attendant_ticks"])
-				break
+				if _fill_pump(i):
+					attendant_timer = int(level["attendant_ticks"])
+					break
 
 
 func _cashier_tick() -> void:
@@ -780,11 +780,22 @@ func _load_pump_from_queue(pump: int) -> void:
 	_sync_fuel_view()
 
 
-func _fill_pump(pump: int) -> void:
+func _car_parked(pump: int) -> bool:
 	if pump < 0 or pump >= pumps:
-		return
+		return false
+	var view = pump_views[pump]
+	if view == null or not is_instance_valid(view):
+		return false
+	return (pump_view_pos[pump] as Vector2).distance_to(world_view.pump_car_point(pump)) <= 1.0
+
+
+func _fill_pump(pump: int) -> bool:
+	if pump < 0 or pump >= pumps:
+		return false
 	if int(pump_state[pump]) != 0 or int(pump_work_tick[pump]) == sim_tick:
-		return
+		return false
+	if not _car_parked(pump):
+		return false
 	pump_work_tick[pump] = sim_tick
 	fill_works += 1
 	pump_progress[pump] = int(pump_progress[pump]) + 1
@@ -801,6 +812,7 @@ func _fill_pump(pump: int) -> void:
 		if view != null and is_instance_valid(view):
 			view.set_fuel(float(int(pump_progress[pump])) / float(need), true)
 	_sync_pumps_view()
+	return true
 
 
 func _pay_pump(pump: int) -> bool:
@@ -872,8 +884,10 @@ func _update_cars(delta: float) -> void:
 		if view != null and is_instance_valid(view):
 			var target2: Vector2 = world_view.pump_car_point(i)
 			var vp: Vector2 = pump_view_pos[i]
-			if vp.distance_to(target2) > 1.0:
+			if vp.distance_to(target2) > 0.01:
 				vp = vp.move_toward(target2, CAR_PUMP_SPEED * delta)
+				if vp.distance_to(target2) <= 0.01:
+					vp = target2
 				pump_view_pos[i] = vp
 			view.position = vp
 			if int(pump_state[i]) == 0:
