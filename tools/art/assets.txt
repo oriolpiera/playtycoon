@@ -24,3 +24,21 @@ customer_b_back | 512 | a cute chubby village customer seen from behind in three
 customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
 seller | 512 | a smiling market vendor wearing a blue cap and blue apron standing behind a small wooden counter, upper body, cute chunky cartoon character
 pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
+# Supermarket Tycoon asset batch (name | size | description)
+# Wired behind games/supermarket/supermarket_art.gd; vector fallback stays active
+# until the sprites are generated into games/supermarket/assets/.
+supermarket_storefront | 1024 | a cute miniature green supermarket storefront with cream trim, a golden shingled pitched roof, a shopping cart sign on the gable, a striped yellow-and-cream awning, glass door and display window, front gable view with no side bays, cute cartoon tycoon game building
+supermarket_bay | 768 | a small green supermarket storefront side bay with cream corner trims, a golden pitched roof band, one glowing square window and a striped awning, cute miniature tycoon game building
+supermarket_warehouse | 768 | a warehouse pallet stacked with cardboard boxes and a blue tote crate on a wooden pallet, cute miniature supermarket stock prop, three-quarter view
+supermarket_checkout | 768 | a supermarket checkout counter with a dark conveyor belt, cash register monitor, card reader, paper shopping bag and green panelled front, cute miniature tycoon game prop
+supermarket_cashier | 512 | a friendly young supermarket cashier wearing an orange cap and orange vest over a white shirt, upper body, behind a counter, cute chunky cartoon character smiling
+supermarket_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+supermarket_manager | 512 | a friendly young supermarket manager wearing a green store cap and green apron over a white shirt, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+supermarket_manager_front | 512 | a friendly young supermarket manager wearing a green store cap and green apron over a white shirt, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+supermarket_customer_a | 512 | a cute chubby supermarket shopper wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+supermarket_customer_b | 512 | a cute chubby supermarket shopper wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+supermarket_customer_c | 512 | a cute chubby supermarket shopper wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+supermarket_customer_a_back | 512 | a cute chubby supermarket shopper seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+supermarket_customer_b_back | 512 | a cute chubby supermarket shopper seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+supermarket_customer_c_back | 512 | a cute chubby supermarket shopper seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character

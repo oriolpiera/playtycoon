@@ -190,3 +190,36 @@ unchanged:
 Next candidates (phase 2): richer characters (shaded hats/clothes, carry props),
 pad icons, HUD restyle, then replace vector views with AI sprite kit or an isometric
 asset pack if/when available.
+
+## Supermarket sprite kit (wired, assets pending)
+
+The supermarket views are already wired to the same hybrid swap: `supermarket_art.gd`
+exposes `use_art`, a texture cache and `draw_centered` / `draw_bottom_centered`
+helpers, and every sprite swap has a working vector fallback. The 14 prompts are
+appended to `tools/art/assets.txt` (each line uses the `supermarket_` prefix so a
+shared batch output cannot collide with the farm files). Sprites have not been
+generated into `games/supermarket/assets/` yet; run the existing pipeline with the
+supermarket lines selected when a CPU batch slot is available:
+
+```bash
+~/src/ComfyUI/.venv/bin/python tools/art/generate_assets.py \
+  --list tools/art/assets.txt --launch --seed 42
+```
+
+| Asset | Display height | Anchor | Wired into |
+|---|---:|---|---|
+| `supermarket_storefront` | 290 | bottom-center `(210, 676)` | main market facade |
+| `supermarket_bay` | 205 | bottom-center at bay footprint | each built expansion bay |
+| `supermarket_warehouse` | 170 | bottom-center at pallet | warehouse boxes |
+| `supermarket_checkout` | 210 | bottom-center under desk | checkout counter |
+| `supermarket_cashier` | 150 | bottom-center behind desk | hired cashier |
+| `supermarket_pad` | 92 | centered, arrow/label stay vector | purchase pads |
+| `supermarket_manager` / `_front` | 130 | bottom-center at feet | player back/front |
+| `supermarket_manager_stocker` / `_front_stocker` | 130 | bottom-center at feet | hue-shifted derived recolors for the stocker |
+| `supermarket_customer_a/b/c` / `_back` | 100 | bottom-center at feet | shoppers, queue and leavers |
+
+Vector keeps: shop floor checker tiles and decor, shelf frames with visible product
+stock, queue lane markers, pad arrows/labels/glow, customer basket and waiting bubble,
+HUD pills, floating feedback text and the world labels. Directional facing and the
+procedural walk cycle follow the farm rules (up shows back, down shows front,
+horizontal keeps facing; rotation/squash reset on arrival).

@@ -4,12 +4,21 @@ extends Node2D
 ## and store cap), variant 1 the stocker (blue apron and cap).
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/supermarket/supermarket_art.gd")
 
 const SKIN_TOP := Color("#ffe2c4")
 const SKIN_BOTTOM := Color("#f2bd91")
 
 var size := 118.0
 var variant := 0
+var facing := "front"  # "front" walking down/idle, "back" walking up
+
+
+func set_facing(value: String) -> void:
+	if facing == value:
+		return
+	facing = value
+	queue_redraw()
 
 
 func setup(p_size: float, p_variant: int = 0) -> void:
@@ -32,6 +41,18 @@ func appear() -> void:
 
 func _draw() -> void:
 	var s := size
+	var key := "supermarket_manager"
+	if facing == "front":
+		key = "supermarket_manager_front"
+		if variant == 1:
+			key = "supermarket_manager_front_stocker"
+	elif variant == 1:
+		key = "supermarket_manager_stocker"
+	var art := Art.texture(key)
+	if art != null:
+		Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14)
+		return
 	var line := maxf(4.0, s * 0.045)
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))

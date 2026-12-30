@@ -12,6 +12,20 @@ serving the queue pays revenue.
 - **Playfield**: fixed 1080x1920 portrait shop, playable bounds
   `(112, 440)-(968, 1530)`, player speed 430 px/s, fixed 100 ms tick, start at
   `(500, 960)` in the shop aisle between the shelf rows.
+- **Camera reveal**: the playfield renders through a 952x1180 `SubViewport` with a
+  smoothed 1.5x `Camera2D` following the manager inside the playfield limits; the
+  frame, fixed HUD pills and joystick stay put while world labels (station labels,
+  purchase pads, carry badge and floating feedback) move with the camera. Camera
+  limits include the manager's full sprite bounds at every edge of the shop floor,
+  and the floor overscans past the playfield so no empty space shows while panning.
+- **Fixed HUD pills**: `supermarket_hud_view.gd` draws the money, carried boxes and
+  market level pills on the UI canvas layer, matching the fixed HUD pattern of the
+  other movement prototypes.
+- **Reserved expansions**: unbuilt market bays (`BAY n`) are drawn as translucent
+  outlined footprints with a `+` marker to the right of the storefront and disappear
+  when the corresponding `EXPAND` tier is bought and the bay art is built in place.
+  Unbuilt shelf slots unlocked by the shelf cap keep their translucent footprint with
+  a `+` marker and `SHELF n` label until built.
 - **Warehouse boxes**: `WAREHOUSE_POINT = (640, 540)` holds `warehouse_boxes`
   (starts at `starting_boxes = 10`). Standing within `WAREHOUSE_RADIUS = 78` fills
   `carry_boxes` up to `carry_cap() = 4 + market_level * market_upgrade_carry`
@@ -66,6 +80,20 @@ serving the queue pays revenue.
   - `CASHIER` at `(420, 1240)` (`cashier_cost`) hires the cashier: drawn behind the
     checkout desk and batch-serves the arrived queue automatically on the cashier
     cooldown.
+- **Characters, facing and walk cycle**: the manager uses directional facing
+  (moving up shows the back sprite, moving down shows the front, horizontal movement
+  keeps the current facing) and procedural walk animation (stride bob, sway, rock
+  and squash) shared by the manager, stocker, shoppers, queue and leavers. Shoppers
+  turn back toward the shelves when walking up an aisle and face front when walking
+  down to the checkout; idle/arrival poses reset rotation and scale.
+- **Art loader and fallback**: `supermarket_art.gd` is the sprite loader/cache with a
+  `use_art` flag and shared centered / bottom-centered draw helpers. World props
+  (storefront, expansion bay, warehouse, checkout, cashier, pads), the manager and
+  stocker, and shoppers all try sprites first and fall back to the 2.5D vector pass
+  when a texture is missing; the sprite descriptions are in `tools/art/assets.txt`
+  and the asset list is documented in `art-pipeline.md`.
+- **Win confetti**: `Juice.confetti` plays on a fixed screen-space layer above the
+  viewport, not inside the scrolling world.
 - **Daily badge stats** saved on daily win: `time_ms`, `goal_coins`, `market_level`,
   `shelves`, `items_sold`, `items_shopped`, `items_shelved`, `boxes_bought`.
 - **Deadlock handling**: when the shop is out of boxes and coins with empty shelves,
@@ -113,11 +141,18 @@ capacity / +1 carry.
   joystick, `PadZone` purchase pads, `QueueFlow` shopper cadence, fixed 100 ms tick,
   shelf stock loop, checkout queue, helpers, win overlay/save/streak/practice/menu.
 - `games/supermarket/supermarket_world_view.gd`: checker-tiled shop floor, green
-  storefront facade with expansion bays, warehouse pallet with cardboard boxes,
-  thirteen shelf slots with visible product stock and price tags, checkout desk with
-  cashier + conveyor + register, queue lane markers, purchase pads and HUD pills.
-- `games/supermarket/supermarket_worker_view.gd` (player and stocker variants),
-  `supermarket_customer_view.gd` (shopper with groceries and waiting bubble).
+  storefront facade with built and reserved expansion bays, warehouse pallet with
+  cardboard boxes, thirteen shelf slots with visible product stock, reserved
+  footprints and price tags, checkout desk with cashier + conveyor + register, queue
+  lane markers and purchase pads; accepts optional sprite swaps via
+  `supermarket_art.gd`.
+- `games/supermarket/supermarket_hud_view.gd`: fixed money / carried boxes / market
+  level HUD pills drawn on the UI canvas layer.
+- `games/supermarket/supermarket_art.gd`: sprite loader/cache with `use_art` flag
+  and centered / bottom-centered texture draw helpers.
+- `games/supermarket/supermarket_worker_view.gd` (player and stocker variants with
+  facing and sprite fallback), `supermarket_customer_view.gd` (shopper with facing,
+  groceries and waiting bubble).
 - `data/supermarket/difficulty.json`; registry entry `SUPERMARKET TYCOON`;
   `data/schedule.json` preserves the earlier two-, three-, four-, five- and
   six-game segments and appends a seven-game rotation segment from 2027-01-01
@@ -126,11 +161,13 @@ capacity / +1 carry.
 - `tests/test_supermarket_generator.gd`: rules/policy/generator/validator suite
   (728 checks, 360-seed sweep, 50-date daily sweep). Locked seed: `supermarket`
   2026-12-28 -> `1081763235`.
-- `tests/smoke_supermarket_game.tscn`: daily load + joystick, warehouse boxes ->
-  shelf stock + BOXES pad, shoppers taking shelf stock into the checkout queue,
-  batch checkout/queue cap/serve cooldown, SHELF/EXPAND pads and capacity bonuses,
-  cashier + stocker helpers (restock and auto-buy), normal-speed bot rounds against
-  the par windows (including difficulty 6), win + daily save, practice + menu.
+- `tests/smoke_supermarket_game.tscn`: daily load + joystick, camera reveal follow
+  and full manager visibility at shop edges, warehouse boxes -> shelf stock + BOXES
+  pad, shoppers taking shelf stock into the checkout queue (facing), customer walk
+  pose reset after advancing, batch checkout/queue cap/serve cooldown, SHELF/EXPAND
+  pads and capacity bonuses, cashier + stocker helpers (facing/reset, restock and
+  auto-buy), normal-speed bot rounds against the par windows (including difficulty
+  6), win confetti + daily save, practice + menu.
 - `SaveManager` streaks follow `DailySchedule.previous_occurrence`, keeping farm,
   pizzeria, cafeteria, hotel, carwash, bakery and supermarket streaks continuous
   across the 2027-01-01 seven-game rollout.
