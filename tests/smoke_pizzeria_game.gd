@@ -511,18 +511,19 @@ func _test_practice_and_menu() -> void:
 func _test_alternating_streak() -> void:
 	print("== pizzeria smoke: alternating daily streak ==")
 	SaveManager.data = SaveManager._default_data()
-	# Rotation: 12-28 pizzeria, 12-29 cafeteria, 12-30 farm, 12-31 pizzeria, ...
-	var farm_days := ["2026-12-30", "2027-01-02", "2027-01-05"]
+	# Rotation history: 12-28 pizzeria, 12-29 farm (two-game), then from 12-30 the
+	# three-game cycle starts with farm on 12-30, pizzeria on 12-31, cafeteria on 01-01.
+	var farm_days := ["2026-12-29", "2026-12-30", "2027-01-02"]
 	for i in farm_days.size():
 		var rec := SaveManager.record_daily_win("farm", farm_days[i], {"time_ms": 1000})
-		check(int(rec["streak"]) == i + 1, "farm streak increments on scheduled appearances (%d)" % (i + 1))
-	check(SaveManager.current_streak("farm", "2027-01-05") == 3, "farm streak 3 after three appearances")
-	check(SaveManager.current_streak("farm", "2027-01-06") == 3, "streak stays alive on another game's day")
+		check(int(rec["streak"]) == i + 1, "farm streak increments across scheduled appearances (%d)" % (i + 1))
+	check(SaveManager.current_streak("farm", "2027-01-02") == 3, "farm streak 3 after three appearances")
+	check(SaveManager.current_streak("farm", "2027-01-03") == 3, "streak stays alive on another game's day")
 	var piz_days := ["2026-12-28", "2026-12-31", "2027-01-03"]
 	for i in piz_days.size():
 		var rec := SaveManager.record_daily_win("pizzeria", piz_days[i], {"time_ms": 1000})
 		check(int(rec["streak"]) == i + 1, "pizzeria streak increments independently (%d)" % (i + 1))
 	check(SaveManager.current_streak("pizzeria", "2027-01-04") == 3, "pizzeria streak alive on cafeteria day")
-	check(SaveManager.current_streak("farm", "2027-01-11") == 0, "missed scheduled appearance expires streak")
-	var skipped := SaveManager.record_daily_win("farm", "2027-01-11", {"time_ms": 1000})
+	check(SaveManager.current_streak("farm", "2027-01-08") == 0, "missed scheduled appearance expires streak")
+	var skipped := SaveManager.record_daily_win("farm", "2027-01-08", {"time_ms": 1000})
 	check(int(skipped["streak"]) == 1, "streak resets after skipping a scheduled day")

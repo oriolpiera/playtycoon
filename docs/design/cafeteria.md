@@ -92,6 +92,9 @@ dine-in tables and tips on top.
   picker, barista, cleaner), `cafeteria_customer_view.gd` (coffee bubble + takeaway cup).
 - `data/cafeteria/difficulty.json`; registry entry in `core/game_registry.gd`; `cafeteria`
   appended to the rotation in `data/schedule.json` (`["farm", "pizzeria", "cafeteria"]`).
+  `data/schedule.json` keeps dated `rotations` segments: the two-game rotation stays in
+  effect through 2026-12-29 and the three-game cycle starts on 2026-12-30, so old daily
+  assignments and saved streaks remain continuous across the rollout.
 - `tests/test_cafeteria_generator.gd`: rules/policy/generator/validator suite (729 checks,
   360-seed sweep, 50-date daily sweep). Locked seed: `cafeteria` 2026-12-28 ->
   `2132891572`.

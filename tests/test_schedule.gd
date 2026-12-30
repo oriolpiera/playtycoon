@@ -29,24 +29,42 @@ func _initialize() -> void:
 	check(Registry.global_max_difficulty() == 6, "global max difficulty is 6")
 
 	print("== schedule ==")
-	var start := Time.get_unix_time_from_datetime_string("2026-01-01T00:00:00")
-	var seen := {}
-	var prev := ""
-	for i in 30:
-		var dt: String = Time.get_date_string_from_unix_time(start + i * 86400)
-		var gid := Schedule.game_for_date(dt)
-		check(gid in ["farm", "pizzeria", "cafeteria"], "schedule returns a registered game (%s)" % dt)
-		check(gid != prev, "schedule alternates games (%s)" % dt)
-		seen[gid] = true
-		prev = gid
-	check(seen.has("farm") and seen.has("pizzeria") and seen.has("cafeteria"), "schedule rotation covers all games")
-	# Known date assignments from the rotation ["farm", "pizzeria", "cafeteria"].
-	check(Schedule.game_for_date("2026-12-28") == "pizzeria", "2026-12-28 is pizzeria")
-	check(Schedule.game_for_date("2026-12-29") == "cafeteria", "2026-12-29 is cafeteria")
-	check(Schedule.game_for_date("2026-12-30") == "farm", "2026-12-30 is farm")
+	# Rotation history: two games before the 2026-12-30 rollout, three games after.
+	check(Schedule.game_for_date("2026-12-28") == "pizzeria", "2026-12-28 is pizzeria (two-game rotation)")
+	check(Schedule.game_for_date("2026-12-29") == "farm", "2026-12-29 is farm (two-game rotation)")
+	check(Schedule.game_for_date("2026-12-30") == "farm", "2026-12-30 is farm (three-game rotation)")
 	check(Schedule.game_for_date("2026-12-31") == "pizzeria", "2026-12-31 is pizzeria")
 	check(Schedule.game_for_date("2027-01-01") == "cafeteria", "2027-01-01 is cafeteria")
-	check(Schedule.previous_occurrence("farm", "2027-01-01") == "2026-12-30", "previous farm appearance")
+	check(Schedule.game_for_date("2027-01-02") == "farm", "2027-01-02 is farm (cycle repeats)")
+	check(Schedule.game_for_date("2027-01-03") == "pizzeria", "2027-01-03 is pizzeria")
+	check(Schedule.game_for_date("2027-01-04") == "cafeteria", "2027-01-04 is cafeteria")
+	# Streak continuity across the rollout: 2026-12-29 (old) and 2026-12-30 (new) are
+	# consecutive farm appearances, as are 2026-12-30 and 2027-01-02.
+	check(Schedule.previous_occurrence("farm", "2026-12-30") == "2026-12-29", "farm appearances continue across the rollout")
+	check(Schedule.previous_occurrence("farm", "2027-01-01") == "2026-12-30", "previous farm appearance in the new rotation")
+	check(Schedule.previous_occurrence("pizzeria", "2026-12-31") == "2026-12-28", "previous pizzeria appearance spans the old rotation")
+
+	var old_start := Time.get_unix_time_from_datetime_string("2026-01-01T00:00:00")
+	var seen_old := {}
+	var prev_old := ""
+	for i in 30:
+		var dt_old: String = Time.get_date_string_from_unix_time(old_start + i * 86400)
+		var gid_old := Schedule.game_for_date(dt_old)
+		check(gid_old == "farm" or gid_old == "pizzeria", "old rotation stays farm/pizzeria (%s)" % dt_old)
+		check(gid_old != prev_old, "old rotation alternates (%s)" % dt_old)
+		seen_old[gid_old] = true
+		prev_old = gid_old
+	check(seen_old.has("farm") and seen_old.has("pizzeria"), "old rotation covers both original games")
+
+	var new_start := Time.get_unix_time_from_datetime_string("2026-12-30T00:00:00")
+	var cycle := ["farm", "pizzeria", "cafeteria"]
+	var seen_new := {}
+	for i in 30:
+		var dt_new: String = Time.get_date_string_from_unix_time(new_start + i * 86400)
+		var gid_new := Schedule.game_for_date(dt_new)
+		check(gid_new == cycle[i % 3], "new rotation cycles all games (%s)" % dt_new)
+		seen_new[gid_new] = true
+	check(seen_new.has("farm") and seen_new.has("pizzeria") and seen_new.has("cafeteria"), "new rotation covers all games")
 
 	print("== seeds ==")
 	check(Daily.for_date("farm", "2026-12-28") == 1903674646, "farm locked seed unchanged")

@@ -11,7 +11,9 @@ puzzles.
 The daily rotation (`data/schedule.json`) includes **Farm Tycoon** (`farm`), **Pizza
 Tycoon** (`pizzeria`) and **Cafeteria Tycoon** (`cafeteria`), cycling by day. All have
 daily + practice modes and reuse the shared shell. Daily streaks follow each game's
-scheduled appearances.
+scheduled appearances. Rotation changes are date-stamped in `data/schedule.json`
+(`rotations` segments), so past daily assignments and saved streaks stay continuous
+across the switch (the 3-game cycle starts on 2026-12-30).
 
 ## Farm Tycoon (first game, prototype)
 

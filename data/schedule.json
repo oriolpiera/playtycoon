@@ -1,4 +1,8 @@
 {
   "rotation": ["farm", "pizzeria", "cafeteria"],
+  "rotations": [
+    { "from": "1970-01-01", "games": ["farm", "pizzeria"] },
+    { "from": "2026-12-30", "games": ["farm", "pizzeria", "cafeteria"] }
+  ],
   "overrides": {}
 }
