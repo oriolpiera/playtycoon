@@ -4,7 +4,7 @@ extends SceneTree
 const Registry := preload("res://core/game_registry.gd")
 const Schedule := preload("res://core/daily_schedule.gd")
 const Daily := preload("res://core/daily_seed.gd")
-const TITLES := {"cafeteria": "CAFETERIA TYCOON", "farm": "FARM TYCOON", "pizzeria": "PIZZA TYCOON"}
+const TITLES := {"cafeteria": "CAFETERIA TYCOON", "farm": "FARM TYCOON", "hotel": "HOTEL TYCOON", "pizzeria": "PIZZA TYCOON"}
 
 var _failures := 0
 var _checks := 0
@@ -12,8 +12,8 @@ var _checks := 0
 
 func _initialize() -> void:
 	print("== registry ==")
-	check(Registry.ids() == ["cafeteria", "farm", "pizzeria"], "registry ids")
-	for gid in ["cafeteria", "farm", "pizzeria"]:
+	check(Registry.ids() == ["cafeteria", "farm", "hotel", "pizzeria"], "registry ids")
+	for gid in ["cafeteria", "farm", "hotel", "pizzeria"]:
 		check(Registry.has_game(gid), "has_game %s" % gid)
 	check(not Registry.has_game("nope"), "has_game false for unknown")
 	for gid in Registry.ids():
@@ -29,20 +29,24 @@ func _initialize() -> void:
 	check(Registry.global_max_difficulty() == 6, "global max difficulty is 6")
 
 	print("== schedule ==")
-	# Rotation history: two games before the 2026-12-30 rollout, three games after.
+	# Rotation history: two games before the 2026-12-30 rollout, three games
+	# from 2026-12-30 and four games from 2026-12-31.
 	check(Schedule.game_for_date("2026-12-28") == "pizzeria", "2026-12-28 is pizzeria (two-game rotation)")
 	check(Schedule.game_for_date("2026-12-29") == "farm", "2026-12-29 is farm (two-game rotation)")
 	check(Schedule.game_for_date("2026-12-30") == "farm", "2026-12-30 is farm (three-game rotation)")
-	check(Schedule.game_for_date("2026-12-31") == "pizzeria", "2026-12-31 is pizzeria")
-	check(Schedule.game_for_date("2027-01-01") == "cafeteria", "2027-01-01 is cafeteria")
+	check(Schedule.game_for_date("2026-12-31") == "cafeteria", "2026-12-31 is cafeteria (four-game rotation)")
+	check(Schedule.game_for_date("2027-01-01") == "hotel", "2027-01-01 is hotel")
 	check(Schedule.game_for_date("2027-01-02") == "farm", "2027-01-02 is farm (cycle repeats)")
 	check(Schedule.game_for_date("2027-01-03") == "pizzeria", "2027-01-03 is pizzeria")
 	check(Schedule.game_for_date("2027-01-04") == "cafeteria", "2027-01-04 is cafeteria")
-	# Streak continuity across the rollout: 2026-12-29 (old) and 2026-12-30 (new) are
-	# consecutive farm appearances, as are 2026-12-30 and 2027-01-02.
-	check(Schedule.previous_occurrence("farm", "2026-12-30") == "2026-12-29", "farm appearances continue across the rollout")
-	check(Schedule.previous_occurrence("farm", "2027-01-01") == "2026-12-30", "previous farm appearance in the new rotation")
+	check(Schedule.game_for_date("2027-01-05") == "hotel", "2027-01-05 is hotel")
+	# Streak continuity across each rollout boundary.
+	check(Schedule.previous_occurrence("farm", "2026-12-30") == "2026-12-29", "farm appearances continue across the 12-30 rollout")
+	check(Schedule.previous_occurrence("farm", "2027-01-02") == "2026-12-30", "previous farm appearance spans the 12-31 rollout")
 	check(Schedule.previous_occurrence("pizzeria", "2026-12-31") == "2026-12-28", "previous pizzeria appearance spans the old rotation")
+	check(Schedule.previous_occurrence("pizzeria", "2027-01-03") == "2026-12-28", "pizzeria appearances continue across rollouts")
+	check(Schedule.previous_occurrence("cafeteria", "2027-01-04") == "2026-12-31", "previous cafeteria appearance in the new rotation")
+	check(Schedule.previous_occurrence("hotel", "2027-01-05") == "2027-01-01", "previous hotel appearance in the new rotation")
 
 	var old_start := Time.get_unix_time_from_datetime_string("2026-01-01T00:00:00")
 	var seen_old := {}
@@ -56,21 +60,22 @@ func _initialize() -> void:
 		prev_old = gid_old
 	check(seen_old.has("farm") and seen_old.has("pizzeria"), "old rotation covers both original games")
 
-	var new_start := Time.get_unix_time_from_datetime_string("2026-12-30T00:00:00")
-	var cycle := ["farm", "pizzeria", "cafeteria"]
+	var new_start := Time.get_unix_time_from_datetime_string("2026-12-31T00:00:00")
+	var cycle := ["farm", "pizzeria", "cafeteria", "hotel"]
 	var seen_new := {}
 	for i in 30:
 		var dt_new: String = Time.get_date_string_from_unix_time(new_start + i * 86400)
 		var gid_new := Schedule.game_for_date(dt_new)
-		check(gid_new == cycle[i % 3], "new rotation cycles all games (%s)" % dt_new)
+		check(gid_new == cycle[(2 + i) % 4], "new rotation cycles all games (%s)" % dt_new)
 		seen_new[gid_new] = true
-	check(seen_new.has("farm") and seen_new.has("pizzeria") and seen_new.has("cafeteria"), "new rotation covers all games")
+	check(seen_new.has("farm") and seen_new.has("pizzeria") and seen_new.has("cafeteria") and seen_new.has("hotel"), "new rotation covers all games")
 
 	print("== seeds ==")
 	check(Daily.for_date("farm", "2026-12-28") == 1903674646, "farm locked seed unchanged")
 	check(Daily.for_date("pizzeria", "2026-12-28") == 367762718, "pizzeria locked seed unchanged")
 	check(Daily.for_date("cafeteria", "2026-12-28") == 2132891572, "cafeteria locked seed unchanged")
-	for gid in ["farm", "pizzeria", "cafeteria"]:
+	check(Daily.for_date("hotel", "2026-12-28") == 1983233772, "hotel locked seed unchanged")
+	for gid in ["farm", "pizzeria", "cafeteria", "hotel"]:
 		for dt in ["2026-12-28", "2026-12-29", "2027-01-01"]:
 			check(Daily.for_date(gid, dt) == Daily.for_date(gid, dt), "%s seed stable (%s)" % [gid, dt])
 
