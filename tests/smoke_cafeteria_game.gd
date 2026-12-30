@@ -197,33 +197,53 @@ func _test_camera_follow() -> void:
 	var start_center: Vector2 = g.world_camera.get_screen_center_position()
 	var bounds := Vector2(g.world_viewport.size)
 	var zoom: float = g.world_camera.zoom.x
+	g.joystick_active = true
+	g.joystick_knob = Vector2(-40.0, -110.0)
 	g._move_to(Vector2(112.0, 440.0))
 	g._process(0.016)
+	g.moving = true
+	g.walk_phase = PI * 0.5
+	g._animate_player(0.0)
 	await get_tree().process_frame
 	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_tl != start_center, "camera follows the player when walking")
-	_check_player_in_view(g, center_tl, bounds, zoom, "top-left")
+	_check_player_in_view(g, center_tl, bounds, zoom, "top-left walking")
+	g.joystick_knob = Vector2(40.0, 110.0)
 	g._move_to(Vector2(968.0, 1530.0))
 	g._process(0.016)
+	g.moving = true
+	g.walk_phase = PI * 1.5
+	g._animate_player(0.0)
 	await get_tree().process_frame
 	var center_br: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the cafe")
-	_check_player_in_view(g, center_br, bounds, zoom, "bottom-right")
+	_check_player_in_view(g, center_br, bounds, zoom, "bottom-right walking")
+	g._joystick_release()
 	g.queue_free()
 	await get_tree().process_frame
 
 
 func _check_player_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
-	var sprite_h := 114.0 * 1.14
-	var sprite_w := sprite_h * 0.72
-	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
-	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
-	var left := feet_screen.x - sprite_w * 0.5 * zoom
-	var right := feet_screen.x + sprite_w * 0.5 * zoom
-	var top := feet_screen.y - sprite_h * zoom
-	var bottom := feet_screen.y
-	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
-		"barista fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
+	# Conservative local bounds around the worker origin covering both the
+	# vector fallback (toque + shadow) and sprite art, transformed by the
+	# current walk pose (bob, sway, rock and squash).
+	var s: float = g.player_view.size
+	var local_bounds := Rect2(-0.40 * s, -0.80 * s, 0.80 * s, 1.38 * s)
+	var xf: Transform2D = g.player_root.transform * g.player_view.transform
+	var min_pt := Vector2(INF, INF)
+	var max_pt := Vector2(-INF, -INF)
+	for corner in [
+		local_bounds.position,
+		local_bounds.position + Vector2(local_bounds.size.x, 0.0),
+		local_bounds.position + Vector2(0.0, local_bounds.size.y),
+		local_bounds.end,
+	]:
+		var world_pt: Vector2 = xf * corner
+		var screen_pt: Vector2 = (world_pt - center) * zoom + bounds * 0.5
+		min_pt = Vector2(minf(min_pt.x, screen_pt.x), minf(min_pt.y, screen_pt.y))
+		max_pt = Vector2(maxf(max_pt.x, screen_pt.x), maxf(max_pt.y, screen_pt.y))
+	check(min_pt.x >= -0.01 and max_pt.x <= bounds.x + 0.01 and min_pt.y >= -0.01 and max_pt.y <= bounds.y + 0.01,
+		"barista fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, min_pt.x, max_pt.x, min_pt.y, max_pt.y])
 
 
 func _test_reserved_slots_and_art() -> void:

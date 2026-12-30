@@ -357,11 +357,12 @@ func _build_scene() -> void:
 	world_camera = Camera2D.new()
 	world_camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
 	world_camera.position = player_pos
-	# Include the barista's full drawing bounds at every edge of the playfield.
-	world_camera.limit_left = WorldView.PLAY_RECT.position.x - 12.0
-	world_camera.limit_right = WorldView.PLAY_RECT.end.x + 12.0
-	world_camera.limit_top = WorldView.PLAY_RECT.position.y - 36.0
-	world_camera.limit_bottom = WorldView.PLAY_RECT.end.y + 28.0
+	# Include the barista's full animated drawing bounds (including the walk
+	# bob/rock/toque overshoot) at every edge of the playfield.
+	world_camera.limit_left = WorldView.PLAY_RECT.position.x - 20.0
+	world_camera.limit_right = WorldView.PLAY_RECT.end.x + 20.0
+	world_camera.limit_top = WorldView.PLAY_RECT.position.y - 64.0
+	world_camera.limit_bottom = WorldView.PLAY_RECT.end.y + 32.0
 	world_camera.position_smoothing_enabled = true
 	world_camera.position_smoothing_speed = 7.0
 	world_viewport.add_child(world_camera)
