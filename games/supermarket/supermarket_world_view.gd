@@ -14,18 +14,19 @@ const MARKET_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const WAREHOUSE_POINT := Vector2(640.0, 540.0)
 const CHECKOUT_CENTER := Vector2(825.0, 1300.0)
 const CHECKOUT_DESK := Rect2(690.0, 1178.0, 270.0, 92.0)
-const SHELF_HALF := Vector2(112.0, 54.0)
+const SHELF_HALF := Vector2(75.0, 42.0)
+const SHELF_FRONT_OFFSET := 62.0
 const SHELF_POSITIONS := [
-	Vector2(250.0, 850.0), Vector2(540.0, 850.0), Vector2(830.0, 850.0),
-	Vector2(250.0, 1070.0), Vector2(540.0, 1070.0), Vector2(830.0, 1070.0),
+	Vector2(275.0, 810.0), Vector2(447.0, 810.0), Vector2(619.0, 810.0), Vector2(791.0, 810.0),
+	Vector2(190.0, 945.0), Vector2(360.0, 945.0), Vector2(530.0, 945.0), Vector2(700.0, 945.0), Vector2(870.0, 945.0),
+	Vector2(275.0, 1080.0), Vector2(447.0, 1080.0), Vector2(619.0, 1080.0), Vector2(791.0, 1080.0),
 ]
 const QUEUE_SLOTS := [
-	Vector2(820.0, 1376.0), Vector2(724.0, 1395.0), Vector2(628.0, 1414.0), Vector2(532.0, 1433.0),
-	Vector2(436.0, 1452.0), Vector2(340.0, 1471.0), Vector2(244.0, 1490.0), Vector2(150.0, 1503.0),
+	Vector2(820.0, 1376.0), Vector2(746.0, 1390.0), Vector2(672.0, 1404.0), Vector2(598.0, 1418.0),
+	Vector2(524.0, 1432.0), Vector2(450.0, 1446.0), Vector2(376.0, 1460.0), Vector2(302.0, 1474.0),
+	Vector2(228.0, 1488.0), Vector2(154.0, 1502.0),
 ]
 const PAD_SIZE := Vector2(140.0, 74.0)
-const SHELVES_BASE := 2
-const SHELVES_PER_UPGRADE := 2
 const PRODUCT_COLORS := [
 	"#e85d5d", "#4aa3ff", "#f2b136", "#56c271", "#b07cff", "#ff8a4c",
 	"#3fb8c4", "#e85d9e", "#7ccf4a", "#f0d24a",
@@ -33,20 +34,24 @@ const PRODUCT_COLORS := [
 
 var market_level := 0
 var shelves_info: Array = []
+var shelf_slots := 2
 var cashier_hired := false
 var pads: Array = []
 var _pads_sig := ""
 
 
-func configure(p_market_level: int, p_shelves_info: Array) -> void:
+func configure(p_market_level: int, p_shelves_info: Array, p_shelf_slots: int = 2) -> void:
 	market_level = maxi(0, p_market_level)
 	shelves_info = p_shelves_info.duplicate(true)
+	shelf_slots = maxi(0, p_shelf_slots)
 	queue_redraw()
 
 
-func set_market(p_market_level: int, p_shelves_info: Array) -> void:
+func set_market(p_market_level: int, p_shelves_info: Array, p_shelf_slots: int = -1) -> void:
 	market_level = maxi(0, p_market_level)
 	shelves_info = p_shelves_info.duplicate(true)
+	if p_shelf_slots >= 0:
+		shelf_slots = p_shelf_slots
 	queue_redraw()
 
 
@@ -81,11 +86,11 @@ func shelf_center(i: int) -> Vector2:
 
 
 func shelf_front_point(i: int) -> Vector2:
-	return shelf_center(i) + Vector2(0.0, 68.0)
+	return shelf_center(i) + Vector2(0.0, SHELF_FRONT_OFFSET)
 
 
 func unlocked_shelf_slots() -> int:
-	return mini(SHELVES_BASE + market_level * SHELVES_PER_UPGRADE, SHELF_POSITIONS.size())
+	return mini(maxi(0, shelf_slots), SHELF_POSITIONS.size())
 
 
 func _draw() -> void:
@@ -353,59 +358,57 @@ func _draw_shelves() -> void:
 
 func _draw_unbuilt_shelf(c: Vector2) -> void:
 	var r := Rect2(c - SHELF_HALF, SHELF_HALF * 2.0)
-	Style.gradient_round_rect(self, r, 14.0, Color(0.18, 0.35, 0.25, 0.10), Color(0.12, 0.28, 0.20, 0.08), 6)
-	Style.outline_round_rect(self, r, 14.0, Color(0.20, 0.40, 0.30, 0.30), 3.0, 6)
-	draw_line(c + Vector2(-28.0, 0.0), c + Vector2(28.0, 0.0), Color(0.20, 0.40, 0.30, 0.30), 5.0, true)
-	draw_line(c + Vector2(0.0, -26.0), c + Vector2(0.0, 26.0), Color(0.20, 0.40, 0.30, 0.30), 5.0, true)
+	Style.gradient_round_rect(self, r, 12.0, Color(0.18, 0.35, 0.25, 0.10), Color(0.12, 0.28, 0.20, 0.08), 6)
+	Style.outline_round_rect(self, r, 12.0, Color(0.20, 0.40, 0.30, 0.30), 3.0, 6)
+	draw_line(c + Vector2(-22.0, 0.0), c + Vector2(22.0, 0.0), Color(0.20, 0.40, 0.30, 0.30), 5.0, true)
+	draw_line(c + Vector2(0.0, -20.0), c + Vector2(0.0, 20.0), Color(0.20, 0.40, 0.30, 0.30), 5.0, true)
 
 
 func _draw_shelf(c: Vector2, stock: int, capacity: int) -> void:
 	var outline := Style.OUTLINE_DEEP
 	var cap := maxi(1, capacity)
-	Style.fill_ellipse(self, c + Vector2(0.0, 58.0), Vector2(112.0, 18.0), Color(0.12, 0.08, 0.04, 0.24))
+	Style.fill_ellipse(self, c + Vector2(0.0, SHELF_HALF.y + 8.0), Vector2(SHELF_HALF.x - 4.0, 13.0), Color(0.12, 0.08, 0.04, 0.24))
 	# Frame body.
 	var body := Rect2(c - SHELF_HALF, SHELF_HALF * 2.0)
-	Style.gradient_round_rect(self, body.grow(4.0), 14.0, outline, outline, 6)
-	Style.gradient_round_rect(self, body, 14.0, Color("#4b8a68"), Color("#2a5b42"), 6)
+	Style.gradient_round_rect(self, body.grow(3.5), 12.0, outline, outline, 6)
+	Style.gradient_round_rect(self, body, 12.0, Color("#4b8a68"), Color("#2a5b42"), 6)
 	# Inner back panel.
-	var inner := body.grow(-8.0)
-	Style.gradient_round_rect(self, inner, 9.0, Color("#f8efdc"), Color("#ddcdae"), 4)
-	Style.outline_round_rect(self, inner, 9.0, Color(0.15, 0.28, 0.20, 0.55), 2.5, 4)
+	var inner := body.grow(-6.0)
+	Style.gradient_round_rect(self, inner, 7.0, Color("#f8efdc"), Color("#ddcdae"), 4)
+	Style.outline_round_rect(self, inner, 7.0, Color(0.15, 0.28, 0.20, 0.55), 2.0, 4)
 	# Shelf boards.
-	for by in [c.y - 8.0, c.y + 24.0]:
-		var board := Rect2(body.position.x + 8.0, by, body.size.x - 16.0, 8.0)
+	for by in [c.y - 5.0, c.y + 21.0]:
+		var board := Rect2(body.position.x + 6.0, by, body.size.x - 12.0, 6.0)
 		Style.gradient_round_rect(self, board, 3.0, Color("#d9a86c"), Color("#a8743f"), 4)
-		draw_line(Vector2(board.position.x + 4.0, board.position.y + 2.5), Vector2(board.end.x - 4.0, board.position.y + 2.5), Color(1, 1, 1, 0.28), 2.0, true)
 	# Product slots in two rows.
 	var cols := int(ceil(float(cap) / 2.0))
 	cols = clampi(cols, 1, 4)
-	var span := inner.size.x - 20.0
+	var span := inner.size.x - 12.0
 	var cell_w := span / float(cols)
-	var item_w := minf(30.0, cell_w - 8.0)
-	var item_h := 21.0
+	var item_w := minf(24.0, cell_w - 5.0)
+	var item_h := 17.0
 	for idx in cap:
 		var row := idx / cols
 		var col := idx % cols
-		var cx := inner.position.x + 10.0 + cell_w * (float(col) + 0.5)
-		var cy := (c.y - 25.0) if row == 0 else (c.y + 9.0)
+		var cx := inner.position.x + 6.0 + cell_w * (float(col) + 0.5)
+		var cy := (c.y - 19.0) if row == 0 else (c.y + 8.0)
 		if idx < stock:
 			var col_hex: String = PRODUCT_COLORS[posmod(idx, PRODUCT_COLORS.size())]
 			var col_c := Color(col_hex)
 			var item := Rect2(cx - item_w * 0.5, cy - item_h * 0.5, item_w, item_h)
-			Style.gradient_round_rect(self, item.grow(2.0), 4.0, outline, outline, 4)
-			Style.gradient_round_rect(self, item, 4.0, col_c.lightened(0.16), col_c.darkened(0.18), 4)
-			# Label stripe on the package.
-			draw_line(Vector2(item.position.x + 4.0, item.position.y + item.size.y * 0.42), Vector2(item.end.x - 4.0, item.position.y + item.size.y * 0.42), Color(1, 1, 1, 0.58), 3.0, true)
+			Style.gradient_round_rect(self, item.grow(1.5), 3.0, outline, outline, 4)
+			Style.gradient_round_rect(self, item, 3.0, col_c.lightened(0.16), col_c.darkened(0.18), 4)
+			draw_line(Vector2(item.position.x + 3.0, item.position.y + item.size.y * 0.42), Vector2(item.end.x - 3.0, item.position.y + item.size.y * 0.42), Color(1, 1, 1, 0.58), 2.2, true)
 		else:
 			var empty := Rect2(cx - item_w * 0.5, cy - item_h * 0.5, item_w, item_h)
-			Style.gradient_round_rect(self, empty, 4.0, Color(0.25, 0.22, 0.16, 0.22), Color(0.18, 0.15, 0.10, 0.28), 4)
+			Style.gradient_round_rect(self, empty, 3.0, Color(0.25, 0.22, 0.16, 0.22), Color(0.18, 0.15, 0.10, 0.28), 4)
 	# Price tag on the front rail.
-	var tag := Rect2(body.position.x + 10.0, body.end.y - 18.0, 34.0, 14.0)
+	var tag := Rect2(body.end.x - 44.0, body.end.y - 15.0, 34.0, 12.0)
 	Style.gradient_round_rect(self, tag.grow(1.5), 4.0, outline, outline, 4)
 	Style.gradient_round_rect(self, tag, 4.0, Color("#fffdf6"), Color("#e6dcc6"), 4)
-	draw_line(Vector2(tag.position.x + 6.0, tag.position.y + 7.0), Vector2(tag.end.x - 6.0, tag.position.y + 7.0), Color("#d9534f"), 2.4, true)
+	draw_line(Vector2(tag.position.x + 6.0, tag.position.y + 6.0), Vector2(tag.end.x - 6.0, tag.position.y + 6.0), Color("#d9534f"), 2.2, true)
 	# Top highlight.
-	draw_line(Vector2(body.position.x + 16.0, body.position.y + 5.0), Vector2(body.end.x - 16.0, body.position.y + 5.0), Color(1, 1, 1, 0.24), 3.0, true)
+	draw_line(Vector2(body.position.x + 12.0, body.position.y + 4.0), Vector2(body.end.x - 12.0, body.position.y + 4.0), Color(1, 1, 1, 0.24), 2.5, true)
 
 
 # --- checkout --------------------------------------------------------------

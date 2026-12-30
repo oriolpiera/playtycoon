@@ -30,8 +30,6 @@ const PLAY_MIN := Vector2(112.0, 440.0)
 const PLAY_MAX := Vector2(968.0, 1530.0)
 const START_POS := Vector2(500.0, 960.0)
 const PAD_RADIUS := 52.0
-const SHELVES_BASE := 2
-const SHELVES_PER_UPGRADE := 2
 const CARRY_BASE := 4
 const CARRY_PER_UPGRADE := 1
 const WAREHOUSE_POINT := Vector2(640.0, 540.0)
@@ -40,11 +38,10 @@ const SHELF_RADIUS := 92.0
 const CHECKOUT_CENTER := Vector2(825.0, 1300.0)
 const CHECKOUT_RADIUS := 116.0
 const CUSTOMER_SPAWN_POINT := Vector2(1030.0, 1450.0)
-const CUSTOMER_SPEED := 240.0
-const STOCKER_SPEED := 340.0
-const STOCKER_CARRY_CAP := 2
+const CUSTOMER_SPEED := 380.0
+const STOCKER_SPEED := 360.0
+const STOCKER_CARRY_CAP := 3
 const FIRST_CUSTOMER_TICKS := 4
-const CUSTOMER_INTERVAL_TICKS := 8
 const PLAYER_SERVE_TICKS := 4
 const CASHIER_SERVE_TICKS := 10
 
@@ -66,7 +63,7 @@ var active_mouse := false
 var money := 0
 var earned := 0
 var market_level := 0
-var shelves := SHELVES_BASE
+var shelves := 2
 var shelf_stock: Array = []
 var warehouse_boxes := 0
 var carry_boxes := 0
@@ -80,7 +77,6 @@ var pad_expand := PadZone.new()
 var pad_boxes := PadZone.new()
 var pad_stocker := PadZone.new()
 var pad_cashier := PadZone.new()
-var warehouse_zone := PadZone.new()
 var queue_flow := QueueFlow.new()
 
 # Hired helpers and customer flow.
@@ -166,7 +162,7 @@ func _prepare_level() -> void:
 	money = int(level["starting_money"])
 	earned = 0
 	market_level = 0
-	shelves = mini(SHELVES_BASE, WorldView.SHELF_POSITIONS.size())
+	shelves = mini(int(level["starting_shelves"]), WorldView.SHELF_POSITIONS.size())
 	shelf_stock = []
 	for _i in shelves:
 		shelf_stock.append(0)
@@ -182,7 +178,6 @@ func _prepare_level() -> void:
 	pad_boxes.reset()
 	pad_stocker.reset()
 	pad_cashier.reset()
-	warehouse_zone.reset()
 	workers = {
 		"stocker": {
 			"hired": false, "pos": pad_stocker_pos() + Vector2(0.0, 36.0), "target": Vector2.ZERO,
@@ -194,7 +189,7 @@ func _prepare_level() -> void:
 	shoppers = []
 	queue = []
 	leavers = []
-	queue_flow.reset(FIRST_CUSTOMER_TICKS)
+	queue_flow.reset(maxi(FIRST_CUSTOMER_TICKS, int(level["shop_ticks"])))
 	customer_counter = 0
 	customer_served_count = 0
 	player_pos = START_POS
@@ -213,7 +208,8 @@ func _prepare_level() -> void:
 # --- layout / economy helpers ----------------------------------------------
 
 func max_shelves_cap() -> int:
-	return mini(SHELVES_BASE + market_level * SHELVES_PER_UPGRADE, WorldView.SHELF_POSITIONS.size())
+	var cap := int(level["max_shelves"]) + market_level * int(level["market_upgrade_shelves"])
+	return mini(cap, WorldView.SHELF_POSITIONS.size())
 
 
 func market_upgrade_count() -> int:
@@ -231,6 +227,13 @@ func queue_cap() -> int:
 
 func carry_cap() -> int:
 	return CARRY_BASE + market_level * int(level["market_upgrade_carry"])
+
+
+## Aggregate shopper cadence: each shelf effectively runs its own shop timer
+## (shop_ticks), so more shelves produce shoppers proportionally faster.
+func shopper_interval_ticks() -> int:
+	var sh := maxi(1, shelves)
+	return maxi(1, int(round(float(int(level["shop_ticks"])) / float(sh))))
 
 
 func next_shelf_cost() -> int:
@@ -258,7 +261,7 @@ func cashier_cost() -> int:
 
 
 func pad_shelf_pos() -> Vector2:
-	return Vector2(150.0, 720.0)
+	return Vector2(150.0, 710.0)
 
 
 ## Expansion pad sits on the next storefront bay footprint.
@@ -309,7 +312,7 @@ func _build_scene() -> void:
 	add_child(backdrop)
 
 	world_view = WorldView.new()
-	world_view.configure(market_level, _shelf_info())
+	world_view.configure(market_level, _shelf_info(), max_shelves_cap())
 	add_child(world_view)
 
 	npc_layer = Node2D.new()
@@ -533,8 +536,8 @@ func _nearest_shelf_in_range(from: Vector2, radius: float) -> int:
 func _interact() -> void:
 	if finished:
 		return
-	# 1. Pick warehouse boxes on entering the warehouse zone.
-	if warehouse_zone.entered(player_pos, WAREHOUSE_POINT, WAREHOUSE_RADIUS):
+	# 1. Pick warehouse boxes while standing at the warehouse (tops up carry).
+	if player_pos.distance_to(WAREHOUSE_POINT) <= WAREHOUSE_RADIUS:
 		if carry_boxes < carry_cap() and warehouse_boxes > 0:
 			var take := mini(carry_cap() - carry_boxes, warehouse_boxes)
 			carry_boxes += take
@@ -586,7 +589,7 @@ func _try_build_shelf() -> void:
 	shelves += 1
 	shelf_stock.append(0)
 	shelves_built += 1
-	world_view.set_market(market_level, _shelf_info())
+	world_view.set_market(market_level, _shelf_info(), max_shelves_cap())
 	var new_center: Vector2 = world_view.shelf_center(shelves - 1)
 	Juice.dust(fx_layer, new_center, Color("#fff1b8"))
 	AudioManager.play("unlock", 1.05, -4.0)
@@ -605,7 +608,7 @@ func _try_expand_market() -> void:
 		return
 	money -= cost
 	market_level += 1
-	world_view.set_market(market_level, _shelf_info())
+	world_view.set_market(market_level, _shelf_info(), max_shelves_cap())
 	Juice.dust(fx_layer, Vector2(360.0, 600.0), Color("#ffd76a"))
 	AudioManager.play("unlock", 0.9, -4.0)
 	_float_text("MARKET LV %d" % market_level, pad_expand_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
@@ -677,18 +680,18 @@ func _world_tick() -> void:
 			and warehouse_boxes <= int(level["boxes_restock_at"]) \
 			and money >= int(level["box_batch_cost"]):
 		_auto_buy_boxes()
-	# Shoppers arrive on the queue flow cadence while stocked shelves have items.
-	if queue_flow.tick_spawn(CUSTOMER_INTERVAL_TICKS):
+	# Shoppers arrive on the aggregate shelf cadence while stocked shelves have items.
+	if queue_flow.tick_spawn(shopper_interval_ticks()):
 		if _can_spawn_shopper():
 			_spawn_shopper()
-	# The player at checkout or the cashier serves the front arrived shopper.
+	# The player at checkout or the cashier batch-serves the arrived queue.
 	queue_flow.tick_serve()
 	var player_at_checkout := player_pos.distance_to(CHECKOUT_CENTER) <= CHECKOUT_RADIUS
 	var can_serve := cashier_hired or player_at_checkout
 	if queue_flow.serve_ready() and can_serve and not queue.is_empty() \
 			and bool((queue[0] as Dictionary)["arrived"]):
-		_serve_customer()
-		queue_flow.start_serve(PLAYER_SERVE_TICKS if player_at_checkout else CASHIER_SERVE_TICKS)
+		if _serve_ready_queue() > 0:
+			queue_flow.start_serve(PLAYER_SERVE_TICKS if player_at_checkout else CASHIER_SERVE_TICKS)
 	_sync_labels()
 	if not finished and earned >= int(level["goal_coins"]):
 		_win()
@@ -705,7 +708,9 @@ func _auto_buy_boxes() -> void:
 
 
 func _can_spawn_shopper() -> bool:
-	if queue.size() + shoppers.size() >= queue_cap():
+	# Keep a second pipeline of in-flight shoppers beyond the visible queue slots
+	# so aisle travel does not throttle shelf throughput.
+	if queue.size() + shoppers.size() >= queue_cap() * 2 + 4:
 		return false
 	return _total_shelf_stock() > shoppers.size()
 
@@ -784,6 +789,8 @@ func _update_shoppers(delta: float) -> void:
 
 func _shopper_take_item(index: int) -> void:
 	if index < 0 or index >= shoppers.size():
+		return
+	if queue.size() >= queue_cap():
 		return
 	var s: Dictionary = shoppers[index]
 	var pos: Vector2 = s["pos"]
@@ -877,24 +884,34 @@ func _update_leavers(delta: float) -> void:
 			leavers.remove_at(i)
 
 
-func _serve_customer() -> void:
-	if queue.is_empty():
-		return
-	var c: Dictionary = queue.pop_front()
-	var view = c["view"]
-	if view != null and is_instance_valid(view):
-		view.set_waiting(false)
-		var tw = view.create_tween()
-		tw.tween_property(view, "scale", Vector2(1.08, 1.08), 0.10).set_ease(Tween.EASE_OUT)
-		tw.tween_property(view, "scale", Vector2(0.95, 0.95), 0.14).set_ease(Tween.EASE_IN)
-	var value := int(level["item_value"])
-	money += value
-	earned += value
-	items_sold += 1
+## Batch checkout all arrived shoppers in the queue, mirroring the pure rules
+## checkout action (each shopper pays item_value).
+func _serve_ready_queue() -> int:
+	var served := 0
+	var i := queue.size() - 1
+	while i >= 0:
+		var c: Dictionary = queue[i]
+		if bool(c["arrived"]):
+			queue.remove_at(i)
+			var view = c["view"]
+			if view != null and is_instance_valid(view):
+				view.set_waiting(false)
+				var tw = view.create_tween()
+				tw.tween_property(view, "scale", Vector2(1.08, 1.08), 0.10).set_ease(Tween.EASE_OUT)
+				tw.tween_property(view, "scale", Vector2(0.95, 0.95), 0.14).set_ease(Tween.EASE_IN)
+			_send_leaver(view, c["pos"])
+			served += 1
+		i -= 1
+	if served <= 0:
+		return 0
+	var total := served * int(level["item_value"])
+	money += total
+	earned += total
+	items_sold += served
 	AudioManager.play("box_full", 1.08, -8.0)
-	_float_text("+%d" % value, CHECKOUT_CENTER + Vector2(0.0, -84.0), Color("#ffe15a"))
+	_float_text("+%d" % total, CHECKOUT_CENTER + Vector2(0.0, -84.0), Color("#ffe15a"))
 	_punch_label(coins_label)
-	_send_leaver(view, c["pos"])
+	return served
 
 
 # --- hired helpers ---------------------------------------------------------

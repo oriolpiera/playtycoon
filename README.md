@@ -157,10 +157,10 @@ Drive the market manager with the **virtual joystick**:
 - Pick up **product boxes** at the **warehouse** (carry capacity 4, +1 per market
   expansion). Walk next to a **shelf** to drop boxes into its stock up to the shelf
   capacity; the shelf art fills with visible products as stock rises.
-- **Shoppers** walk in, take one item from a stocked shelf (decrementing shelf stock)
-  and join the **checkout queue**. Stand at **checkout** to serve the front arrived
-  shopper for `item_value` coins, or hire the cashier. The queue is capped and a
-  player sale has a short serve cooldown.
+- **Shoppers** walk in (faster with more shelves), take one item from a stocked
+  shelf (decrementing shelf stock) and join the **checkout queue**. Stand at
+  **checkout** to batch-serve the arrived queue for `item_value` coins per shopper,
+  or hire the cashier. The queue is capped and serving has a short cooldown.
 - **Purchase pads**: `BOXES` buys a warehouse box batch; `EXPAND` grows the market
   (+2 max shelves, +1 shelf capacity, +2 queue capacity, +1 carry capacity and a new
   storefront bay); `SHELF` buys the next shelving unit once expanded; `STOCKER` carries
