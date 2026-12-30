@@ -6,6 +6,7 @@ extends Node2D
 ## pads and HUD stat pills. Pure drawing + layout helpers.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/farm/farm_art.gd")
 
 # Playfield bounds and station positions (root coordinates, 1080x1920).
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
@@ -204,6 +205,16 @@ func _draw_decor() -> void:
 
 
 func _draw_fence_run(from: Vector2, to: Vector2) -> void:
+	var fence_art := Art.texture("fence")
+	if fence_art != null:
+		# Tile the fence segment so each tile keeps the original post spacing.
+		var tiles := 6
+		var step := (to.x - from.x) / float(tiles)
+		var tile_h := step * float(fence_art.get_height()) / float(fence_art.get_width())
+		for i in tiles:
+			var cx := from.x + (float(i) + 0.5) * step
+			Art.draw_bottom_centered(self, fence_art, Vector2(cx, from.y + 24.0), tile_h)
+		return
 	var outline := Style.OUTLINE_DEEP
 	for ry in [-12.0, 10.0]:
 		draw_line(from + Vector2(0.0, ry), to + Vector2(0.0, ry), outline, 15.0, true)
@@ -223,6 +234,10 @@ func _draw_tree(center: Vector2, scale_f: float) -> void:
 	var outline := Style.OUTLINE_DEEP
 	# Ground shadow.
 	Style.fill_ellipse(self, center + Vector2(0.0, 64.0 * s), Vector2(62.0 * s, 16.0 * s), Color(0.05, 0.20, 0.10, 0.35))
+	var tree_art := Art.texture("tree")
+	if tree_art != null:
+		Art.draw_bottom_centered(self, tree_art, center + Vector2(0.0, 64.0 * s), 155.0 * s)
+		return
 	# Trunk.
 	var trunk := Rect2(center.x - 11.0 * s, center.y + 6.0 * s, 22.0 * s, 58.0 * s)
 	Style.gradient_round_rect(self, trunk.grow(3.0), 9.0 * s, outline, outline, 4)
@@ -280,6 +295,17 @@ func _draw_bush(center: Vector2, scale_f: float) -> void:
 func _draw_barn() -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(214.0, 678.0), Vector2(186.0, 20.0), Color(0.02, 0.02, 0.10, 0.30))
+	var barn_art := Art.texture("barn")
+	if barn_art != null:
+		var wing_art := Art.texture("barn_wing")
+		for k in range(1, coop_level + 1):
+			var wx := 368.0 + float(k - 1) * 88.0
+			if wing_art != null:
+				Art.draw_bottom_centered(self, wing_art, Vector2(wx + 46.0, 677.0), 205.0)
+			else:
+				_draw_barn_wing(wx, k)
+		Art.draw_bottom_centered(self, barn_art, Vector2(224.0, 678.0), 302.0)
+		return
 
 	# Coop wings added by each coop level (drawn first, attached to the barn's right).
 	for k in range(1, coop_level + 1):
@@ -395,6 +421,11 @@ func _draw_trough() -> void:
 	var c := TROUGH_CENTER
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(c.x, c.y + 58.0), Vector2(108.0, 18.0), Color(0.02, 0.02, 0.10, 0.28))
+	var trough_art := Art.texture("trough")
+	if trough_art != null:
+		var mod := Color(1, 1, 1, 1) if feed_shown > 0 else Color(0.78, 0.78, 0.80, 1.0)
+		Art.draw_bottom_centered(self, trough_art, Vector2(c.x, c.y + 58.0), 165.0, mod)
+		return
 	# Legs.
 	for lx in [-72.0, 62.0]:
 		var leg := Rect2(c.x + lx, c.y + 30.0, 16.0, 26.0)
@@ -430,10 +461,14 @@ func _draw_trough() -> void:
 # --- nests -----------------------------------------------------------------
 
 func _draw_nests() -> void:
+	var nest_art := Art.texture("nest")
 	for slot in nest_count:
 		var c := nest_center(slot)
 		# Shadow.
 		Style.fill_ellipse(self, c + Vector2(0.0, 7.0), Vector2(58.0, 34.0), Color(0.05, 0.20, 0.10, 0.30))
+		if nest_art != null:
+			Art.draw_centered(self, nest_art, c, 100.0)
+			continue
 		# Straw ring.
 		_outlined_ellipse(c, Vector2(52.0, 30.0), Color("#b9853c"), 4.0)
 		Style.fill_ellipse(self, c + Vector2(0.0, 4.0), Vector2(50.0, 27.0), Color("#d9a452"))
@@ -469,6 +504,15 @@ func _draw_field() -> void:
 		for fy in [-26.0, 0.0, 26.0]:
 			draw_line(Vector2(c.x - 42.0, c.y + fy), Vector2(c.x + 42.0, c.y + fy), Color(0.22, 0.12, 0.05, 0.35), 4.0, true)
 		var timer := int(plot_timers[i]) if i < plot_timers.size() else 0
+		var ripe_art := Art.texture("wheat_ripe")
+		var grow_art := Art.texture("wheat_grow")
+		if ripe_art != null and timer <= 0:
+			Art.draw_bottom_centered(self, ripe_art, Vector2(c.x, c.y + 46.0), 104.0)
+			continue
+		if grow_art != null and timer > 0:
+			var grow_f := clampf(1.0 - float(timer) / float(maxi(1, wheat_regrow_ticks)), 0.25, 1.0)
+			Art.draw_bottom_centered(self, grow_art, Vector2(c.x, c.y + 46.0), 92.0 * grow_f)
+			continue
 		if timer <= 0:
 			# Ripe golden wheat stalks.
 			for sx in [-36.0, -18.0, 0.0, 18.0, 36.0]:
@@ -504,6 +548,16 @@ func _draw_stall() -> void:
 	var cx := STALL_CENTER.x
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(cx, 1380.0), Vector2(158.0, 24.0), Color(0.05, 0.20, 0.10, 0.30))
+	var stall_art := Art.texture("stall")
+	if stall_art != null:
+		Art.draw_bottom_centered(self, stall_art, Vector2(cx, 1430.0), 292.0)
+		if seller_hired:
+			var seller_art := Art.texture("seller")
+			if seller_art != null:
+				Art.draw_bottom_centered(self, seller_art, Vector2(cx, 1338.0), 150.0)
+			else:
+				_draw_stall_vendor(cx)
+		return
 	for px in [cx - 120.0, cx + 106.0]:
 		var post := Rect2(px, 1206.0, 15.0, 168.0)
 		Style.gradient_round_rect(self, post.grow(3.0), 6.0, outline, outline, 4)
@@ -538,17 +592,7 @@ func _draw_stall() -> void:
 		draw_line(Vector2(crate.position.x + 6.0, crate.position.y + 13.0), Vector2(crate.position.x + 40.0, crate.position.y + 13.0), Color(0.35, 0.20, 0.08, 0.55), 3.0, true)
 	# Vendor behind the counter once the seller is hired.
 	if seller_hired:
-		var hc := Vector2(cx, 1251.0)
-		Style.gradient_round_rect(self, Rect2(cx - 27.0, 1263.0, 54.0, 20.0), 8.0, outline, outline, 4)
-		Style.gradient_round_rect(self, Rect2(cx - 23.0, 1265.0, 46.0, 18.0), 7.0, Color("#fff6ea"), Color("#d8c6a8"), 4)
-		draw_circle(hc, 23.0, outline)
-		Style.gradient_circle(self, hc, 19.0, Color("#ffe2c4"), Color("#f2bd91"))
-		Style.fill_ellipse(self, hc + Vector2(0.0, -12.0), Vector2(19.0, 10.0), Color("#3b2a20"))
-		draw_circle(hc + Vector2(-6.0, -1.0), 2.6, outline)
-		draw_circle(hc + Vector2(6.0, -1.0), 2.6, outline)
-		draw_arc(hc + Vector2(0.0, 4.0), 6.0, 0.25, PI - 0.25, 10, outline, 2.6, true)
-		draw_circle(hc + Vector2(-13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
-		draw_circle(hc + Vector2(13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
+		_draw_stall_vendor(cx)
 	# Counter drawn last so the vendor sits behind it.
 	var counter := Rect2(cx - 128.0, 1272.0, 256.0, 86.0)
 	Style.gradient_round_rect(self, Rect2(counter.position + Vector2(0.0, 8.0), counter.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.2), 6)
@@ -561,9 +605,25 @@ func _draw_stall() -> void:
 		draw_line(Vector2(lx, 1308.0), Vector2(lx, 1352.0), Color(0.25, 0.13, 0.05, 0.45), 4.0, true)
 
 
+func _draw_stall_vendor(cx: float) -> void:
+	var outline := Style.OUTLINE_DEEP
+	var hc := Vector2(cx, 1251.0)
+	Style.gradient_round_rect(self, Rect2(cx - 27.0, 1263.0, 54.0, 20.0), 8.0, outline, outline, 4)
+	Style.gradient_round_rect(self, Rect2(cx - 23.0, 1265.0, 46.0, 18.0), 7.0, Color("#fff6ea"), Color("#d8c6a8"), 4)
+	draw_circle(hc, 23.0, outline)
+	Style.gradient_circle(self, hc, 19.0, Color("#ffe2c4"), Color("#f2bd91"))
+	Style.fill_ellipse(self, hc + Vector2(0.0, -12.0), Vector2(19.0, 10.0), Color("#3b2a20"))
+	draw_circle(hc + Vector2(-6.0, -1.0), 2.6, outline)
+	draw_circle(hc + Vector2(6.0, -1.0), 2.6, outline)
+	draw_arc(hc + Vector2(0.0, 4.0), 6.0, 0.25, PI - 0.25, 10, outline, 2.6, true)
+	draw_circle(hc + Vector2(-13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
+	draw_circle(hc + Vector2(13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
+
+
 # --- purchase pads ---------------------------------------------------------
 
 func _draw_pads() -> void:
+	var pad_art := Art.texture("pad")
 	for p in pads:
 		var c: Vector2 = p["center"]
 		var enabled := bool(p["affordable"])
@@ -572,20 +632,24 @@ func _draw_pads() -> void:
 		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 10.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.24), 8)
 		if enabled:
 			Style.outline_round_rect(self, Rect2(c.x - half.x - 6.0, c.y - half.y - 6.0, PAD_SIZE.x + 12.0, PAD_SIZE.y + 12.0), 22.0, Color(0.45, 0.75, 1.0, 0.28), 6.0, 8)
-		# Slab thickness.
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
-		var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
-		var bottom := Color("#1f74e8") if enabled else Color("#234f96")
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
-		Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
-		var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
-		Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
-				draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
-				draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		if pad_art != null:
+			var mod := Color(1, 1, 1, 1) if enabled else Color(0.72, 0.78, 0.92, 1.0)
+			Art.draw_centered(self, pad_art, c + Vector2(0.0, 4.0), 92.0, mod)
+		else:
+			# Slab thickness.
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
+			var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
+			var bottom := Color("#1f74e8") if enabled else Color("#234f96")
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
+			Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
+			var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
+			Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
+			Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
+					draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
+					draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
 		# Down arrow above the pad.
 		var ac := Vector2(c.x, c.y - half.y - 22.0)
 		var arrow := PackedVector2Array([

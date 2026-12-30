@@ -1,0 +1,22 @@
+# Farm Tycoon asset batch (name | size | description)
+# Lines starting with # are ignored. Size is the square generation resolution in px;
+# large buildings use 1024/768, small sprites 512 (plenty for their 48-360 px targets).
+# Keep one asset per line, same style prompt template is applied in workflow_tycoon_api.json.
+
+chicken | 512 | a plump white hen with a bright red comb and orange beak, cute cartoon farm chicken standing and facing three-quarter front right, single pose
+farmer | 512 | a friendly young farmer wearing a straw hat and blue denim overalls, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+barn | 1024 | a red wooden farm barn with white trim, pitched roof, open double doors with hay inside and a round loft window, cute miniature farm building, front gable view with no side wings
+barn_wing | 768 | a small red wooden farm annexe with a pitched roof, one glowing square window and a small brown door, cute miniature farm building
+stall | 768 | a small market stall with a red and white striped awning, wooden counter with crates of white eggs, cute miniature farm market stand
+trough | 512 | a wooden feed trough bin on short legs filled with a heap of golden grain, cute miniature farm prop
+nest | 512 | a round woven straw nest ring with a dark hollow center, three-quarter top-down view, cute miniature farm prop
+egg | 512 | a single glossy white egg with a smooth rounded shape and soft highlight, cute miniature farm prop
+wheat_ripe | 512 | a cluster of golden ripe wheat stalks with plump grain heads, cute miniature farm prop
+wheat_grow | 512 | a cluster of young green wheat sprouts with small leaves, cute miniature farm prop
+tree | 512 | a round lush green apple tree with red apples and a brown trunk, cute miniature farm prop
+fence | 512 | a white wooden farm fence segment with two posts and two horizontal rails, straight front view, cute miniature farm prop
+customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+seller | 512 | a smiling market vendor wearing a blue cap and blue apron standing behind a small wooden counter, upper body, cute chunky cartoon character
+pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
