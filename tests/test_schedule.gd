@@ -40,8 +40,13 @@ func _initialize() -> void:
 		seen[gid] = true
 		prev = gid
 	check(seen.has("farm") and seen.has("pizzeria"), "schedule rotation covers both games")
-	check(Schedule.game_for_date("2026-12-28") == Schedule.game_for_date("2026-12-28"), "schedule stable")
-	check(Schedule.game_for_date("2026-12-28") == "farm" or Schedule.game_for_date("2026-12-28") == "pizzeria", "schedule date resolves")
+	# Known date assignments from the rotation ["farm", "pizzeria"].
+	check(Schedule.game_for_date("2026-12-28") == "pizzeria", "2026-12-28 is pizzeria")
+	check(Schedule.game_for_date("2026-12-29") == "farm", "2026-12-29 is farm")
+	check(Schedule.game_for_date("2026-12-30") == "pizzeria", "2026-12-30 is pizzeria")
+	check(Schedule.game_for_date("2026-12-31") == "farm", "2026-12-31 is farm")
+	check(Schedule.game_for_date("2027-01-01") == "pizzeria", "2027-01-01 is pizzeria")
+	check(Schedule.previous_occurrence("farm", "2027-01-01") == "2026-12-31", "previous farm appearance")
 
 	print("== seeds ==")
 	check(Daily.for_date("farm", "2026-12-28") == 1903674646, "farm locked seed unchanged")
