@@ -307,7 +307,7 @@ def main() -> int:
                     f"| transparent={stats['transparent_ratio']:.1%} | opaque={stats['opaque_ratio']:.1%} "
                     f"| corner_alpha={stats['corner_alpha']} | opaque_near_white={stats['opaque_near_white_ratio']:.1%}"
                 )
-                if min(stats["corner_alpha"]) > 8:
+                if max(stats["corner_alpha"]) > 8:
                     print("[warn] corner alpha is not transparent; background removal may have failed")
                     failures += 1
                 if stats["transparent_ratio"] < 0.02:
