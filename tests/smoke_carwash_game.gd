@@ -220,8 +220,72 @@ func _test_camera_follow() -> void:
 	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the car wash lot")
 	_check_worker_in_view(g, center_br, bounds, zoom, "bottom-right")
 	check(g.viewport_rect != null and g.viewport_rect.position == WorldView.PLAY_RECT.position, "viewport display stays pinned to the playfield rect")
+
+	# Walk to both corners with real smoothed camera following and the walk
+	# animation running, checking the animated worker bounds every frame.
+	g.world_camera.position_smoothing_enabled = true
+	g._move_to(Vector2(520.0, 900.0))
+	g.world_camera.position = g.player_pos
+	g.world_camera.reset_smoothing()
+	await get_tree().process_frame
+	var previous_time_scale := Engine.time_scale
+	Engine.time_scale = 4.0
+	g._joystick_press(Vector2(540.0, 1300.0))
+	g._joystick_drag(Vector2(540.0 - 110.0, 1300.0 - 110.0))
+	var tl_walk := await _walk_until(g, g.PLAY_MIN, 4000)
+	check(tl_walk["reached"], "smoothed walk reaches the top-left playfield edge")
+	check(tl_walk["visible"], "worker animated bounds stay visible while walking up-left with camera smoothing (%s)" % str(tl_walk["worst"]))
+	g._joystick_drag(Vector2(540.0 + 110.0, 1300.0 + 110.0))
+	var br_walk := await _walk_until(g, g.PLAY_MAX, 4000)
+	check(br_walk["reached"], "smoothed walk reaches the bottom-right playfield edge")
+	check(br_walk["visible"], "worker animated bounds stay visible while walking down-right with camera smoothing (%s)" % str(br_walk["worst"]))
+	g._joystick_release()
+	Engine.time_scale = previous_time_scale
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _walk_until(g: Node, target: Vector2, timeout_ms: int) -> Dictionary:
+	var deadline := Time.get_ticks_msec() + timeout_ms
+	var visible := true
+	var worst := ""
+	var reached := false
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		var center: Vector2 = g.world_camera.get_screen_center_position()
+		var bounds := Vector2(g.world_viewport.size)
+		var zoom: float = g.world_camera.zoom.x
+		var rect := _animated_worker_screen_bounds(g, center, bounds, zoom)
+		if rect.position.x < -0.01 or rect.position.y < -0.01 \
+				or rect.end.x > bounds.x + 0.01 or rect.end.y > bounds.y + 0.01:
+			visible = false
+			worst = "rect=(%.1f,%.1f,%.1f,%.1f) bounds=(%.0f,%.0f)" % [rect.position.x, rect.position.y, rect.end.x, rect.end.y, bounds.x, bounds.y]
+			break
+		if g.player_pos == target:
+			reached = true
+			break
+	return {"reached": reached, "visible": visible, "worst": worst}
+
+
+func _animated_worker_screen_bounds(g: Node, center: Vector2, bounds: Vector2, zoom: float) -> Rect2:
+	# Conservative vector bounds of the worker drawing, transformed by the
+	# live walk animation (bob, sway, rotation and squash).
+	var s := 114.0
+	var local_corners := [
+		Vector2(-s * 0.30, -s * 0.56), Vector2(s * 0.30, -s * 0.56),
+		Vector2(s * 0.30, s * 0.56), Vector2(-s * 0.30, s * 0.56),
+	]
+	var xf: Transform2D = g.player_view.transform
+	var min_p := Vector2(INF, INF)
+	var max_p := Vector2(-INF, -INF)
+	for corner in local_corners:
+		var world: Vector2 = g.player_root.position + xf * (corner as Vector2)
+		var screen: Vector2 = (world - center) * zoom + bounds * 0.5
+		min_p.x = minf(min_p.x, screen.x)
+		min_p.y = minf(min_p.y, screen.y)
+		max_p.x = maxf(max_p.x, screen.x)
+		max_p.y = maxf(max_p.y, screen.y)
+	return Rect2(min_p, max_p - min_p)
 
 
 func _check_worker_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
