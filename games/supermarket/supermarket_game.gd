@@ -919,9 +919,16 @@ func _update_shoppers(delta: float) -> void:
 func _shopper_take_item(index: int) -> void:
 	if index < 0 or index >= shoppers.size():
 		return
+	var s: Dictionary = shoppers[index]
+	# Reset the walk pose on arrival even when the checkout queue is full and
+	# the shopper has to wait at the shelf.
+	var arrival_view = s["view"]
+	if arrival_view != null and is_instance_valid(arrival_view):
+		arrival_view.position = s["pos"]
+		arrival_view.rotation = 0.0
+		arrival_view.scale = Vector2(0.95, 0.95)
 	if queue.size() >= queue_cap():
 		return
-	var s: Dictionary = shoppers[index]
 	var pos: Vector2 = s["pos"]
 	var shelf_idx := int(s["target_shelf"])
 	if shelf_idx < 0 or shelf_idx >= shelf_stock.size() or int(shelf_stock[shelf_idx]) <= 0:

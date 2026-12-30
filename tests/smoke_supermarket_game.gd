@@ -24,6 +24,7 @@ func _ready() -> void:
 	await _test_warehouse_shelves_and_boxes()
 	await _test_shoppers_and_checkout()
 	await _test_customer_advance_walk_reset()
+	await _test_waiting_shopper_pose_reset()
 	await _test_pads_and_expand()
 	await _test_helpers()
 	await _test_normal_speed_rounds()
@@ -441,6 +442,32 @@ func _test_customer_advance_walk_reset() -> void:
 	check(bool(second["arrived"]) and (second["pos"] as Vector2) == WorldView.QUEUE_SLOTS[0], "second shopper reaches slot 0")
 	check(absf(second_view.rotation) < 0.001, "advancing shopper rotation resets on arrival")
 	check(second_view.scale.is_equal_approx(Vector2(0.95, 0.95)), "advancing shopper scale resets on arrival")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_waiting_shopper_pose_reset() -> void:
+	print("== supermarket smoke: shopper pose resets when waiting at a full queue ==")
+	_practice_session(22225)
+	var g: Node = await _spawn(_tiny_level({"shop_ticks": 50, "shelf_capacity": 2, "queue_capacity": 2}))
+	_stock_shelves(g, [2, 2])
+	g.queue = [
+		{"view": null, "pos": WorldView.QUEUE_SLOTS[0], "arrived": true, "bob": 0.0},
+		{"view": null, "pos": WorldView.QUEUE_SLOTS[1], "arrived": true, "bob": 0.0},
+	]
+	g._spawn_shopper()
+	var view = g.shoppers[0]["view"]
+	for _i in 100:
+		g._update_shoppers(0.1)
+	check(g.shoppers.size() == 1, "shopper waits at the shelf while the checkout queue is full")
+	var shelf_idx := int(g.shoppers[0]["target_shelf"])
+	check((g.shoppers[0]["pos"] as Vector2).distance_to(g.world_view.shelf_front_point(shelf_idx)) < 0.01,
+		"waiting shopper reached the shelf front")
+	check(absf(view.rotation) < 0.001, "waiting shopper rotation resets at the shelf")
+	check(view.scale.is_equal_approx(Vector2(0.95, 0.95)), "waiting shopper scale resets at the shelf")
+	g._update_shoppers(0.1)
+	check(absf(view.rotation) < 0.001 and view.scale.is_equal_approx(Vector2(0.95, 0.95)),
+		"waiting shopper pose stays reset on later frames")
 	g.queue_free()
 	await get_tree().process_frame
 
