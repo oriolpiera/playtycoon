@@ -16,8 +16,16 @@ var shirt := Color("#ff7a59")
 var hair := Color("#3b2a20")
 var skin := Color("#ffe2c4")
 var art_key := "customer_a"
+var facing := "front"  # "front" walking down/idle, "back" walking up
 var has_egg := false
 var waiting := false
+
+
+func set_facing(value: String) -> void:
+	if facing == value:
+		return
+	facing = value
+	queue_redraw()
 
 
 func setup(seed_value: int) -> void:
@@ -46,7 +54,11 @@ func _draw() -> void:
 	var line := 3.0
 	# Shadow under the feet.
 	Style.fill_ellipse(self, Vector2(0.0, 38.0), Vector2(23.0, 7.0), Color(0.02, 0.02, 0.10, 0.26))
-	var art := Art.texture(art_key)
+	var art: Texture2D = null
+	if facing == "back":
+		art = Art.texture(art_key + "_back")
+	if art == null:
+		art = Art.texture(art_key)
 	if art != null:
 		Art.draw_bottom_centered(self, art, Vector2(0.0, 38.0), 102.0)
 		if has_egg:

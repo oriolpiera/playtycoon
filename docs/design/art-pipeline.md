@@ -151,9 +151,16 @@ corners alpha 0; contact sheet at `output_godot/contact_sheet.png`): `chicken`
   tree, fence and pad sprites; `farm_chicken_view.gd`, `farm_egg_view.gd`,
   `farm_customer_view.gd` (a/b/c variants) and `farm_worker_view.gd` (farmer
   variants + seller) use sprites when available and fall back to vector.
-- Verified: `smoke_farm_game.tscn` OK, `test_farm_generator.gd` 729 checks OK,
-  `tools/capture_preview.tscn` visual QA of default and hired-seller/coop-1
-  states.
+- Directional people and walk cycle: added `farmer_front.png` (+ hue-shifted
+  `farmer_front_farmhand.png` / `farmer_front_collector.png`) and
+  `customer_a/b/c_back.png` (21 sprites in `tools/art/assets.txt`). Facing rule:
+  moving up shows the back sprite, moving down shows the front sprite,
+  horizontal movement keeps the current facing; seller stays front. Walking is
+  procedural (stride bob, alternating sway/rock and tiny squash) driven in
+  `farm_game.gd` for the player, helpers and queue/leaver customers.
+- Verified: `smoke_farm_game.tscn` OK (incl. facing assertions),
+  `test_farm_generator.gd` 729 checks OK, `tools/capture_preview.tscn` visual QA
+  of default, hired-seller/coop-1 and walking-up states.
 
 ## Phase 1 delivered (2.5D vector pass)
 

@@ -475,6 +475,10 @@ func _move_player(delta: float) -> void:
 		return
 	move_dir = joystick_knob / JOYSTICK_RADIUS
 	moving = true
+	if move_dir.y < -0.15:
+		player_view.set_facing("back")
+	elif move_dir.y > 0.15:
+		player_view.set_facing("front")
 	player_pos += move_dir * PLAYER_SPEED * delta
 	player_pos.x = clampf(player_pos.x, PLAY_MIN.x, PLAY_MAX.x)
 	player_pos.y = clampf(player_pos.y, PLAY_MIN.y, PLAY_MAX.y)
@@ -484,12 +488,14 @@ func _move_player(delta: float) -> void:
 func _animate_player(delta: float) -> void:
 	if moving:
 		walk_phase += delta * 13.0
-		player_view.position = Vector2(0.0, -absf(sin(walk_phase)) * 5.0)
-		player_view.rotation = sin(walk_phase) * 0.055
+		player_view.position = Vector2(-sin(walk_phase) * 2.0, -absf(sin(walk_phase)) * 6.0)
+		player_view.rotation = sin(walk_phase) * 0.085
+		player_view.scale = Vector2(1.0 + sin(walk_phase) * 0.04, 1.0 - sin(walk_phase) * 0.035)
 	else:
 		var k := minf(1.0, delta * 12.0)
 		player_view.position = player_view.position.lerp(Vector2.ZERO, k)
 		player_view.rotation = lerpf(player_view.rotation, 0.0, k)
+		player_view.scale = player_view.scale.lerp(Vector2.ONE, k)
 
 
 # --- joystick input --------------------------------------------------------
@@ -916,6 +922,7 @@ func _move_worker(w: Dictionary, delta: float, speed: float, arrive: Callable) -
 	if not bool(w["has_target"]):
 		return
 	var view = w["view"]
+	var start_pos: Vector2 = w["pos"]
 	var pos: Vector2 = w["pos"]
 	var target: Vector2 = w["target"]
 	var step := speed * delta
@@ -933,14 +940,23 @@ func _move_worker(w: Dictionary, delta: float, speed: float, arrive: Callable) -
 		if view != null and is_instance_valid(view):
 			view.position = pos
 			view.rotation = 0.0
+			view.scale = Vector2.ONE
 		arrive.call()
 	else:
 		if moved:
-			w["phase"] = float(w["phase"]) + delta * 12.0
+			w["phase"] = float(w["phase"]) + delta * 13.0
 		if view != null and is_instance_valid(view):
-			var bob := -absf(sin(float(w["phase"]))) * 4.0 if moved else 0.0
-			view.position = pos + Vector2(0.0, bob)
-			view.rotation = sin(float(w["phase"])) * 0.05 if moved else 0.0
+			var step_vec := pos - start_pos
+			if step_vec.y < -0.05:
+				view.set_facing("back")
+			elif step_vec.y > 0.05:
+				view.set_facing("front")
+			var phase := float(w["phase"])
+			var bob := -absf(sin(phase)) * 5.0 if moved else 0.0
+			var sway := -sin(phase) * 2.0 if moved else 0.0
+			view.position = pos + Vector2(sway, bob)
+			view.rotation = sin(phase) * 0.08 if moved else 0.0
+			view.scale = Vector2(1.0 + sin(phase) * 0.04, 1.0 - sin(phase) * 0.035) if moved else Vector2.ONE
 
 
 func _update_farmhand(delta: float) -> void:
@@ -1087,17 +1103,27 @@ func _update_customers(delta: float) -> void:
 		var pos: Vector2 = c["pos"]
 		var view = c["view"]
 		if pos.distance_to(target) > 0.5:
+			var prev_pos := pos
 			pos = pos.move_toward(target, CUSTOMER_SPEED * delta)
 			c["pos"] = pos
 			if view != null and is_instance_valid(view):
+				var step_vec := pos - prev_pos
+				if step_vec.y < -0.05:
+					view.set_facing("back")
+				elif step_vec.y > 0.05:
+					view.set_facing("front")
 				var phase := float(c["bob"]) + Time.get_ticks_msec() * 0.013
-				view.position = pos + Vector2(0.0, -absf(sin(phase)) * 3.5)
+				view.position = pos + Vector2(-sin(phase) * 1.5, -absf(sin(phase)) * 4.5)
+				view.rotation = sin(phase) * 0.075
+				view.scale = Vector2(0.95 + sin(phase) * 0.035, 0.95 - sin(phase) * 0.03)
 		else:
 			if not bool(c["arrived"]):
 				c["pos"] = target
 				c["arrived"] = true
 				if view != null and is_instance_valid(view):
 					view.position = target
+					view.rotation = 0.0
+					view.scale = Vector2(0.95, 0.95)
 					view.set_waiting(true)
 			elif view != null and is_instance_valid(view):
 				var phase2 := float(c["bob"]) + Time.get_ticks_msec() * 0.004
@@ -1108,14 +1134,21 @@ func _update_customers(delta: float) -> void:
 		var lpos: Vector2 = l["pos"]
 		var exit_pt := Vector2(1100.0, 1436.0 + float(int(l["lane"]) % 4) * 22.0)
 		var lv = l["view"]
+		var prev_lpos := lpos
 		if lpos.distance_to(exit_pt) <= CUSTOMER_SPEED * 1.15 * delta:
 			lpos = exit_pt
 		else:
 			lpos = lpos.move_toward(exit_pt, CUSTOMER_SPEED * 1.15 * delta)
 		l["pos"] = lpos
 		if lv != null and is_instance_valid(lv):
+			var lstep := lpos - prev_lpos
+			if lstep.y < -0.05:
+				lv.set_facing("back")
+			elif lstep.y > 0.05:
+				lv.set_facing("front")
 			var phase3 := Time.get_ticks_msec() * 0.02 + float(int(l["lane"]) % 4)
-			lv.position = lpos + Vector2(0.0, -absf(sin(phase3)) * 4.0)
+			lv.position = lpos + Vector2(-sin(phase3) * 1.5, -absf(sin(phase3)) * 4.0)
+			lv.rotation = sin(phase3) * 0.075
 			lv.modulate.a = clampf((exit_pt.x - lpos.x) / 70.0, 0.0, 1.0)
 		if lpos == exit_pt:
 			if lv != null and is_instance_valid(lv):
