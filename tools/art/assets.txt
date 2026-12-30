@@ -183,3 +183,30 @@ laundry_bundle_dry | 512 | a fluffy cream dry laundry bundle with soft folds, cu
 laundry_bundle_folded | 512 | a neat stack of folded white and light blue laundry tied with a golden ribbon, cute miniature laundromat prop
 # Derived worker recolours once generated: laundry_worker_picker / _runner / _folder
 # and laundry_worker_front_picker / _runner / _folder (hue-shifted apron/cap).
+
+# Bakery Tycoon asset batch (name | size | description)
+# Wired through games/bakery/bakery_art.gd with the vector pass as fallback.
+# Generated PNGs go in games/bakery/assets/ with these exact names.
+bakery_building | 1024 | a cream and rose bakery storefront with a pitched rose tiled roof, striped pink and cream awning, wooden door and warm glowing window, golden bread loaf sign in the gable, cute miniature shop building, front gable view with no side bays
+bakery_bay | 768 | a small cream bakery side bay annexe with a pitched rose roof, lit square window and cream corner trims, cute miniature shop building
+bakery_flour_sacks | 512 | two stacked cream flour sacks with blue stripe labels and open tops full of flour, cute miniature bakery prop
+bakery_prep_table | 512 | a wooden baker prep table with a mixing bowl of dough, dough balls and a rolling pin, cute miniature bakery prop
+bakery_proof_rack | 768 | a wooden proofing rack with warm wood slats and empty tray shelves, cute miniature bakery prop
+bakery_oven | 512 | a stone bakery oven with a rounded dome, arched mouth and chimney, cute miniature bakery prop
+bakery_dough_tray | 512 | a wooden proofing tray board with a pale floured center, empty, three-quarter top-down view, cute miniature bakery prop
+bakery_bread | 512 | a golden crusty bread loaf with scoring marks and soft highlight, cute miniature bakery prop
+bakery_counter | 1024 | a bakery display counter with a pink and cream striped scalloped awning, glass display case and warm wooden counter, cute miniature shop counter
+bakery_cashier | 512 | a friendly bakery cashier wearing a pink cap and cream apron standing behind a small counter, upper body, cute chunky cartoon character smiling
+bakery_baker | 512 | a friendly young baker wearing a tall white toque and rose pink apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+bakery_baker_front | 512 | a friendly young baker wearing a tall white toque and rose pink apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+bakery_helper | 512 | a friendly baker helper wearing a tall white toque and green apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+bakery_helper_front | 512 | a friendly baker helper wearing a tall white toque and green apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+bakery_packer | 512 | a friendly bakery packer wearing a tall white toque and orange apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+bakery_packer_front | 512 | a friendly bakery packer wearing a tall white toque and orange apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+bakery_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+bakery_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+bakery_customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+bakery_customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+bakery_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+bakery_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+bakery_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop

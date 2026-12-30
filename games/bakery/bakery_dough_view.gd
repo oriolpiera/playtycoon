@@ -4,6 +4,7 @@ extends Node2D
 ## proofing (growing with progress) or a puffed, ready-to-bake dough ball.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/bakery/bakery_art.gd")
 
 var tray_size := 72.0
 var state := "empty"
@@ -26,12 +27,16 @@ func _draw() -> void:
 	var line := maxf(3.0, s * 0.05)
 	# Ground shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.38), Vector2(s * 0.46, s * 0.13), Color(0.18, 0.10, 0.04, 0.26))
-	# Wooden proofing tray / board.
-	var tray := Rect2(-s * 0.44, -s * 0.18, s * 0.88, s * 0.56)
-	Style.gradient_round_rect(self, tray.grow(line * 0.5), s * 0.12, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
-	Style.gradient_round_rect(self, tray, s * 0.12, Color("#e2b47b"), Color("#b47c46"), 6)
-	Style.gradient_round_rect(self, Rect2(-s * 0.38, -s * 0.12, s * 0.76, s * 0.44), s * 0.09, Color("#fff1d6"), Color("#e8cfa5"), 6)
-	draw_line(Vector2(-s * 0.32, s * 0.24), Vector2(s * 0.32, s * 0.24), Color(0.45, 0.28, 0.14, 0.35), 2.5, true)
+	var tray_art := Art.texture("bakery_dough_tray")
+	if tray_art != null:
+		Art.draw_bottom_centered(self, tray_art, Vector2(0.0, s * 0.38), s * 0.72)
+	else:
+		# Wooden proofing tray / board.
+		var tray := Rect2(-s * 0.44, -s * 0.18, s * 0.88, s * 0.56)
+		Style.gradient_round_rect(self, tray.grow(line * 0.5), s * 0.12, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
+		Style.gradient_round_rect(self, tray, s * 0.12, Color("#e2b47b"), Color("#b47c46"), 6)
+		Style.gradient_round_rect(self, Rect2(-s * 0.38, -s * 0.12, s * 0.76, s * 0.44), s * 0.09, Color("#fff1d6"), Color("#e8cfa5"), 6)
+		draw_line(Vector2(-s * 0.32, s * 0.24), Vector2(s * 0.32, s * 0.24), Color(0.45, 0.28, 0.14, 0.35), 2.5, true)
 	if state == "empty":
 		# Flour dust ring showing the empty spot.
 		draw_arc(Vector2(0.0, s * 0.03), s * 0.24, 0.0, TAU, 20, Color(0.62, 0.45, 0.28, 0.35), 3.0, true)
