@@ -1077,6 +1077,15 @@ func _sync_pad(label: Label, center: Vector2, visible: bool, title: String, cost
 	pads.append({"id": title, "center": center, "affordable": affordable})
 
 
+func _is_stranded() -> bool:
+	if fuel > 0 or money >= fuel_batch_cost():
+		return false
+	for st in pump_state:
+		if int(st) >= 0:
+			return false
+	return true
+
+
 func _update_hint() -> void:
 	var text := "Walk to an empty pump to load a car, then hold at the pump to fill its tank"
 	var any_full := false
@@ -1086,7 +1095,10 @@ func _update_hint() -> void:
 			any_full = true
 		elif int(st) == 0:
 			any_filling = true
-	if any_full:
+	var stranded := _is_stranded()
+	if stranded:
+		text = "Out of fuel and coins - reset the run from the menu to try again"
+	elif any_full:
 		text = "A filled car is ready to pay - collect at the pump or at the KIOSK"
 	elif fuel <= 0 and not any_filling:
 		text = "No fuel left - step onto the TANKER truck to refuel (or hire a SUPPLIER)"
@@ -1096,7 +1108,7 @@ func _update_hint() -> void:
 		text = "Stand at an empty pump to load the queued car - hire an ATTENDANT to work pumps"
 	elif cars_paid > 0:
 		text = "Cars arrive from the right - buy pumps, expand the CANOPY and hire helpers"
-	if pumps >= max_pumps_cap() and canopy_level >= canopy_upgrade_count() and canopy_upgrade_count() > 0:
+	if not stranded and pumps >= max_pumps_cap() and canopy_level >= canopy_upgrade_count() and canopy_upgrade_count() > 0:
 		text = "Gas station fully upgraded - reach the coin goal as fast as you can"
 	hint_label.text = text
 

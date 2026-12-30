@@ -360,6 +360,12 @@ func _test_fuel_and_pads() -> void:
 	g._interact()
 	check(g.fuel == 5 and g.money == 7, "tanker refuel rejected when short on coins")
 	check(_has_ui_label(g, "NEED 8"), "short refuel shows the cost hint")
+	# Stranded state (no fuel, no coins for a batch, no active car) points to reset.
+	g.fuel = 0
+	g._move_to(Vector2(530.0, 1040.0))
+	g._interact()
+	check(g.hint_label.text.contains("reset") and g.hint_label.text.contains("menu"), "stranded hint tells the player to reset via the menu")
+	check(not g.hint_label.text.contains("TANKER"), "stranded hint does not send the player to an unaffordable tanker")
 	g.queue_free()
 	await get_tree().process_frame
 

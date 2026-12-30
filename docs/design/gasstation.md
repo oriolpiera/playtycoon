@@ -37,7 +37,10 @@ and **tanker fuel storage** as the distinct mechanics.
   canopy level). Stepping onto the tanker zone (edge triggered through
   `PadZone`) buys a `fuel_batch_size` (10) batch for `fuel_batch_cost` (8)
   clamped to capacity. Without fuel, queued cars cannot be loaded; the tanker
-  gauge and HUD fuel pill show the current level.
+  gauge and HUD fuel pill show the current level. When no fuel remains, no
+  active/full car can pay and a batch is unaffordable, the hint tells the
+  player to reset the run through the menu instead of sending them to the
+  tanker.
 - **Convenience kiosk**: the small shop kiosk is the payment counter (cashier
   workstation and player pay point) with snack shelves drawn on the facade.
 - **In-world purchase pads** (bottom row, edge triggered through `PadZone`, one
