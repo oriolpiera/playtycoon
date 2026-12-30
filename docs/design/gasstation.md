@@ -60,10 +60,43 @@ and **tanker fuel storage** as the distinct mechanics.
     buys a fuel batch when `fuel <= fuel_restock_at` (2) and coins suffice.
 - **HUD**: money pill, fuel storage pill (`fuel/capacity`), station pill
   (`P pumps/cap  LV canopy/max`), earned/goal progress, queue label, kiosk and
-  refuel labels. World view draws the 2.5D lot, road, kiosk, tanker with tank
-  gauge, pump islands with per-pump tank progress bars, pads and stat pills;
-  `GasstationCarView` draws the side-profile car with fuel gauge / PAY bubble;
-  `GasstationWorkerView` draws player, attendant, cashier and supplier variants.
+  refuel labels. `GasstationHudView` draws the three stat pills on the fixed UI
+  `CanvasLayer`; the labels stay fixed with it. World view draws the 2.5D lot,
+  road, kiosk, tanker with tank gauge, pump islands with per-pump tank progress
+  bars and pads; `GasstationCarView` draws the side-profile car with fuel gauge /
+  PAY bubble; `GasstationWorkerView` draws player, attendant, cashier and
+  supplier variants.
+- **Camera reveal**: the playfield renders inside a 952x1142 `SubViewport`
+  through a smoothed 1.5x `Camera2D` following the player inside the playfield
+  limits. The frame, fixed HUD pills, joystick and win overlay stay fixed;
+  station labels, pad labels and floating world text live in `world_ui` inside
+  the viewport so they move with the camera. The concrete slab overscans past
+  the playfield and the camera top/bottom limits include the player's full
+  sprite at every edge.
+- **Reserved pump expansion slots**: every future pump bay up to
+  `total_pumps_cap()` (base `max_pumps` + all canopy tiers ×
+  `canopy_upgrade_pumps`, clamped to the four pump positions) is drawn as a
+  translucent outlined footprint with a `+` marker and `PUMP n` label when
+  unbuilt; a bought pump builds its island in place and removes the outline.
+  `GasstationWorldView` tracks the current canopy cap (`max_pumps`, passed to
+  `configure`/`set_facility` as before) separately from `total_max_pumps` and
+  exposes `reserved_pump_count()`.
+- **Sprites + vector fallback**: `GasstationArt` is a texture loader/cache with
+  a `use_art` flag and `draw_centered` / `draw_bottom_centered` helpers.
+  `GasstationWorldView` (kiosk, tanker, pump, pad), `GasstationWorkerView`
+  (front/back per variant) and `GasstationCarView` try `GasstationArt.texture()`
+  first and keep the vector pass as fallback. The gas station asset prompts are
+  listed in `tools/art/assets.txt` and `docs/design/art-pipeline.md`; PNGs are
+  not generated yet (`games/gasstation/assets/`), so the vector fallback is
+  active.
+- **Facing + walk animation**: people carry a `facing` state (`"front"` /
+  `"back"`): moving up shows the back, moving down shows the front, and
+  horizontal movement keeps the current facing. The player and walking helpers
+  update facing and use the same procedural walk cycle (stride bob, sway, rock
+  and slight squash/scale); idle returns to the rest pose. Cashier and supplier
+  stay front-facing; cars keep their side profile.
+- **Win feedback**: confetti plays on `screen_fx_layer`, a fixed root-level
+  layer outside the world camera, so it is unaffected by camera position.
 
 ## 2. Economy layer (pure, deterministic)
 
@@ -103,23 +136,30 @@ the next pump is unavailable/unaffordable). `pump_cost(base, n)` uses
 
 ## 3. Files & verification
 
-- `games/gasstation/gasstation_game.gd/.tscn`: controller and scene.
+- `games/gasstation/gasstation_game.gd/.tscn`: controller and scene (SubViewport
+  camera, world-space labels, fixed HUD, facing/walk, screen-space confetti).
 - `games/gasstation/gasstation_world_view.gd`: painted forecourt, queue road,
-  kiosk, tanker with fuel gauge, pump islands + progress bars, pads and HUD
-  pills.
+  kiosk, tanker with fuel gauge, pump islands + progress bars, reserved pump
+  outlines, pads and vector fallbacks for sprite slots.
+- `games/gasstation/gasstation_hud_view.gd`: fixed screen-space stat pills on
+  the UI layer.
+- `games/gasstation/gasstation_art.gd`: sprite loader/cache with `use_art` flag
+  and draw helpers; `games/gasstation/assets/` is the drop-in sprite directory.
 - `games/gasstation/gasstation_car_view.gd`: side-profile car with fuel gauge
   and PAY bubble; `gasstation_worker_view.gd`: player/attendant/cashier/supplier
-  variants.
+  variants with front/back facing and vector fallback.
 - `games/gasstation/` level economy: `gasstation_rules.gd`,
   `gasstation_policy.gd`, `gasstation_generator.gd`, `gasstation_validator.gd`.
 - `data/gasstation/difficulty.json`: 6-level table (daily default 4, practice 3).
 - `tests/test_gasstation_generator.gd`: rules/policy/generator/validator suite
   (746 checks, 360-seed sweep, 50-date daily sweep). Locked seed: `gasstation`
   2026-12-28 -> `1250668205`.
-- `tests/smoke_gasstation_game.tscn`: daily load/joystick, car arrival, queue,
-  pump loading/filling progress, PAY and pump/kiosk payment, tanker refuel,
-  PUMP/CANOPY pads and expansion, attendant/cashier/supplier helpers, win +
-  daily save, practice + menu.
+- `tests/smoke_gasstation_game.tscn`: daily load/joystick, camera follow and
+  edge visibility, facing/walk animation and sprite fallback, car arrival,
+  queue, pump loading/filling progress, PAY and pump/kiosk payment, tanker
+  refuel, PUMP/CANOPY pads and expansion (incl. reserved pump slots),
+  attendant/cashier/supplier helpers, win + screen-space confetti + daily save,
+  practice + menu.
 
 ## 4. Out of scope (v1)
 

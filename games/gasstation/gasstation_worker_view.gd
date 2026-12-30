@@ -5,18 +5,39 @@ extends Node2D
 ## cashier (teal cap + coin), 3 the tanker supplier (yellow cap + fuel can).
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/gasstation/gasstation_art.gd")
 
 const SKIN_TOP := Color("#ffe2c4")
 const SKIN_BOTTOM := Color("#f2bd91")
 
 var size := 114.0
 var variant := 0
+var facing := "front"  # "front" walking down/idle, "back" walking up
 
 
 func setup(p_size: float, p_variant: int = 0) -> void:
 	size = p_size
 	variant = p_variant
 	queue_redraw()
+
+
+func set_facing(value: String) -> void:
+	if facing == value:
+		return
+	facing = value
+	queue_redraw()
+
+
+func _art_key() -> String:
+	match variant:
+		1:
+			return "gas_attendant_back" if facing == "back" else "gas_attendant_front"
+		2:
+			return "gas_cashier_front"
+		3:
+			return "gas_supplier_front"
+		_:
+			return "gas_worker_back" if facing == "back" else "gas_worker_front"
 
 
 func appear() -> void:
@@ -33,6 +54,11 @@ func appear() -> void:
 
 func _draw() -> void:
 	var s := size
+	var art := Art.texture(_art_key())
+	if art != null:
+		Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.28, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14)
+		return
 	var line := maxf(4.0, s * 0.045)
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
@@ -72,7 +98,7 @@ func _draw() -> void:
 	draw_circle(Vector2(s * 0.07, s * 0.10), s * 0.025, Color(1, 1, 1, 0.35))
 	# Neck and head.
 	Style.gradient_round_rect(self, Rect2(-s * 0.06, -s * 0.12, s * 0.12, s * 0.12), s * 0.04, SKIN_TOP, SKIN_BOTTOM, 4)
-	_head(Vector2(0.0, -s * 0.25), s * 0.175)
+	_head(Vector2(0.0, -s * 0.25), s * 0.175, facing != "back")
 	# Cap by variant.
 	var cap_top := Color("#e85d5d")
 	var cap_bottom := Color("#b43a3a")
@@ -88,16 +114,19 @@ func _draw() -> void:
 	var cap := Rect2(-s * 0.17, -s * 0.50, s * 0.34, s * 0.11)
 	Style.gradient_round_rect(self, cap.grow(line * 0.45), s * 0.05, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 	Style.gradient_round_rect(self, cap, s * 0.05, cap_top, cap_bottom, 4)
-	# Cap brim.
-	var brim := PackedVector2Array([
-		Vector2(-s * 0.19, -s * 0.40), Vector2(-s * 0.08, -s * 0.39),
-		Vector2(-s * 0.14, -s * 0.35),
-	])
-	draw_colored_polygon(brim, Style.OUTLINE_DEEP)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-s * 0.175, -s * 0.405), Vector2(-s * 0.10, -s * 0.395),
-		Vector2(-s * 0.14, -s * 0.37),
-	]), cap_bottom)
+	# Cap brim (hidden from behind; back strap instead).
+	if facing == "back":
+		Style.gradient_round_rect(self, Rect2(-s * 0.13, -s * 0.445, s * 0.26, s * 0.05), s * 0.02, cap_bottom.lightened(0.05), cap_bottom.darkened(0.22), 4)
+	else:
+		var brim := PackedVector2Array([
+			Vector2(-s * 0.19, -s * 0.40), Vector2(-s * 0.08, -s * 0.39),
+			Vector2(-s * 0.14, -s * 0.35),
+		])
+		draw_colored_polygon(brim, Style.OUTLINE_DEEP)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-s * 0.175, -s * 0.405), Vector2(-s * 0.10, -s * 0.395),
+			Vector2(-s * 0.14, -s * 0.37),
+		]), cap_bottom)
 	# Variant tools.
 	if variant == 1:
 		# Fuel nozzle.
@@ -123,9 +152,15 @@ func _draw() -> void:
 		draw_colored_polygon(drop, Color("#fff3c4"))
 
 
-func _head(center: Vector2, radius: float) -> void:
+func _head(center: Vector2, radius: float, show_face: bool = true) -> void:
 	draw_circle(center, radius + radius * 0.26, Style.OUTLINE_DEEP)
 	Style.gradient_circle(self, center, radius, SKIN_TOP, SKIN_BOTTOM)
+	if not show_face:
+		# Back of the head: hair under the cap, no facial features.
+		Style.fill_ellipse(self, center + Vector2(0.0, radius * 0.24), Vector2(radius * 0.74, radius * 0.55), Color("#3b2a20"))
+		draw_circle(center + Vector2(-radius * 0.98, radius * 0.12), radius * 0.2, SKIN_TOP)
+		draw_circle(center + Vector2(radius * 0.98, radius * 0.12), radius * 0.2, SKIN_TOP)
+		return
 	var eye_r := maxf(2.2, radius * 0.15)
 	draw_circle(center + Vector2(-radius * 0.36, -radius * 0.08), eye_r, Style.OUTLINE_DEEP)
 	draw_circle(center + Vector2(radius * 0.36, -radius * 0.08), eye_r, Style.OUTLINE_DEEP)

@@ -148,6 +148,35 @@ change. Drop generated PNGs into `games/pizzeria/assets/` (names in
 | `pizzeria_tomato_ripe` / `pizzeria_tomato_grow` | 78 px | garden plot crops |
 | `pizzeria_pad` | 92 px | blue purchase pad base (arrow/label stay vector) |
 
+## Gas Station Tycoon sprite kit (wired, vector fallback active)
+
+Status: `games/gasstation/gasstation_art.gd` is wired into the world view
+(kiosk, tanker, pump, pad), worker view (front/back variants) and car view with
+the same cache/`use_art` flag and `draw_centered` / `draw_bottom_centered`
+helpers as Farm Tycoon. The vector drawing remains the active fallback until
+sprites are generated and copied to `games/gasstation/assets/`.
+
+Asset list added to the bottom of `tools/art/assets.txt` (11 entries):
+
+| Asset | Size target | Notes |
+|---|---:|---|
+| `gas_kiosk` | 160 px tall | 3/4 convenience kiosk with red awning and snack counter window |
+| `gas_tanker` | 150 px tall | blue/white tanker truck facing left, tank labeled FUEL |
+| `gas_pump` | 180 px tall | retro pump pedestal on island slab (number/progress/beacon stay vector) |
+| `gas_pad` | 150x90 | blue purchase pad base (arrow/label stay vector) |
+| `gas_worker_front/back` | 130 px | player (red cap, blue overalls), front/back |
+| `gas_attendant_front/back` | 110 px | attendant (orange cap, fuel nozzle), front/back |
+| `gas_cashier_front` | 88 px | cashier (teal cap, coin) |
+| `gas_supplier_front` | 92 px | supplier (yellow cap, fuel can) |
+| `gas_car` | 110 px | side-profile car facing left (gauge/PAY bubble stay vector) |
+
+The local CPU FLUX.2 klein pipeline in `~/src/ComfyUI` is available but 11 new
+assets at ~2.5-7 min each are not practical for this change, so the asset
+prompts are documented and the fallback stays on. To activate later, run
+`tools/art/generate_assets.py --list tools/art/assets.txt`, copy the `gas_*`
+PNGs into `games/gasstation/assets/`, import them in Godot, and set
+`GasstationArt.use_art = false` to force the vector pass if needed.
+
 ## Ground and decor
 
 - Grass: generated tileable grass texture (or improved procedural gradient +
