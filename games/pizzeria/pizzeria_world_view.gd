@@ -6,12 +6,10 @@ extends Node2D
 ## in-world purchase pads and HUD stat pills. Pure drawing + layout helpers.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/pizzeria/pizzeria_art.gd")
 
 # Playfield bounds and station positions (root coordinates, 1080x1920).
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const SAUCE_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const KITCHEN_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const PREP_CENTER := Vector2(640.0, 540.0)
 const COUNTER_CENTER := Vector2(840.0, 1395.0)
 const FIELD_RECT := Rect2(74.0, 1002.0, 440.0, 520.0)
@@ -22,6 +20,7 @@ const PLOT_STEP := Vector2(140.0, 134.0)
 const PAD_SIZE := Vector2(140.0, 74.0)
 
 var kitchen_level := 0
+var max_kitchen_levels := 0
 var pass_count := 5
 var plot_timers: Array = []
 var tomato_regrow_ticks := 20
@@ -31,8 +30,9 @@ var pads: Array = []
 var _pads_sig := ""
 
 
-func configure(p_kitchen_level: int, p_pass_count: int, p_plot_timers: Array, p_sauce: int, p_regrow_ticks: int) -> void:
+func configure(p_kitchen_level: int, p_pass_count: int, p_plot_timers: Array, p_sauce: int, p_regrow_ticks: int, p_max_kitchen_levels: int = 0) -> void:
 	kitchen_level = p_kitchen_level
+	max_kitchen_levels = maxi(p_max_kitchen_levels, p_kitchen_level)
 	pass_count = maxi(1, p_pass_count)
 	plot_timers = p_plot_timers.duplicate()
 	tomato_regrow_ticks = maxi(1, p_regrow_ticks)
@@ -52,11 +52,17 @@ func set_sauce(p_sauce: int) -> void:
 	queue_redraw()
 
 
-func set_kitchen(p_kitchen_level: int, p_pass_count: int, p_regrow_ticks: int) -> void:
+func set_kitchen(p_kitchen_level: int, p_pass_count: int, p_regrow_ticks: int, p_max_kitchen_levels: int = 0) -> void:
 	kitchen_level = p_kitchen_level
+	max_kitchen_levels = maxi(p_max_kitchen_levels, p_kitchen_level)
 	pass_count = maxi(1, p_pass_count)
 	tomato_regrow_ticks = maxi(1, p_regrow_ticks)
 	queue_redraw()
+
+
+## Number of unbuilt kitchen bays still shown as reserved expansion slots.
+func reserved_kitchen_bay_count() -> int:
+	return maxi(0, max_kitchen_levels - kitchen_level)
 
 
 func set_cashier(value: bool) -> void:
@@ -119,36 +125,39 @@ func _draw() -> void:
 	_draw_garden()
 	_draw_counter()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
 
 func _draw_playfield() -> void:
-	var rect := PLAY_RECT
-	var radius := 40.0
-	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
-	Style.gradient_round_rect(self, rect, radius, Color("#e9cda2"), Color("#c4955f"), 8)
-	# Warm checker tiles inset from the rounded border.
+	# Overscan the tiled floor past the playfield so the camera can include the
+	# pizzaiolo's full sprite near the edges without showing empty space.
+	var rect := PLAY_RECT.grow(80.0)
+	Style.gradient_round_rect(self, rect, 56.0, Color("#e9cda2"), Color("#c4955f"), 8)
+	# Warm checker tiles continuing across the overscan.
+	var inner := rect.grow(-16.0)
 	var tile := 76.0
-	var cols := 12
-	var rows := 15
+	var cols := int(ceil(inner.size.x / tile))
+	var rows := int(ceil(inner.size.y / tile))
 	for row in rows:
 		for col in cols:
 			if (row + col) % 2 == 0:
 				continue
-			var tx := rect.position.x + 20.0 + float(col) * tile
-			var ty := rect.position.y + 20.0 + float(row) * tile
-			if tx + tile > rect.end.x - 20.0 or ty + tile > rect.end.y - 20.0:
+			var tx := inner.position.x + float(col) * tile
+			var ty := inner.position.y + float(row) * tile
+			var tw := minf(tile, inner.end.x - tx)
+			var th := minf(tile, inner.end.y - ty)
+			if tw <= 0.0 or th <= 0.0:
 				continue
-			draw_rect(Rect2(tx, ty, tile, tile), Color(0.55, 0.30, 0.12, 0.10))
+			draw_rect(Rect2(tx, ty, tw, th), Color(0.55, 0.30, 0.12, 0.10))
 	# Soft warm light patches.
 	Style.fill_ellipse(self, Vector2(280.0, 640.0), Vector2(240.0, 150.0), Color(1.0, 0.97, 0.72, 0.08), 36)
 	Style.fill_ellipse(self, Vector2(800.0, 860.0), Vector2(220.0, 150.0), Color(1.0, 0.97, 0.72, 0.07), 36)
 	Style.fill_ellipse(self, Vector2(320.0, 1300.0), Vector2(230.0, 160.0), Color(0.20, 0.10, 0.04, 0.09), 36)
 	Style.fill_ellipse(self, Vector2(840.0, 1500.0), Vector2(190.0, 110.0), Color(0.20, 0.10, 0.04, 0.09), 36)
-	Style.outline_round_rect(self, rect, radius, Style.OUTLINE_DEEP, 6.0, 8)
-	Style.outline_round_rect(self, rect.grow(-8.0), radius - 7.0, Color(1, 1, 1, 0.20), 3.0, 8)
+	# Subtle inset border framing the nominal playfield.
+	Style.outline_round_rect(self, PLAY_RECT, 40.0, Color(0.30, 0.16, 0.06, 0.18), 4.0, 8)
+	Style.outline_round_rect(self, PLAY_RECT.grow(-8.0), 33.0, Color(1, 1, 1, 0.14), 3.0, 8)
 	# Basil tufts / herb accents (deterministic scatter, avoiding pads/field).
 	var tufts := [
 		Vector2(120.0, 620.0), Vector2(330.0, 720.0), Vector2(690.0, 640.0), Vector2(760.0, 760.0),
@@ -252,6 +261,10 @@ func _draw_oven_wall() -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(214.0, 678.0), Vector2(186.0, 20.0), Color(0.02, 0.02, 0.10, 0.30))
 
+	# Reserved kitchen bay footprints for unbuilt kitchen tiers.
+	for k in range(kitchen_level + 1, max_kitchen_levels + 1):
+		_draw_kitchen_bay_slot(k)
+
 	# Kitchen bays added by each kitchen level (drawn first, attached to the right).
 	for k in range(1, kitchen_level + 1):
 		_draw_kitchen_bay(368.0 + float(k - 1) * 88.0, k)
@@ -314,6 +327,31 @@ func _draw_oven_wall() -> void:
 	draw_circle(Vector2(214.0, 498.0), 2.5, Color("#d2372b"))
 
 
+## Reserved footprint for a kitchen bay that has not been built yet.
+func _draw_kitchen_bay_slot(k: int) -> void:
+	var wx := 368.0 + float(k - 1) * 88.0
+	var slot := Rect2(wx + 2.0, 496.0, 96.0, 180.0)
+	Style.gradient_round_rect(self, slot, 18.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, slot, 18.0, Color(0.85, 0.92, 1.0, 0.42), 3.5, 8)
+	var cx := slot.position.x + slot.size.x * 0.5
+	var plus_c := Vector2(cx, slot.position.y + 26.0)
+	draw_circle(plus_c, 19.0, Color(0.10, 0.16, 0.22, 0.26))
+	draw_circle(plus_c, 16.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-8.0, 0.0), plus_c + Vector2(8.0, 0.0), Color(1, 1, 1, 0.55), 3.5, true)
+	draw_line(plus_c + Vector2(0.0, -8.0), plus_c + Vector2(0.0, 8.0), Color(1, 1, 1, 0.55), 3.5, true)
+	_text_centered("KITCHEN %d" % k, Vector2(cx, slot.position.y + slot.size.y - 10.0), 18, Color(0.90, 0.96, 1.0, 0.62))
+
+
+func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(baseline_center.x - width * 0.5, baseline_center.y)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.03, 0.05, 0.14, 0.75))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
 func _draw_kitchen_bay(wx: float, k: int) -> void:
 	var outline := Style.OUTLINE_DEEP
 	var side := PackedVector2Array([
@@ -354,6 +392,11 @@ func _draw_prep_table() -> void:
 	var c := PREP_CENTER
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(c.x, c.y + 58.0), Vector2(112.0, 18.0), Color(0.02, 0.02, 0.10, 0.28))
+	var prep_art := Art.texture("pizzeria_prep_table")
+	if prep_art != null:
+		Art.draw_bottom_centered(self, prep_art, Vector2(c.x, c.y + 58.0), 160.0)
+		_draw_sauce_bowl(Vector2(c.x + 44.0, c.y - 2.0), outline)
+		return
 	# Legs.
 	for lx in [-76.0, 66.0]:
 		var leg := Rect2(c.x + lx, c.y + 28.0, 16.0, 28.0)
@@ -370,7 +413,12 @@ func _draw_prep_table() -> void:
 	Style.gradient_round_rect(self, board.grow(2.5), 10.0, outline, outline, 4)
 	Style.gradient_round_rect(self, board, 10.0, Color("#f0c98a"), Color("#cf9f58"), 4)
 	# Sauce bowl (red level grows with stock, visual cap 20).
-	var bowl_c := Vector2(c.x + 44.0, c.y - 2.0)
+	_draw_sauce_bowl(Vector2(c.x + 44.0, c.y - 2.0), outline)
+	# Rim highlight.
+	draw_line(Vector2(c.x - 88.0, c.y - 30.0), Vector2(c.x + 82.0, c.y - 30.0), Color(1, 1, 1, 0.28), 4.0, true)
+
+
+func _draw_sauce_bowl(bowl_c: Vector2, outline: Color) -> void:
 	draw_circle(bowl_c, 40.0, outline)
 	Style.gradient_circle(self, bowl_c, 35.0, Color("#fff0d8"), Color("#d9b98a"))
 	if sauce_shown > 0:
@@ -383,8 +431,6 @@ func _draw_prep_table() -> void:
 		draw_circle(bowl_c + Vector2(4.0, -1.0), 3.5, Color("#4fae4f"))
 	else:
 		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0), Vector2(16.0, 10.0), Color("#a88660"))
-	# Rim highlight.
-	draw_line(Vector2(c.x - 88.0, c.y - 30.0), Vector2(c.x + 82.0, c.y - 30.0), Color(1, 1, 1, 0.28), 4.0, true)
 
 
 # --- pass boards -----------------------------------------------------------
@@ -422,6 +468,15 @@ func _draw_garden() -> void:
 		for fy in [-26.0, 0.0, 26.0]:
 			draw_line(Vector2(c.x - 42.0, c.y + fy), Vector2(c.x + 42.0, c.y + fy), Color(0.22, 0.12, 0.05, 0.35), 4.0, true)
 		var timer := int(plot_timers[i]) if i < plot_timers.size() else 0
+		var ripe_art := Art.texture("pizzeria_tomato_ripe")
+		var grow_art := Art.texture("pizzeria_tomato_grow")
+		if ripe_art != null and timer <= 0:
+			Art.draw_centered(self, ripe_art, c, 78.0)
+			continue
+		if grow_art != null and timer > 0:
+			var grow_f := clampf(1.0 - float(timer) / float(maxi(1, tomato_regrow_ticks)), 0.25, 1.0)
+			Art.draw_centered(self, grow_art, c, 74.0 * grow_f)
+			continue
 		if timer <= 0:
 			# Ripe tomato plants: leafy bushes with red tomatoes.
 			for sx in [-30.0, 0.0, 30.0]:
@@ -455,6 +510,16 @@ func _draw_counter() -> void:
 	var cx := COUNTER_CENTER.x
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(cx, 1380.0), Vector2(158.0, 24.0), Color(0.05, 0.15, 0.08, 0.30))
+	var counter_art := Art.texture("pizzeria_counter")
+	if counter_art != null:
+		Art.draw_bottom_centered(self, counter_art, Vector2(cx, 1430.0), 292.0)
+		if cashier_hired:
+			var cashier_art := Art.texture("pizzeria_cashier")
+			if cashier_art != null:
+				Art.draw_bottom_centered(self, cashier_art, Vector2(cx, 1338.0), 150.0)
+			else:
+				_draw_counter_cashier(cx, outline)
+		return
 	for px in [cx - 120.0, cx + 106.0]:
 		var post := Rect2(px, 1206.0, 15.0, 168.0)
 		Style.gradient_round_rect(self, post.grow(3.0), 6.0, outline, outline, 4)
@@ -490,22 +555,7 @@ func _draw_counter() -> void:
 		draw_circle(pc + Vector2(3.5, 3.0), 2.2, Color("#d2372b"))
 	# Cashier behind the counter once hired.
 	if cashier_hired:
-		var hc := Vector2(cx, 1266.0)
-		Style.gradient_round_rect(self, Rect2(cx - 27.0, 1278.0, 54.0, 18.0), 8.0, outline, outline, 4)
-		Style.gradient_round_rect(self, Rect2(cx - 23.0, 1280.0, 46.0, 16.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
-		draw_circle(hc, 22.0, outline)
-		Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
-		# Chef toque.
-		var band := Rect2(hc.x - 15.0, hc.y - 30.0, 30.0, 10.0)
-		Style.gradient_round_rect(self, band.grow(2.5), 4.0, outline, outline, 4)
-		Style.gradient_round_rect(self, band, 4.0, Color("#ffffff"), Color("#dfe4ee"), 4)
-		for p in [Vector2(-10.0, -36.0), Vector2(0.0, -39.0), Vector2(10.0, -36.0)]:
-			draw_circle(hc + p, 11.0, outline)
-		for p in [Vector2(-10.0, -36.0), Vector2(0.0, -39.0), Vector2(10.0, -36.0)]:
-			Style.gradient_circle(self, hc + p, 8.0, Color("#ffffff"), Color("#e3e8f2"))
-		draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
-		draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
-		draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+		_draw_counter_cashier(cx, outline)
 	# Counter drawn last so the cashier sits behind it.
 	var counter := Rect2(cx - 128.0, 1272.0, 256.0, 86.0)
 	Style.gradient_round_rect(self, Rect2(counter.position + Vector2(0.0, 8.0), counter.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.2), 6)
@@ -518,9 +568,29 @@ func _draw_counter() -> void:
 		draw_line(Vector2(lx, 1308.0), Vector2(lx, 1352.0), Color(0.40, 0.20, 0.08, 0.45), 4.0, true)
 
 
+func _draw_counter_cashier(cx: float, outline: Color) -> void:
+	var hc := Vector2(cx, 1266.0)
+	Style.gradient_round_rect(self, Rect2(cx - 27.0, 1278.0, 54.0, 18.0), 8.0, outline, outline, 4)
+	Style.gradient_round_rect(self, Rect2(cx - 23.0, 1280.0, 46.0, 16.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
+	draw_circle(hc, 22.0, outline)
+	Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
+	# Chef toque.
+	var band := Rect2(hc.x - 15.0, hc.y - 30.0, 30.0, 10.0)
+	Style.gradient_round_rect(self, band.grow(2.5), 4.0, outline, outline, 4)
+	Style.gradient_round_rect(self, band, 4.0, Color("#ffffff"), Color("#dfe4ee"), 4)
+	for p in [Vector2(-10.0, -36.0), Vector2(0.0, -39.0), Vector2(10.0, -36.0)]:
+		draw_circle(hc + p, 11.0, outline)
+	for p in [Vector2(-10.0, -36.0), Vector2(0.0, -39.0), Vector2(10.0, -36.0)]:
+		Style.gradient_circle(self, hc + p, 8.0, Color("#ffffff"), Color("#e3e8f2"))
+	draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
+	draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
+	draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+
+
 # --- purchase pads ---------------------------------------------------------
 
 func _draw_pads() -> void:
+	var pad_art := Art.texture("pizzeria_pad")
 	for p in pads:
 		var c: Vector2 = p["center"]
 		var enabled := bool(p["affordable"])
@@ -528,19 +598,23 @@ func _draw_pads() -> void:
 		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 10.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.24), 8)
 		if enabled:
 			Style.outline_round_rect(self, Rect2(c.x - half.x - 6.0, c.y - half.y - 6.0, PAD_SIZE.x + 12.0, PAD_SIZE.y + 12.0), 22.0, Color(0.45, 0.75, 1.0, 0.28), 6.0, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
-		var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
-		var bottom := Color("#1f74e8") if enabled else Color("#234f96")
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
-		Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
-		var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
-		Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
-				draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
-				draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		if pad_art != null:
+			var mod := Color(1, 1, 1, 1) if enabled else Color(0.72, 0.78, 0.92, 1.0)
+			Art.draw_centered(self, pad_art, c + Vector2(0.0, 4.0), 92.0, mod)
+		else:
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
+			var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
+			var bottom := Color("#1f74e8") if enabled else Color("#234f96")
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
+			Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
+			var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
+			Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
+			Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
+					draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
+					draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
 		var ac := Vector2(c.x, c.y - half.y - 22.0)
 		var arrow := PackedVector2Array([
 			ac + Vector2(-26.0, -20.0), ac + Vector2(26.0, -20.0), ac + Vector2(0.0, 6.0),
@@ -552,41 +626,3 @@ func _draw_pads() -> void:
 		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
-
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, SAUCE_PILL, KITCHEN_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-
-	# Sauce jar icon.
-	var sc := Vector2(SAUCE_PILL.position.x + 48.0, SAUCE_PILL.position.y + 44.0)
-	var jar := Rect2(sc.x - 19.0, sc.y - 12.0, 38.0, 34.0)
-	Style.gradient_round_rect(self, jar.grow(4.0), 12.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, jar, 12.0, Color("#ff6b5c"), Color("#b72a25"), 4)
-	var lid := Rect2(sc.x - 16.0, sc.y - 24.0, 32.0, 12.0)
-	Style.gradient_round_rect(self, lid.grow(3.0), 5.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, lid, 5.0, Color("#ffe6a8"), Color("#d9a14a"), 4)
-	Style.gradient_round_rect(self, Rect2(sc.x - 12.0, sc.y - 2.0, 24.0, 14.0), 5.0, Color("#fff4dc"), Color("#e6d0aa"), 4)
-	draw_circle(Vector2(sc.x, sc.y + 5.0), 4.5, Color("#d9432e"))
-	Style.fill_ellipse(self, Vector2(sc.x - 10.0, sc.y + 2.0), Vector2(3.0, 7.0), Color(1, 1, 1, 0.35))
-
-	# Mini brick oven icon.
-	var bc := Vector2(KITCHEN_PILL.position.x + 48.0, KITCHEN_PILL.position.y + 44.0)
-	var base := Rect2(bc.x - 23.0, bc.y - 4.0, 46.0, 28.0)
-	Style.gradient_round_rect(self, base.grow(3.5), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, base, 6.0, Color("#d9875c"), Color("#a85636"), 4)
-	draw_circle(Vector2(bc.x, bc.y - 4.0), 23.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, Vector2(bc.x, bc.y - 4.0), 19.0, Color("#e98a5e"), Color("#b2502f"))
-	var mouth := Rect2(bc.x - 9.0, bc.y - 2.0, 18.0, 16.0)
-	Style.gradient_round_rect(self, mouth, 8.0, Color("#3a1c12"), Color("#1d0c07"), 4)
-	Style.fill_ellipse(self, Vector2(bc.x, bc.y + 9.0), Vector2(5.0, 4.0), Color("#ffb04a"))

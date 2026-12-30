@@ -5,12 +5,23 @@ extends Node2D
 ## towel), 3 the cashier (teal visor).
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/carwash/carwash_art.gd")
 
 const SKIN_TOP := Color("#ffe2c4")
 const SKIN_BOTTOM := Color("#f2bd91")
 
+const ART_KEYS := ["carwash_player", "carwash_detailer", "carwash_attendant", "carwash_cashier"]
+
 var size := 114.0
-var variant := 0
+var variant := 0  # 0 player, 1 detailer, 2 attendant, 3 cashier
+var facing := "front"  # "front" walking down/idle, "back" walking up
+
+
+func set_facing(value: String) -> void:
+	if facing == value:
+		return
+	facing = value
+	queue_redraw()
 
 
 func setup(p_size: float, p_variant: int = 0) -> void:
@@ -36,6 +47,15 @@ func _draw() -> void:
 	var line := maxf(4.0, s * 0.045)
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
+	var art_key: String = ART_KEYS[clampi(variant, 0, ART_KEYS.size() - 1)]
+	var art: Texture2D = null
+	if facing == "back":
+		art = Art.texture(art_key + "_back")
+	if art == null:
+		art = Art.texture(art_key)
+	if art != null:
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14)
+		return
 	# Shoes.
 	for bx in [-0.13, 0.03]:
 		var boot := Rect2(s * bx, s * 0.36, s * 0.11, s * 0.11)
@@ -88,16 +108,17 @@ func _draw() -> void:
 	var cap := Rect2(-s * 0.17, -s * 0.50, s * 0.34, s * 0.11)
 	Style.gradient_round_rect(self, cap.grow(line * 0.45), s * 0.05, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 	Style.gradient_round_rect(self, cap, s * 0.05, cap_top, cap_bottom, 4)
-	# Cap brim.
-	var brim := PackedVector2Array([
-		Vector2(-s * 0.19, -s * 0.40), Vector2(-s * 0.08, -s * 0.39),
-		Vector2(-s * 0.14, -s * 0.35),
-	])
-	draw_colored_polygon(brim, Style.OUTLINE_DEEP)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-s * 0.175, -s * 0.405), Vector2(-s * 0.10, -s * 0.395),
-		Vector2(-s * 0.14, -s * 0.37),
-	]), cap_bottom)
+	# Cap brim (only when facing the camera).
+	if facing != "back":
+		var brim := PackedVector2Array([
+			Vector2(-s * 0.19, -s * 0.40), Vector2(-s * 0.08, -s * 0.39),
+			Vector2(-s * 0.14, -s * 0.35),
+		])
+		draw_colored_polygon(brim, Style.OUTLINE_DEEP)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-s * 0.175, -s * 0.405), Vector2(-s * 0.10, -s * 0.395),
+			Vector2(-s * 0.14, -s * 0.37),
+		]), cap_bottom)
 	# Variant tools: sponge for the detailer, towel for the attendant, coin for
 	# the cashier.
 	if variant == 1:
@@ -121,6 +142,10 @@ func _draw() -> void:
 func _head(center: Vector2, radius: float) -> void:
 	draw_circle(center, radius + radius * 0.26, Style.OUTLINE_DEEP)
 	Style.gradient_circle(self, center, radius, SKIN_TOP, SKIN_BOTTOM)
+	if facing == "back":
+		# Back of the head: hair instead of a face.
+		Style.fill_ellipse(self, center + Vector2(0.0, -radius * 0.06), Vector2(radius * 0.94, radius * 0.88), Color("#4a3324"))
+		return
 	var eye_r := maxf(2.2, radius * 0.15)
 	draw_circle(center + Vector2(-radius * 0.36, -radius * 0.08), eye_r, Style.OUTLINE_DEEP)
 	draw_circle(center + Vector2(radius * 0.36, -radius * 0.08), eye_r, Style.OUTLINE_DEEP)

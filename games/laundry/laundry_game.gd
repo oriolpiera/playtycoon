@@ -15,6 +15,7 @@ extends Node2D
 const Gen := preload("res://games/laundry/laundry_generator.gd")
 const Daily := preload("res://core/daily_seed.gd")
 const WorldView := preload("res://games/laundry/laundry_world_view.gd")
+const HudView := preload("res://games/laundry/laundry_hud_view.gd")
 const JoystickView := preload("res://scripts/world/joystick_view.gd")
 const WorkerView := preload("res://games/laundry/laundry_worker_view.gd")
 const CustomerView := preload("res://games/laundry/laundry_customer_view.gd")
@@ -50,6 +51,9 @@ const FIRST_CUSTOMER_TICKS := 4
 const CUSTOMER_INTERVAL_TICKS := 8
 const PLAYER_SERVE_TICKS := 4
 const CUSTOMER_SPAWN_POINT := Vector2(1000.0, 1448.0)
+const CAMERA_ZOOM := 1.5
+const CARRY_LABEL_SIZE := Vector2(200.0, 32.0)
+const CARRY_LABEL_MARGIN := 12.0
 const QUEUE_SLOTS := [
 	Vector2(830.0, 1435.0), Vector2(740.0, 1458.0), Vector2(650.0, 1481.0), Vector2(560.0, 1504.0),
 ]
@@ -129,6 +133,11 @@ var test_skip_reload := false
 var manual_sim := false
 
 # Views.
+var world_viewport: SubViewport
+var world_camera: Camera2D
+var world_ui: Node2D
+var viewport_rect: TextureRect
+var hud_view: Node2D
 var world_view: Node2D
 var folded_layer: Node2D
 var npc_layer: Node2D
@@ -136,6 +145,7 @@ var player_root: Node2D
 var player_view: Node2D
 var joystick_view: Node2D
 var fx_layer: Node2D
+var screen_fx_layer: Node2D
 var ui_layer: CanvasLayer
 var time_label: Label
 var progress_label: Label
@@ -450,29 +460,62 @@ func _build_scene() -> void:
 	backdrop.z_index = -100
 	add_child(backdrop)
 
+	# The playfield is a zoomed camera view inside a SubViewport so the world
+	# scrolls with the player while the frame, HUD and joystick stay fixed.
+	world_viewport = SubViewport.new()
+	world_viewport.size = Vector2i(int(WorldView.PLAY_RECT.size.x), int(WorldView.PLAY_RECT.size.y))
+	world_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	world_viewport.disable_3d = true
+	add_child(world_viewport)
+
 	world_view = WorldView.new()
-	world_view.configure(laundry_level, washers, dryers)
-	add_child(world_view)
+	world_view.configure(laundry_level, washers, dryers, laundry_upgrade_count())
+	world_viewport.add_child(world_view)
 
 	folded_layer = Node2D.new()
 	folded_layer.z_index = 4
-	add_child(folded_layer)
+	world_viewport.add_child(folded_layer)
 
 	npc_layer = Node2D.new()
 	npc_layer.z_index = 7
-	add_child(npc_layer)
+	world_viewport.add_child(npc_layer)
 
 	player_root = Node2D.new()
 	player_root.z_index = 8
 	player_root.position = player_pos
-	add_child(player_root)
+	world_viewport.add_child(player_root)
 	player_view = WorkerView.new()
 	player_view.setup(114.0, 0)
 	player_root.add_child(player_view)
 
 	fx_layer = Node2D.new()
 	fx_layer.z_index = 30
-	add_child(fx_layer)
+	world_viewport.add_child(fx_layer)
+
+	world_ui = Node2D.new()
+	world_ui.z_index = 35
+	world_viewport.add_child(world_ui)
+
+	world_camera = Camera2D.new()
+	world_camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
+	world_camera.position = player_pos
+	# Include the worker's full drawing bounds at every playfield edge.
+	world_camera.limit_left = WorldView.PLAY_RECT.position.x
+	world_camera.limit_right = WorldView.PLAY_RECT.end.x
+	# Leave room above the playfield for the carry label at the top edge.
+	world_camera.limit_top = WorldView.PLAY_RECT.position.y - 76.0
+	world_camera.limit_bottom = WorldView.PLAY_RECT.end.y + 24.0
+	world_camera.position_smoothing_enabled = true
+	world_camera.position_smoothing_speed = 7.0
+	world_viewport.add_child(world_camera)
+	world_camera.make_current()
+
+	viewport_rect = _make_viewport_display()
+	add_child(viewport_rect)
+
+	screen_fx_layer = Node2D.new()
+	screen_fx_layer.z_index = 31
+	add_child(screen_fx_layer)
 
 	joystick_view = JoystickView.new()
 	joystick_view.z_index = 40
@@ -482,6 +525,8 @@ func _build_scene() -> void:
 	ui_layer = CanvasLayer.new()
 	ui_layer.layer = 10
 	add_child(ui_layer)
+	hud_view = HudView.new()
+	ui_layer.add_child(hud_view)
 
 	ui_layer.add_child(Style.make_title("LAUNDRY TYCOON"))
 	ui_layer.add_child(Style.make_mode("DAILY" if mode == "daily" else "PRACTICE"))
@@ -511,9 +556,40 @@ func _build_scene() -> void:
 	folder_pad_label = _pad_label()
 	cashier_pad_label = _pad_label()
 
-	carry_label = _station_label("", Rect2(player_pos.x - 100.0, player_pos.y - 118.0, 200.0, 32.0), Color("#bfe8ff"))
+	carry_label = _station_label("", Rect2(player_pos.x - CARRY_LABEL_SIZE.x * 0.5, player_pos.y - 118.0, CARRY_LABEL_SIZE.x, CARRY_LABEL_SIZE.y), Color("#bfe8ff"))
+	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	carry_label.add_theme_font_size_override("font_size", 24)
 	carry_label.visible = false
+
+
+func _make_viewport_display() -> TextureRect:
+	var view_rect := TextureRect.new()
+	view_rect.texture = world_viewport.get_texture()
+	view_rect.position = WorldView.PLAY_RECT.position
+	view_rect.size = WorldView.PLAY_RECT.size
+	view_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	view_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	view_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+uniform vec2 rect_size = vec2(952.0, 1180.0);
+uniform float radius = 40.0;
+void fragment() {
+	vec2 p = UV * rect_size;
+	vec2 q = abs(p - rect_size * 0.5) - (rect_size * 0.5 - vec2(radius));
+	float dist = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+	float mask = 1.0 - smoothstep(-1.0, 0.0, dist);
+	vec4 c = texture(TEXTURE, UV);
+	COLOR = vec4(c.rgb, c.a * mask);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("rect_size", WorldView.PLAY_RECT.size)
+	mat.set_shader_parameter("radius", 40.0)
+	view_rect.material = mat
+	return view_rect
 
 
 func _stat_label(pos: Vector2, width: float) -> Label:
@@ -534,7 +610,7 @@ func _station_label(text: String, rect: Rect2, color: Color) -> Label:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_constant_override("outline_size", 6)
 	l.add_theme_color_override("font_outline_color", Style.HUD_OUTLINE)
-	ui_layer.add_child(l)
+	world_ui.add_child(l)
 	return l
 
 
@@ -545,7 +621,7 @@ func _pad_label() -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_constant_override("outline_size", 7)
 	l.add_theme_color_override("font_outline_color", Style.HUD_OUTLINE)
-	ui_layer.add_child(l)
+	world_ui.add_child(l)
 	return l
 
 
@@ -558,12 +634,13 @@ func _process(delta: float) -> void:
 	time_label.text = Ui.format_time(elapsed_ms)
 	if manual_sim:
 		return
+	world_camera.position = player_pos
 	_move_player(delta)
 	_update_workers(delta)
 	_update_customers(delta)
 	_interact()
 	_animate_player(delta)
-	carry_label.position = player_root.position + Vector2(-100.0, -118.0)
+	_position_carry_label()
 	tick_accum_ms += delta * 1000.0
 	var tick_ms := float(int(level["tick_ms"]))
 	var guard := 0
@@ -581,6 +658,10 @@ func _move_player(delta: float) -> void:
 		return
 	move_dir = joystick_knob / JOYSTICK_RADIUS
 	moving = true
+	if move_dir.y < -0.15:
+		player_view.set_facing("back")
+	elif move_dir.y > 0.15:
+		player_view.set_facing("front")
 	player_pos += move_dir * PLAYER_SPEED * delta
 	player_pos.x = clampf(player_pos.x, PLAY_MIN.x, PLAY_MAX_X)
 	player_pos.y = clampf(player_pos.y, PLAY_MIN.y, PLAY_MAX_Y)
@@ -590,12 +671,34 @@ func _move_player(delta: float) -> void:
 func _animate_player(delta: float) -> void:
 	if moving:
 		walk_phase += delta * 13.0
-		player_view.position = Vector2(0.0, -absf(sin(walk_phase)) * 5.0)
-		player_view.rotation = sin(walk_phase) * 0.055
+		player_view.position = Vector2(-sin(walk_phase) * 2.0, -absf(sin(walk_phase)) * 6.0)
+		player_view.rotation = sin(walk_phase) * 0.085
+		player_view.scale = Vector2(1.0 + sin(walk_phase) * 0.04, 1.0 - sin(walk_phase) * 0.035)
 	else:
 		var k := minf(1.0, delta * 12.0)
 		player_view.position = player_view.position.lerp(Vector2.ZERO, k)
 		player_view.rotation = lerpf(player_view.rotation, 0.0, k)
+		player_view.scale = player_view.scale.lerp(Vector2.ONE, k)
+
+
+## Keep the world-space carry badge above the worker but clamped inside the
+## currently visible camera area so it never clips at playfield edges.
+func _position_carry_label() -> void:
+	if carry_label == null or world_camera == null or world_viewport == null:
+		return
+	var center := world_camera.get_screen_center_position()
+	var zoom := maxf(0.001, world_camera.zoom.x)
+	var half := Vector2(world_viewport.size) / (2.0 * zoom)
+	var view := Rect2(center - half, half * 2.0)
+	var desired := player_pos + Vector2(-CARRY_LABEL_SIZE.x * 0.5, -118.0)
+	var margin := Vector2(CARRY_LABEL_MARGIN, CARRY_LABEL_MARGIN)
+	var min_pos := view.position + margin
+	var max_pos := view.end - CARRY_LABEL_SIZE - margin
+	var label_pos := Vector2(
+		clampf(desired.x, min_pos.x, maxf(min_pos.x, max_pos.x)),
+		clampf(desired.y, min_pos.y, maxf(min_pos.y, max_pos.y))
+	)
+	carry_label.position = label_pos
 
 
 # --- joystick input --------------------------------------------------------
@@ -851,7 +954,7 @@ func _try_buy_washer() -> void:
 	washers += 1
 	wash_timers.append(0)
 	washers_bought += 1
-	world_view.set_laundry(laundry_level, washers, dryers)
+	world_view.set_laundry(laundry_level, washers, dryers, laundry_upgrade_count())
 	_sync_machine_views()
 	Juice.dust(fx_layer, pad_machine_pos(), Color("#fff1b8"))
 	AudioManager.play("unlock", 1.05, -4.0)
@@ -874,7 +977,7 @@ func _try_expand_laundry() -> void:
 	for _i in added_dryers:
 		dryers += 1
 		dry_timers.append(0)
-	world_view.set_laundry(laundry_level, washers, dryers)
+	world_view.set_laundry(laundry_level, washers, dryers, laundry_upgrade_count())
 	_sync_machine_views()
 	Juice.dust(fx_layer, Vector2(420.0, 600.0), Color("#ffd76a"))
 	AudioManager.play("unlock", 0.9, -4.0)
@@ -1069,6 +1172,7 @@ func _update_customers(delta: float) -> void:
 				c["arrived"] = false
 				if view != null and is_instance_valid(view):
 					view.set_waiting(false)
+			var prev_pos := pos
 			pos = pos.move_toward(target, CUSTOMER_SPEED * delta)
 			c["pos"] = pos
 			if pos.distance_to(target) <= 0.5:
@@ -1076,16 +1180,27 @@ func _update_customers(delta: float) -> void:
 				c["arrived"] = true
 				if view != null and is_instance_valid(view):
 					view.position = target
+					view.rotation = 0.0
+					view.scale = Vector2(0.95, 0.95)
 					view.set_waiting(true)
 			elif view != null and is_instance_valid(view):
+				var step_vec := pos - prev_pos
+				if step_vec.y < -0.05:
+					view.set_facing("back")
+				elif step_vec.y > 0.05:
+					view.set_facing("front")
 				var phase := float(c["bob"]) + Time.get_ticks_msec() * 0.013
-				view.position = pos + Vector2(0.0, -absf(sin(phase)) * 3.5)
+				view.position = pos + Vector2(-sin(phase) * 1.5, -absf(sin(phase)) * 4.5)
+				view.rotation = sin(phase) * 0.075
+				view.scale = Vector2(0.95 + sin(phase) * 0.035, 0.95 - sin(phase) * 0.03)
 		else:
 			if not bool(c["arrived"]):
 				c["pos"] = target
 				c["arrived"] = true
 				if view != null and is_instance_valid(view):
 					view.position = target
+					view.rotation = 0.0
+					view.scale = Vector2(0.95, 0.95)
 					view.set_waiting(true)
 			elif view != null and is_instance_valid(view):
 				var phase2 := float(c["bob"]) + Time.get_ticks_msec() * 0.004
@@ -1096,14 +1211,21 @@ func _update_customers(delta: float) -> void:
 		var lpos: Vector2 = l["pos"]
 		var exit_pt: Vector2 = l.get("exit", Vector2(1110.0, 1436.0 + float(int(l["lane"]) % 4) * 22.0))
 		var lv = l["view"]
+		var prev_lpos := lpos
 		if lpos.distance_to(exit_pt) <= CUSTOMER_SPEED * 1.15 * delta:
 			lpos = exit_pt
 		else:
 			lpos = lpos.move_toward(exit_pt, CUSTOMER_SPEED * 1.15 * delta)
 		l["pos"] = lpos
 		if lv != null and is_instance_valid(lv):
+			var lstep := lpos - prev_lpos
+			if lstep.y < -0.05:
+				lv.set_facing("back")
+			elif lstep.y > 0.05:
+				lv.set_facing("front")
 			var phase3 := Time.get_ticks_msec() * 0.02 + float(int(l["lane"]) % 4)
-			lv.position = lpos + Vector2(0.0, -absf(sin(phase3)) * 4.0)
+			lv.position = lpos + Vector2(-sin(phase3) * 1.5, -absf(sin(phase3)) * 4.0)
+			lv.rotation = sin(phase3) * 0.075
 			lv.modulate.a = clampf((exit_pt.x - lpos.x) / 70.0, 0.0, 1.0)
 		if lpos == exit_pt:
 			if lv != null and is_instance_valid(lv):
@@ -1157,6 +1279,7 @@ func _move_worker(w: Dictionary, delta: float, speed: float, arrive: Callable) -
 	if not bool(w["has_target"]):
 		return
 	var view = w["view"]
+	var start_pos: Vector2 = w["pos"]
 	var pos: Vector2 = w["pos"]
 	var target: Vector2 = w["target"]
 	var step := speed * delta
@@ -1174,14 +1297,23 @@ func _move_worker(w: Dictionary, delta: float, speed: float, arrive: Callable) -
 		if view != null and is_instance_valid(view):
 			view.position = pos
 			view.rotation = 0.0
+			view.scale = Vector2.ONE
 		arrive.call()
 	else:
 		if moved:
-			w["phase"] = float(w["phase"]) + delta * 12.0
+			w["phase"] = float(w["phase"]) + delta * 13.0
 		if view != null and is_instance_valid(view):
-			var bob := -absf(sin(float(w["phase"]))) * 4.0 if moved else 0.0
-			view.position = pos + Vector2(0.0, bob)
-			view.rotation = sin(float(w["phase"])) * 0.05 if moved else 0.0
+			var step_vec := pos - start_pos
+			if step_vec.y < -0.05:
+				view.set_facing("back")
+			elif step_vec.y > 0.05:
+				view.set_facing("front")
+			var phase := float(w["phase"])
+			var bob := -absf(sin(phase)) * 5.0 if moved else 0.0
+			var sway := -sin(phase) * 2.0 if moved else 0.0
+			view.position = pos + Vector2(sway, bob)
+			view.rotation = sin(phase) * 0.08 if moved else 0.0
+			view.scale = Vector2(1.0 + sin(phase) * 0.04, 1.0 - sin(phase) * 0.035) if moved else Vector2.ONE
 
 
 func _update_picker(delta: float) -> void:
@@ -1491,7 +1623,7 @@ func _float_text(text: String, pos: Vector2, color: Color) -> void:
 	l.size = Vector2(340.0, 46.0)
 	l.add_theme_constant_override("outline_size", 8)
 	l.add_theme_color_override("font_outline_color", Style.HUD_OUTLINE)
-	ui_layer.add_child(l)
+	world_ui.add_child(l)
 	var tw: Tween = l.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(l, "position", l.position + Vector2(0.0, -72.0), 0.65).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
@@ -1518,7 +1650,7 @@ func _win() -> void:
 	elapsed_ms = maxi(1, Time.get_ticks_msec() - start_ms)
 	time_label.text = Ui.format_time(elapsed_ms)
 	AudioManager.play("win")
-	Juice.confetti(fx_layer)
+	Juice.confetti(screen_fx_layer)
 
 	var lines: Array = ["%d coins earned  -  %d folded sold  -  Laundry LV %d" % [earned, items_sold, laundry_level]]
 	if mode == "daily":
