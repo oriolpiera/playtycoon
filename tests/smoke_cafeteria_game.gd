@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/cafeteria/cafeteria_generator.gd")
 const WorldView := preload("res://games/cafeteria/cafeteria_world_view.gd")
+const Art := preload("res://games/cafeteria/cafeteria_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -18,8 +19,11 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
+	await _test_reserved_slots_and_art()
 	await _test_beans_to_grounds()
 	await _test_coffee_and_queue()
+	await _test_customer_advance_walk_reset()
 	await _test_tables_and_cleaning()
 	await _test_signposts()
 	await _test_carry_bonus()
@@ -111,6 +115,14 @@ func _test_daily_and_joystick() -> void:
 	check(g.carry_beans == 0 and g.carry_coffees == 0, "nothing carried at start")
 	check(g.player_pos == Vector2(430.0, 740.0), "player starts in the cafe")
 	check(g.machine_views.size() == 1, "one machine view")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the world while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1180), "playfield renders through a viewport camera")
+	check(g.world_view.max_cafe_levels == g.cafe_upgrade_count(), "future cafe bays are tracked for reserved outlines")
+	check(g.hud_view != null and g.hud_view.get_parent() == g.ui_layer, "HUD pills live on the fixed UI layer")
+	check(g.field_label.get_parent() == g.world_ui and g.machine_pad_label.get_parent() == g.world_ui, "world labels move with the camera")
+	check(g.carry_label.get_parent() == g.world_ui, "carry badge moves with the player in the world")
+	check(g.coins_label.get_parent() == g.ui_layer, "stat labels stay fixed in screen space")
+	check(g.screen_fx_layer != null and g.screen_fx_layer.get_parent() == g, "screen-space fx layer exists")
 	check(g.cup_views.is_empty() and g.ready_coffees.is_empty(), "no brewed coffee at start")
 	check(g.plot_timers.size() == 9, "nine coffee plots")
 	var all_ripe := true
@@ -158,8 +170,86 @@ func _test_daily_and_joystick() -> void:
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
 	check(g.player_pos == Vector2(112.0, 440.0), "player clamped to playfield bounds")
+	# Facing: moving down shows the front sprite, moving up shows the back,
+	# horizontal movement keeps the current facing.
+	g._move_to(Vector2(500.0, 800.0))
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.05)
+	check(g.player_view.facing == "front", "walking down faces the camera")
+	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
+	g._move_player(0.05)
+	check(g.player_view.facing == "back", "walking up shows the back")
+	g._joystick_drag(Vector2(540.0 + 110.0, 1300.0))
+	g._move_player(0.05)
+	check(g.player_view.facing == "back", "horizontal movement keeps the current facing")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== cafeteria smoke: camera follows player at cafe edges ==")
+	_practice_session(55555)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(Vector2(112.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_player_in_view(g, center_tl, bounds, zoom, "top-left")
+	g._move_to(Vector2(968.0, 1530.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the cafe")
+	_check_player_in_view(g, center_br, bounds, zoom, "bottom-right")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_player_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	var sprite_h := 114.0 * 1.14
+	var sprite_w := sprite_h * 0.72
+	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
+	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
+	var left := feet_screen.x - sprite_w * 0.5 * zoom
+	var right := feet_screen.x + sprite_w * 0.5 * zoom
+	var top := feet_screen.y - sprite_h * zoom
+	var bottom := feet_screen.y
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"barista fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
+
+
+func _test_reserved_slots_and_art() -> void:
+	print("== cafeteria smoke: reserved expansion slots and art fallback ==")
+	_practice_session(55556)
+	var g: Node = await _spawn(_tiny_level({"starting_money": 200, "cafe_upgrade_costs": [20, 30]}))
+	check(g.world_view.max_cafe_levels == 2, "all cafe upgrade tiers are reserved")
+	check(g.world_view.reserved_bay_count() == 2, "two unbuilt cafe bays show reserved footprints")
+	check(g.world_view.reserved_table_count() == 2, "two locked table positions show reserved footprints")
+	g._move_to(g.pad_upgrade_pos())
+	g._interact()
+	check(g.cafe_level == 1, "first cafe upgrade bought")
+	check(g.world_view.reserved_bay_count() == 1, "one bay footprint left after the first upgrade")
+	check(g.world_view.reserved_table_count() == 1, "one table footprint left after the first upgrade")
+	g._move_to(Vector2(560.0, 760.0))
+	g._interact()
+	g._move_to(g.pad_upgrade_pos())
+	g._interact()
+	check(g.cafe_level == 2, "second cafe upgrade bought")
+	check(g.world_view.reserved_bay_count() == 0, "no bay footprints left when maxed")
+	check(g.world_view.reserved_table_count() == 0, "no table footprints left when maxed")
+	check(Art.use_art, "art kit defaults to sprite mode")
+	Art.use_art = false
+	check(Art.texture("cup") == null, "use_art=false forces the vector fallback")
+	Art.use_art = true
+	Art.clear_cache()
 	g.queue_free()
 	await get_tree().process_frame
 
@@ -254,6 +344,36 @@ func _test_coffee_and_queue() -> void:
 			break
 	check(g.counter_stock == 0, "player served all stocked coffees")
 	check(g.coffees_sold == 4 and g.earned == earned_before + 30, "three more sales at 10 coins each")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_customer_advance_walk_reset() -> void:
+	print("== cafeteria smoke: customer walk pose resets after advancing ==")
+	_practice_session(22224)
+	var g: Node = await _spawn(_tiny_level())
+	g._move_to(Vector2(560.0, 760.0))
+	g.counter_stock = 1
+	for _i in 4:
+		g._spawn_customer()
+	for _i in 40:
+		g._update_customers(0.1)
+	check(bool((g.queue[0] as Dictionary)["arrived"]), "front customer reaches slot 0")
+	var second: Dictionary = g.queue[1]
+	var second_view = second["view"]
+	g._serve_customer()
+	var saw_moving := false
+	for _i in 20:
+		g._update_customers(0.1)
+		if not bool(second["arrived"]):
+			saw_moving = true
+		if bool(second["arrived"]):
+			break
+	check(saw_moving, "second customer walks to the front slot")
+	check(bool(second["arrived"]) and (second["pos"] as Vector2) == Vector2(840.0, 1425.0), "second customer reaches slot 0")
+	check(absf(second_view.rotation) < 0.001, "advancing customer rotation resets on arrival")
+	check(second_view.scale.is_equal_approx(Vector2(0.95, 0.95)), "advancing customer scale resets on arrival")
+	check(second_view.facing == "back", "walking up the queue faces the back")
 	g.queue_free()
 	await get_tree().process_frame
 
@@ -481,6 +601,8 @@ func _test_hire_helpers() -> void:
 	check(bool(g.workers["picker"]["hired"]), "picker hired")
 	check(g.money == 470, "picker cost paid")
 	check(g.workers["picker"]["view"] != null, "picker view spawned")
+	g._update_workers(0.1)
+	check(g.workers["picker"]["view"].facing == "back", "picker faces back when walking up to the plots")
 	check(not g.picker_pad_label.visible, "picker pad disappears once hired")
 	g._interact()
 	check(g.money == 470, "no repeat picker hire while in zone")
@@ -599,6 +721,7 @@ func _test_win_and_daily_save() -> void:
 		if g.finished:
 			break
 	check(g.finished, "win when a customer pays and earned reaches the goal")
+	check(g.screen_fx_layer.get_child_count() > 0, "win confetti plays on the fixed screen-space layer")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
 	var queue_before: int = g.queue.size()
 	g._world_tick()
