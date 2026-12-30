@@ -133,3 +133,24 @@ gas_attendant_back | 512 | a friendly gas station pump attendant with an orange 
 gas_cashier_front | 512 | a cheerful gas station cashier with a teal cap and teal overalls holding a gold coin, facing the camera in three-quarter front view, cute chunky cartoon character
 gas_supplier_front | 512 | a friendly fuel supplier with a yellow cap and yellow overalls holding a red fuel can with a drop, facing the camera in three-quarter front view, cute chunky cartoon character
 gas_car | 512 | a cute compact side-profile car facing left, glossy red body with blue windows, rounded chunky shape, miniature cartoon vehicle
+
+# Carpentry Tycoon asset batch (loader: games/carpentry/carpentry_art.gd, sprites drop into games/carpentry/assets/)
+# Derived recolours (not generated, hue-shift carpentry_carpenter.png / carpentry_carpenter_front.png):
+#   carpentry_carpenter_logger, carpentry_carpenter_sawyer, carpentry_carpenter_runner,
+#   carpentry_carpenter_front_logger, carpentry_carpenter_front_sawyer, carpentry_carpenter_front_runner
+carpentry_timber_ripe | 512 | a freshly cut brown timber log resting beside a tree stump on a small earth patch, ready to harvest, cute miniature woodworking prop
+carpentry_timber_grow | 512 | a small green sapling sprouting from a fresh tree stump on a small earth patch, regrowing timber, cute miniature woodworking prop
+carpentry_workshop | 1024 | a cream plaster and dark timber carpentry workshop facade with an amber shingle roof, crossed-tool sign, green striped awning and open door, cute miniature building, front gable view with no side bays
+carpentry_workshop_bay | 768 | a small cream plaster and timber workshop side annexe bay with an amber shingle roof, one lit square window and green trim, cute miniature building
+carpentry_sawmill | 768 | a small wooden sawmill shed with a green pitched roof, open front and a big silver circular saw blade, stacked logs beside it, cute miniature workshop building
+carpentry_workbench | 512 | a sturdy wooden carpenter workbench with a vise, hanging wrench and sawdust, side three-quarter view, cute miniature workshop prop
+carpentry_carpenter | 512 | a friendly young carpenter wearing an orange leather apron, cream shirt and green cap, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+carpentry_carpenter_front | 512 | a friendly young carpenter wearing an orange leather apron, cream shirt and green cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+carpentry_cashier | 512 | a smiling workshop cashier wearing a green cap and green vest standing behind a small wooden counter, upper body, cute chunky cartoon character
+carpentry_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carpentry_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carpentry_customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carpentry_customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+carpentry_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+carpentry_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+carpentry_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
