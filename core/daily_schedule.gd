@@ -43,3 +43,14 @@ static func game_for_date(date_string: String) -> String:
 		return DailySeed.DEFAULT_GAME
 	var day := _day_number(date_string)
 	return str(valid[posmod(day, valid.size())])
+
+
+## Latest date strictly before `date_string` on which `game_id` was scheduled.
+## Falls back to `date_string` when the schedule never offers the game.
+static func previous_occurrence(game_id: String, date_string: String) -> String:
+	var day := _day_number(date_string)
+	for back in range(1, 367):
+		var candidate := Time.get_date_string_from_unix_time((day - back) * 86400)
+		if game_for_date(candidate) == game_id:
+			return candidate
+	return date_string

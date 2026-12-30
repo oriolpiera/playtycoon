@@ -6,6 +6,7 @@ extends Node
 
 const SAVE_PATH := "user://progress.json"
 const MAX_RESULTS := 30
+const Schedule := preload("res://core/daily_schedule.gd")
 
 
 var data: Dictionary = {}
@@ -113,8 +114,7 @@ func current_streak(game_id: String, date_string: String) -> int:
 	var last: String = str(e["last_played_date"])
 	if last == "":
 		return 0
-	var diff := _day_number(date_string) - _day_number(last)
-	if diff == 0 or diff == 1:
+	if last == date_string or last == Schedule.previous_occurrence(game_id, date_string):
 		return int(e["current_streak"])
 	return 0
 
@@ -142,12 +142,10 @@ func record_daily_win(game_id: String, date_string: String, result: Dictionary) 
 	else:
 		var last: String = str(e["last_played_date"])
 		var streak := 1
-		if last != "":
-			var diff := _day_number(date_string) - _day_number(last)
-			if diff == 1:
-				streak = int(e["current_streak"]) + 1
-			elif diff == 0:
-				streak = int(e["current_streak"])
+		if last != "" and last == Schedule.previous_occurrence(game_id, date_string):
+			streak = int(e["current_streak"]) + 1
+		elif last == date_string:
+			streak = int(e["current_streak"])
 		e["current_streak"] = streak
 		e["last_played_date"] = date_string
 		if streak > int(e["best_streak"]):
