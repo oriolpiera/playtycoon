@@ -1,0 +1,27 @@
+{
+  "max_difficulty": 6,
+  "daily_difficulty": 4,
+  "tick_ms": 100,
+  "starting_money": 30,
+  "starting_machines": 1,
+  "starting_grounds": 10,
+  "coffee_value": 10,
+  "grounds_bag_size": 10,
+  "grounds_bag_cost": 8,
+  "grounds_restock_at": 2,
+  "tray_capacity": 6,
+  "picker_ticks": 2,
+  "cashier_ticks": 10,
+  "machine_cost_growth": 1.25,
+  "cafe_upgrade_machines": 2,
+  "cafe_upgrade_slots": 2,
+  "cafe_upgrade_tray": 2,
+  "difficulties": [
+    { "level": 1, "brew_ticks": 50, "pickup_capacity": 4, "machine_base_cost": 25, "max_machines": 3, "picker_cost": 35, "cashier_cost": 50, "cafe_upgrade_costs": [40, 70], "goal_coins": 100, "par_min_ticks": 200, "par_max_ticks": 500 },
+    { "level": 2, "brew_ticks": 45, "pickup_capacity": 4, "machine_base_cost": 25, "max_machines": 4, "picker_cost": 45, "cashier_cost": 60, "cafe_upgrade_costs": [50, 100], "goal_coins": 400, "par_min_ticks": 450, "par_max_ticks": 850 },
+    { "level": 3, "brew_ticks": 40, "pickup_capacity": 5, "machine_base_cost": 26, "max_machines": 6, "picker_cost": 55, "cashier_cost": 75, "cafe_upgrade_costs": [80, 150], "goal_coins": 800, "par_min_ticks": 600, "par_max_ticks": 950 },
+    { "level": 4, "brew_ticks": 35, "pickup_capacity": 5, "machine_base_cost": 28, "max_machines": 7, "picker_cost": 65, "cashier_cost": 85, "cafe_upgrade_costs": [100, 190], "goal_coins": 1700, "par_min_ticks": 850, "par_max_ticks": 1250 },
+    { "level": 5, "brew_ticks": 30, "pickup_capacity": 5, "machine_base_cost": 30, "max_machines": 8, "picker_cost": 75, "cashier_cost": 100, "cafe_upgrade_costs": [130, 240], "goal_coins": 3400, "par_min_ticks": 1100, "par_max_ticks": 1600 },
+    { "level": 6, "brew_ticks": 25, "pickup_capacity": 6, "machine_base_cost": 32, "max_machines": 9, "picker_cost": 85, "cashier_cost": 120, "cafe_upgrade_costs": [160, 300], "goal_coins": 6000, "par_min_ticks": 1350, "par_max_ticks": 2000 }
+  ]
+}
