@@ -592,11 +592,7 @@ func _draw_counter() -> void:
 	if counter_art != null:
 		Art.draw_bottom_centered(self, counter_art, Vector2(cx, 1430.0), 292.0)
 		if cashier_hired:
-			var cashier_art := Art.texture("cashier")
-			if cashier_art != null:
-				Art.draw_bottom_centered(self, cashier_art, Vector2(cx, 1372.0), 150.0)
-			else:
-				_draw_counter_cashier(cx)
+			_draw_counter_cashier(cx)
 		return
 	for px in [cx - 120.0, cx + 106.0]:
 		var post := Rect2(px, 1206.0, 15.0, 168.0)
@@ -646,6 +642,10 @@ func _draw_counter() -> void:
 
 
 func _draw_counter_cashier(cx: float) -> void:
+	var cashier_art := Art.texture("cashier")
+	if cashier_art != null:
+		Art.draw_bottom_centered(self, cashier_art, Vector2(cx, 1372.0), 150.0)
+		return
 	var outline := Style.OUTLINE_DEEP
 	var hc := Vector2(cx, 1266.0)
 	Style.gradient_round_rect(self, Rect2(cx - 27.0, 1278.0, 54.0, 18.0), 8.0, outline, outline, 4)
