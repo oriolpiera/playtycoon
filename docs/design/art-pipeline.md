@@ -190,3 +190,40 @@ unchanged:
 Next candidates (phase 2): richer characters (shaded hats/clothes, carry props),
 pad icons, HUD restyle, then replace vector views with AI sprite kit or an isometric
 asset pack if/when available.
+
+## Bakery Tycoon sprite kit (wired, assets pending)
+
+The Farm Tycoon improvements are ported to Bakery Tycoon with the same hybrid
+approach: `games/bakery/bakery_art.gd` is the texture loader/cache with a
+`use_art` flag plus `draw_centered` / `draw_bottom_centered` helpers, and every
+bakery view keeps its vector fallback. The AI sprites are **not generated
+yet** (the local CPU FLUX/BiRefNet batch takes several minutes per sprite), so
+`BakeryArt.texture()` returns null until PNGs are added to
+`games/bakery/assets/` and the vector pass remains the default look.
+
+The full prompt batch is in `tools/art/assets.txt` under the Bakery Tycoon
+section: `bakery_building`, `bakery_bay`, `bakery_flour_sacks`,
+`bakery_prep_table`, `bakery_proof_rack`, `bakery_oven`, `bakery_dough_tray`,
+`bakery_bread`, `bakery_counter`, `bakery_cashier`, `bakery_baker`,
+`bakery_baker_front`, `bakery_helper`, `bakery_helper_front`, `bakery_packer`,
+`bakery_packer_front`, `bakery_customer_a/b/c`, the matching `_back` customer
+variants and `bakery_pad`.
+
+Wiring anchors:
+
+- `bakery_world_view.gd`: building/bay bottom-center at the storefront base
+  (290/190 px heights), flour sacks 130 px, prep table 170 px, proof rack drawn
+  into the expanded rack rect, counter 260 px, cashier 130 px anchored behind
+  the counter, pad 92 px centered.
+- `bakery_worker_view.gd`: player `bakery_baker(_front)` 1.14x size, helper
+  `bakery_helper(_front)`, packer `bakery_packer(_front)`, cashier
+  `bakery_cashier`; procedural carry items stay vector.
+- `bakery_customer_view.gd`: `bakery_customer_a/b/c(_back)` 102 px, with the
+  vector demand bubble and held bread kept on top.
+- `bakery_dough_view.gd`: tray board sprite with vector dough/progress/badge
+  overlays; `bakery_oven_view.gd`: oven base sprite with vector fire/loaf/bar
+  overlays; `bakery_bread_view.gd`: counter loaf sprite.
+
+To enable the sprite pass once assets exist, copy the generated PNGs (and
+Godot `.import` files) into `games/bakery/assets/`; no code change is needed.
+Set `BakeryArt.use_art = false` to force the vector pass.
