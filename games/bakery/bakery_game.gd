@@ -745,15 +745,12 @@ func _baker_arrive(w: Dictionary) -> void:
 			AudioManager.play("pop", 1.22, -10.0)
 	elif state == "to_oven":
 		var oven_idx := int(w["slot"])
-		var free_oven2 := _first_free_oven()
-		if int(w["carry"]) > 0 and free_oven2 >= 0:
-			var use_oven := oven_idx
-			if use_oven < 0 or use_oven >= ovens or int(oven_timers[use_oven]) != 0 or baked.has(use_oven):
-				use_oven = free_oven2
+		w["slot"] = -1
+		if int(w["carry"]) > 0 and oven_idx >= 0 and oven_idx < ovens \
+				and int(oven_timers[oven_idx]) == 0 and not baked.has(oven_idx):
 			w["carry"] = 0
 			_set_worker_carry(w, "")
-			w["slot"] = -1
-			oven_timers[use_oven] = int(level["bake_ticks"])
+			oven_timers[oven_idx] = int(level["bake_ticks"])
 			trays_moved += 1
 			_sync_oven_views()
 			baker_timer = int(level["baker_ticks"])
