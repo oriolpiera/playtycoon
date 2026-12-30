@@ -93,3 +93,28 @@ carwash_customer_c | 512 | a cute chubby village customer wearing a bright green
 carwash_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
 carwash_booth | 768 | a small blue toll booth with a yellow striped roof canopy, glass counter window and gold coin sign, cute miniature car wash pay booth
 carwash_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
+# Pizza Tycoon asset batch (name | size | description)
+# Not generated yet: games/pizzeria/pizzeria_art.gd keeps the vector fallback
+# active until these PNGs are dropped into games/pizzeria/assets/.
+
+pizzeria_chef | 512 | a friendly pizzaiolo chef wearing a tall white toque, white double-breasted jacket and red apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_front | 512 | a friendly pizzaiolo chef wearing a tall white toque, white double-breasted jacket and red apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_gardener | 512 | a friendly pizzaiolo chef wearing a white toque, white jacket and green apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_gardener_front | 512 | a friendly pizzaiolo chef wearing a white toque, white jacket and green apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_runner | 512 | a friendly pizzaiolo chef wearing a white toque, white jacket and orange apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_runner_front | 512 | a friendly pizzaiolo chef wearing a white toque, white jacket and orange apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+pizzeria_cashier | 512 | a smiling cashier wearing a white chef toque and cream jacket behind a small wooden counter, upper body, cute chunky cartoon character
+pizzeria_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+pizzeria_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+pizzeria_customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+pizzeria_customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+pizzeria_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+pizzeria_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+pizzeria_oven | 512 | a rounded brick pizza oven with a glowing arched mouth, small fire inside and short chimney, cute miniature kitchen appliance
+pizzeria_pizza | 512 | a top-down round cooked pizza with golden crust, melted cheese and red pepperoni slices, cute miniature food prop
+pizzeria_prep_table | 512 | a chunky wooden kitchen prep table with a cutting board, empty tabletop space for a separately drawn sauce bowl, cute miniature furniture
+pizzeria_counter | 768 | a small pizzeria service counter with a green white and red striped awning, glass display case with pizzas and warm wooden base, cute miniature shop fixture
+pizzeria_tomato_ripe | 512 | a leafy tomato plant cluster with ripe bright red tomatoes, cute miniature garden crop
+pizzeria_tomato_grow | 512 | a cluster of young green tomato sprouts with small leaves, cute miniature garden crop
+pizzeria_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop

@@ -3,6 +3,7 @@ extends Node2D
 ## Vector-drawn pizza resting on the pass: crust, sauce, cheese and pepperoni.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/pizzeria/pizzeria_art.gd")
 
 var pizza_size := 46.0
 
@@ -16,6 +17,10 @@ func _draw() -> void:
 	var s := pizza_size
 	# Ground shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.42), Vector2(s * 0.36, s * 0.09), Color(0.02, 0.02, 0.10, 0.26))
+	var art := Art.texture("pizzeria_pizza")
+	if art != null:
+		Art.draw_centered(self, art, Vector2(0.0, 0.0), s * 1.04)
+		return
 	# Crust.
 	var c := Vector2(0.0, 0.0)
 	draw_circle(c, s * 0.50, Style.OUTLINE_DEEP)
