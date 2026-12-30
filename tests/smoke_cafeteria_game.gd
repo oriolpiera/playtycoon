@@ -24,6 +24,7 @@ func _ready() -> void:
 	await _test_signposts()
 	await _test_carry_bonus()
 	await _test_barista_table_priority()
+	await _test_barista_target_refresh()
 	await _test_hire_helpers()
 	await _test_win_and_daily_save()
 	await _test_practice_and_menu()
@@ -435,6 +436,32 @@ func _test_barista_table_priority() -> void:
 			break
 	check(g.tables_served > served_before, "barista serves a waiting table even while the pickup bar stays stocked")
 	check(not g.ready_coffees.is_empty(), "pickup bar was still stocked when the table got served")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_barista_target_refresh() -> void:
+	print("== cafeteria smoke: barista target follows pickup relayout ==")
+	_practice_session(44446)
+	var g: Node = await _spawn(_tiny_level({
+		"starting_money": 200, "pickup_capacity": 1, "goal_coins": 100000,
+	}))
+	g._move_to(g.pad_barista_pos())
+	g._interact()
+	check(bool(g.workers["barista"]["hired"]), "barista hired for target test")
+	var old_target: Vector2 = g.world_view.pass_center(0)
+	g.workers["barista"]["state"] = "to_pass"
+	g.workers["barista"]["slot"] = 0
+	g.workers["barista"]["has_target"] = true
+	g.workers["barista"]["target"] = old_target
+	g.workers["barista"]["pos"] = Vector2(930.0, 860.0)
+	g._move_to(Vector2(560.0, 760.0))
+	g._interact()
+	g._move_to(g.pad_upgrade_pos())
+	g._interact()
+	check(g.cafe_level == 1, "cafe upgraded while barista walks to pickup")
+	check(g.world_view.pass_center(0) != old_target, "pickup slots move on upgrade")
+	check(g.workers["barista"]["target"] == g.world_view.pass_center(0), "barista follows the relocated pickup slot")
 	g.queue_free()
 	await get_tree().process_frame
 

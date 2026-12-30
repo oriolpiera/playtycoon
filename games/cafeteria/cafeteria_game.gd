@@ -477,6 +477,13 @@ func _relayout_cups() -> void:
 		var ev = cup_views[slot_v]
 		if ev != null and is_instance_valid(ev):
 			ev.position = world_view.pass_center(int(slot_v))
+	# A barista already walking to a pickup slot must follow the relocated board.
+	var bw: Dictionary = workers.get("barista", {})
+	if not bw.is_empty() and bool(bw["hired"]) and str(bw["state"]) == "to_pass" \
+			and bool(bw["has_target"]):
+		var slot := int(bw["slot"])
+		if slot >= 0:
+			bw["target"] = world_view.pass_center(slot)
 
 
 func _collect_cup_view(ev: Node2D) -> void:
