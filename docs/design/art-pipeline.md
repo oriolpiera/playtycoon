@@ -190,3 +190,34 @@ unchanged:
 Next candidates (phase 2): richer characters (shaded hats/clothes, carry props),
 pad icons, HUD restyle, then replace vector views with AI sprite kit or an isometric
 asset pack if/when available.
+
+## Carpentry Tycoon sprite kit (loader wired, asset batch pending)
+
+Status: **loader and asset list delivered**, sprites not generated yet. The local
+FLUX.2 + BiRefNet pipeline is available, but the carpentry batch is deferred and
+the vector 2.5D views remain the active fallback.
+
+- `games/carpentry/carpentry_art.gd`: texture loader/cache with `use_art` flag,
+  `texture`, `clear_cache`, `draw_centered`, `draw_bottom_centered`; reads
+  `res://games/carpentry/assets/<name>.png`. Set `use_art = false` on the
+  preloaded art script to force the vector pass.
+- `tools/art/assets.txt`: carpentry section lists 16 base sprites with the same
+  `name | size | description` format. Names are prefixed `carpentry_` to avoid
+  clobbering farm outputs in `output_godot/`. Copy generated cutouts into
+  `games/carpentry/assets/` with the same file stems.
+- Pending assets: `carpentry_timber_ripe`, `carpentry_timber_grow`,
+  `carpentry_workshop`, `carpentry_workshop_bay`, `carpentry_sawmill`,
+  `carpentry_workbench`, `carpentry_carpenter`, `carpentry_carpenter_front`,
+  `carpentry_cashier`, `carpentry_customer_a/b/c`,
+  `carpentry_customer_a/b/c_back`, `carpentry_pad`.
+- Derived recolours (hue-shift the two carpenter sprites, not generated):
+  `carpentry_carpenter_logger/sawyer/runner` and
+  `carpentry_carpenter_front_logger/sawyer/runner` for helper variants 1/2/3.
+- Wired fallbacks: workshop facade/bays (reserved footprints stay vector),
+  sawmill shed (log pile/plank rack stay vector), workbench (progress bar/chair/
+  check badge stay vector), timber plots (regrow progress bar stays vector),
+  cashier, purchase pad (arrow/label stay vector), worker and customer views
+  (carried props, demand bubble and chair stay vector).
+- Target display sizes: workshop 302 px, workshop bay 205 px, sawmill 240 px,
+  workbench 94 px (84 * 1.12), timber plot ~86 px (90 * 0.96), carpenter 130 px
+  (114 * 1.14), cashier 140 px, customers 102 px, pad 92 px.

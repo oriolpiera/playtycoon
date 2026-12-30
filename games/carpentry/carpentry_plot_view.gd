@@ -4,6 +4,7 @@ extends Node2D
 ## plot glows and a cut log waits to be harvested.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/carpentry/carpentry_art.gd")
 
 var size := 90.0
 var ripe := true
@@ -37,6 +38,15 @@ func _draw() -> void:
 	if ripe:
 		# Warm ready glow.
 		Style.fill_ellipse(self, Vector2(0.0, s * 0.02), Vector2(s * 0.46, s * 0.40), Color(1.0, 0.86, 0.42, 0.24))
+	var art := Art.texture("carpentry_timber_ripe") if ripe else Art.texture("carpentry_timber_grow")
+	if art != null:
+		if ripe:
+			Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.42), s * 0.96)
+		else:
+			var grow_f := clampf(progress, 0.25, 1.0)
+			Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.34), s * 0.92 * grow_f)
+			_draw_progress_bar(s)
+		return
 	# Stump body.
 	var body := Rect2(-s * 0.30, -s * 0.06, s * 0.60, s * 0.36)
 	Style.gradient_round_rect(self, body.grow(line * 0.5), s * 0.10, outline, outline, 6)
@@ -69,10 +79,14 @@ func _draw() -> void:
 		Style.gradient_circle(self, end_c, s * 0.085, Color("#f0c88e"), Color("#cf9556"))
 		draw_arc(end_c, s * 0.045, 0.0, TAU, 12, Color(0.55, 0.34, 0.16, 0.6), 2.0, true)
 	else:
-		# Regrow progress bar under the plot.
-		var bar := Rect2(-s * 0.36, s * 0.43, s * 0.72, 9.0)
-		Style.gradient_round_rect(self, bar.grow(2.0), 4.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-		Style.gradient_round_rect(self, bar, 4.0, Color("#3d3a30"), Color("#27241c"), 4)
-		var fill := Rect2(bar.position.x + 2.0, bar.position.y + 2.0, (bar.size.x - 4.0) * progress, bar.size.y - 4.0)
-		if fill.size.x > 1.0:
-			Style.gradient_round_rect(self, fill, 3.0, Color("#9fe07a"), Color("#4f9a4a"), 4)
+		_draw_progress_bar(s)
+
+
+func _draw_progress_bar(s: float) -> void:
+	# Regrow progress bar under the plot.
+	var bar := Rect2(-s * 0.36, s * 0.43, s * 0.72, 9.0)
+	Style.gradient_round_rect(self, bar.grow(2.0), 4.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+	Style.gradient_round_rect(self, bar, 4.0, Color("#3d3a30"), Color("#27241c"), 4)
+	var fill := Rect2(bar.position.x + 2.0, bar.position.y + 2.0, (bar.size.x - 4.0) * progress, bar.size.y - 4.0)
+	if fill.size.x > 1.0:
+		Style.gradient_round_rect(self, fill, 3.0, Color("#9fe07a"), Color("#4f9a4a"), 4)

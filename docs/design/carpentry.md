@@ -85,6 +85,41 @@ tycoon loop and introduces a **three-stage crafting chain**
   workbenches and not enough coins for the first one), the hint explains how to
   restart and the shared `StuckOverlay` offers TRY AGAIN / BACK TO HOME.
 
+### Camera reveal, reserved footprints and art
+
+- **Camera reveal**: the playfield renders through a 952x1180 `SubViewport` with
+  a smoothed 1.5x `Camera2D` following the player inside the playfield limits
+  `x 64..1016`, `y 358..1592` so the full carpenter sprite stays visible at the
+  edges. The backdrop frame, HUD pills, stat labels and joystick stay fixed on
+  the screen while world station labels, purchase-pad labels, carry badge and
+  floating text live in the viewport and move with the camera.
+- **Reserved expansion slots**: unbuilt workshop facade tiers are drawn as
+  translucent outlined bay footprints with a `+` marker and `WORKSHOP n` label
+  on the right of the facade; they disappear when the tier is bought. Unbuilt
+  workbench slots unlocked by the workshop tier are drawn as outlined footprints
+  with a `+` marker and `BENCH n` label until built. The world view exposes
+  `reserved_workshop_bay_count()` and `reserved_workbench_slot_count()`.
+- **Fixed HUD pills**: `carpentry_hud_view.gd` draws the money / carry /
+  workshop pills on the UI `CanvasLayer` (same pattern as `farm_hud_view.gd`),
+  behind the HUD value labels.
+- **Sprite kit with vector fallback**: `carpentry_art.gd` is a static
+  texture loader/cache (`use_art` flag, `texture`, `clear_cache`,
+  `draw_centered`, `draw_bottom_centered`) reading
+  `res://games/carpentry/assets/<name>.png`. Every view keeps its vector
+  drawing and only switches to a sprite when the texture exists. The pending
+  sprite list is documented in `tools/art/assets.txt` and
+  `docs/design/art-pipeline.md`; no carpentry sprites are generated yet, so the
+  vector fallback is what renders today.
+- **Directional facing + walk cycle**: the player, logger/runner helpers and
+  queue/leaving customers track `facing` (`front`/`back`): moving up shows the
+  back, moving down shows the front, horizontal movement keeps the current
+  facing. Sprites use `_back` / `_front` keys when present; vector fallback
+  stays. Walking applies a procedural stride bob, sway, rock and squash,
+  resetting cleanly on arrival.
+- **Win confetti**: spawns on a fixed screen-space layer outside the playfield
+  viewport (`screen_fx_layer`) so it covers the full frame and is not zoomed by
+  the world camera.
+
 ## 2. Economy layer (pure, deterministic)
 
 `games/carpentry/carpentry_rules.gd`, `carpentry_policy.gd`,
@@ -135,14 +170,19 @@ registry `practice_difficulty 3`. Common constants: `starting_money 30`,
 - `games/carpentry/carpentry_game.gd/.tscn`: movement controller, virtual
   joystick, `PadZone` purchase pads, `QueueFlow` customer cadence, fixed 100 ms
   tick, three-stage interactions, helpers, win overlay/save/streak/practice/menu.
-- `games/carpentry/carpentry_world_view.gd`: warm plank floor, timber workshop
-  facade with upgrade bays, sawmill with log pile and plank rack, workbench
-  footprints, delivery counter with furniture stock and queue lane markers,
-  purchase pads and HUD pills.
+- `games/carpentry/carpentry_world_view.gd`: warm plank floor with overscan,
+  timber workshop facade with built and reserved upgrade bays, sawmill with log
+  pile and plank rack, reserved workbench footprints, delivery counter with
+  furniture stock and queue lane markers, and purchase pads.
+- `games/carpentry/carpentry_hud_view.gd`: fixed screen-space HUD stat pills;
+  `carpentry_art.gd`: sprite loader/cache with `use_art` and vector fallback.
 - `games/carpentry/carpentry_plot_view.gd` (stump, sapling regrow progress and
   ready log), `carpentry_workbench_view.gd` (idle/crafting progress/ready chair),
   `carpentry_worker_view.gd` (player, logger, sawyer, runner variants + carried
-  logs/planks/furniture) and `carpentry_customer_view.gd` (chair demand bubble).
+  logs/planks/furniture + front/back facing) and `carpentry_customer_view.gd`
+  (chair demand bubble + front/back facing).
+- `tools/art/assets.txt`: carpentry sprite batch entries (pending generation);
+  `docs/design/art-pipeline.md` lists the same kit.
 - `data/carpentry/difficulty.json`; registry entry `CARPENTRY TYCOON`; the
   10-game rotation segment from 2027-01-01 already includes `carpentry` in
   `data/schedule.json` (slot 8, `carpentry` day 2027-01-09).
@@ -158,5 +198,7 @@ registry `practice_difficulty 3`. Common constants: `starting_money 30`,
 
 Multiple furniture recipes/prices, order types beyond chairs, furniture quality
 or fail/burn states, dynamic map growth (fixed workshop floor with facade bays),
-XP/progression, new audio infrastructure (placeholder SFX reused), AI bitmap art
-(vector 2.5D drawing only).
+XP/progression, new audio infrastructure (placeholder SFX reused). AI bitmap
+art generation is deferred for this game: the sprite loader/cache and asset list
+are wired, and the vector 2.5D drawing stays as the active fallback until the
+carpentry sprites are generated.

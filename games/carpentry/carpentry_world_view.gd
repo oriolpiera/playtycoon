@@ -2,15 +2,13 @@ class_name CarpentryWorldView
 extends Node2D
 ## Painted carpentry workshop world for the movement prototype: 2.5D cartoon
 ## pass with warm plank floor, timber workshop facade growing a bay per upgrade,
-## sawmill with log pile and plank rack, workbench footprints, delivery counter
-## with queue lane markers, in-world purchase pads and HUD stat pills.
+## sawmill with log pile and plank rack, reserved workbench footprints, delivery
+## counter with queue lane markers and in-world purchase pads.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/carpentry/carpentry_art.gd")
 
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const CARRY_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const WORKSHOP_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const SAWMILL_CENTER := Vector2(835.0, 550.0)
 const SAWMILL_DROP_POINT := Vector2(762.0, 640.0)
 const SAWMILL_WORKER_POS := Vector2(848.0, 660.0)
@@ -38,6 +36,7 @@ const QUEUE_SLOTS := [
 const PAD_SIZE := Vector2(140.0, 74.0)
 
 var workshop_level := 0
+var max_workshop_levels := 0
 var workbench_slots := 1
 var unlocked_workbenches := 1
 var log_pile := 0
@@ -54,8 +53,10 @@ var _pads_sig := ""
 func configure(
 		p_workshop_level: int, p_workbench_slots: int, p_unlocked: int,
 		p_log_pile: int, p_log_capacity: int, p_plank_rack: int, p_plank_capacity: int,
-		p_counter_stock: int, p_counter_capacity: int) -> void:
+		p_counter_stock: int, p_counter_capacity: int,
+		p_max_workshop_levels: int = 0) -> void:
 	workshop_level = maxi(0, p_workshop_level)
+	max_workshop_levels = maxi(p_max_workshop_levels, workshop_level)
 	workbench_slots = maxi(0, p_workbench_slots)
 	unlocked_workbenches = maxi(0, p_unlocked)
 	log_pile = maxi(0, p_log_pile)
@@ -67,12 +68,17 @@ func configure(
 	queue_redraw()
 
 
-func set_workshop(p_workshop_level: int) -> void:
+func set_workshop(p_workshop_level: int, p_max_workshop_levels: int = -1) -> void:
 	var v := maxi(0, p_workshop_level)
-	if workshop_level == v:
-		return
+	var changed := workshop_level != v
 	workshop_level = v
-	queue_redraw()
+	if p_max_workshop_levels >= 0:
+		var m := maxi(p_max_workshop_levels, v)
+		if max_workshop_levels != m:
+			max_workshop_levels = m
+			changed = true
+	if changed:
+		queue_redraw()
 
 
 func set_workbenches(p_slots: int, p_unlocked: int) -> void:
@@ -141,6 +147,16 @@ func unlocked_workbench_slots() -> int:
 	return mini(maxi(0, unlocked_workbenches), WORKBENCH_POSITIONS.size())
 
 
+## Number of unbuilt workshop facade bays still shown as reserved outlines.
+func reserved_workshop_bay_count() -> int:
+	return maxi(0, max_workshop_levels - workshop_level)
+
+
+## Number of unlocked-but-unbuilt workbench tables still shown as reserved outlines.
+func reserved_workbench_slot_count() -> int:
+	return maxi(0, unlocked_workbench_slots() - maxi(0, workbench_slots))
+
+
 func _draw() -> void:
 	_draw_playfield()
 	_draw_decor()
@@ -149,7 +165,6 @@ func _draw() -> void:
 	_draw_workbench_footprints()
 	_draw_counter()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
@@ -157,6 +172,10 @@ func _draw() -> void:
 func _draw_playfield() -> void:
 	var rect := PLAY_RECT
 	var radius := 40.0
+	# Overscan the plank floor past the playfield so the camera can include the
+	# carpenter's full sprite near the edges without showing empty space.
+	var overscan := rect.grow(80.0)
+	Style.gradient_round_rect(self, overscan, 56.0, Color("#ecd9b7"), Color("#c29a66"), 8)
 	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
 	Style.gradient_round_rect(self, rect, radius, Color("#f3e2c1"), Color("#c9a06a"), 8)
 	# Plank boards inset from the rounded border.
@@ -233,6 +252,20 @@ func _draw_pot(center: Vector2, scale_f: float) -> void:
 func _draw_workshop_wall() -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(214.0, 678.0), Vector2(186.0, 20.0), Color(0.02, 0.02, 0.10, 0.30))
+	# Unbuilt workshop tiers stay visible as reserved bay footprints.
+	for k in range(workshop_level + 1, max_workshop_levels + 1):
+		_draw_workshop_bay_slot(k)
+	var workshop_art := Art.texture("carpentry_workshop")
+	if workshop_art != null:
+		var bay_art := Art.texture("carpentry_workshop_bay")
+		for k in range(1, workshop_level + 1):
+			var wx := 368.0 + float(k - 1) * 88.0
+			if bay_art != null:
+				Art.draw_bottom_centered(self, bay_art, Vector2(wx + 46.0, 677.0), 205.0)
+			else:
+				_draw_workshop_bay(wx, k)
+		Art.draw_bottom_centered(self, workshop_art, Vector2(224.0, 678.0), 302.0)
+		return
 	# Side bays added by each workshop tier.
 	for k in range(1, workshop_level + 1):
 		_draw_workshop_bay(368.0 + float(k - 1) * 88.0, k)
@@ -331,6 +364,35 @@ func _draw_workshop_bay(wx: float, k: int) -> void:
 	draw_polyline(PackedVector2Array([Vector2(wx - 2.0, 540.0), Vector2(wx + 42.0, 498.0), Vector2(wx + 86.0, 540.0)]), Color("#4f9a6b"), 8.0, true)
 
 
+## Reserved footprint for a workshop bay that has not been built yet.
+func _draw_workshop_bay_slot(k: int) -> void:
+	var wx := 368.0 + float(k - 1) * 88.0
+	var slot := Rect2(wx + 2.0, 496.0, 96.0, 180.0)
+	_draw_reserved_slot(slot, "WORKSHOP %d" % k, Vector2(slot.position.x + slot.size.x * 0.5, slot.position.y + 26.0), 16.0, 18)
+
+
+## Reserved translucent outline with a + marker and label.
+func _draw_reserved_slot(rect: Rect2, label: String, plus_center: Vector2, plus_radius: float, font_size: int, radius: float = 16.0) -> void:
+	Style.gradient_round_rect(self, rect, radius, Color(1.0, 0.93, 0.74, 0.10), Color(0.84, 0.67, 0.43, 0.06), 6)
+	Style.outline_round_rect(self, rect, radius, Color(1.0, 0.96, 0.86, 0.55), 3.2, 8)
+	draw_circle(plus_center, plus_radius + 3.0, Color(0.12, 0.07, 0.03, 0.30))
+	draw_circle(plus_center, plus_radius, Color(1.0, 0.96, 0.86, 0.20))
+	var arm := plus_radius * 0.48
+	draw_line(plus_center + Vector2(-arm, 0.0), plus_center + Vector2(arm, 0.0), Color(1, 1, 1, 0.68), 3.5, true)
+	draw_line(plus_center + Vector2(0.0, -arm), plus_center + Vector2(0.0, arm), Color(1, 1, 1, 0.68), 3.5, true)
+	_text_centered(label, Vector2(rect.position.x + rect.size.x * 0.5, rect.end.y - 8.0), font_size, Color(1.0, 0.97, 0.88, 0.72))
+
+
+func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(baseline_center.x - width * 0.5, baseline_center.y)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.10, 0.06, 0.03, 0.78))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
 func outline_polyline(pts: PackedVector2Array, color: Color, width: float) -> void:
 	if pts.size() < 2:
 		return
@@ -345,6 +407,39 @@ func _draw_sawmill() -> void:
 	var c := SAWMILL_CENTER
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, c + Vector2(0.0, 96.0), Vector2(142.0, 26.0), Color(0.02, 0.02, 0.10, 0.26))
+	var sawmill_art := Art.texture("carpentry_sawmill")
+	if sawmill_art != null:
+		Art.draw_bottom_centered(self, sawmill_art, c + Vector2(0.0, 96.0), 240.0)
+	else:
+		_draw_sawmill_shed(c, outline)
+	# Log pile at the drop point.
+	var lp := SAWMILL_DROP_POINT
+	Style.fill_ellipse(self, lp + Vector2(0.0, 14.0), Vector2(44.0, 12.0), Color(0.18, 0.10, 0.04, 0.26))
+	var shown_logs := mini(log_pile, 8)
+	for i in shown_logs:
+		var row := i / 4
+		var col := i % 4
+		var lc := lp + Vector2(-30.0 + float(col) * 20.0, 6.0 - float(row) * 20.0)
+		draw_circle(lc, 12.0, outline)
+		Style.gradient_circle(self, lc, 9.0, Color("#e7b77f"), Color("#b97a44"))
+		draw_arc(lc, 4.5, 0.0, TAU, 12, Color(0.50, 0.30, 0.12, 0.65), 1.8, true)
+	if log_pile == 0:
+		Style.outline_round_rect(self, Rect2(lp.x - 38.0, lp.y - 10.0, 76.0, 30.0), 12.0, Color(0.25, 0.16, 0.08, 0.28), 3.0, 6)
+	# Plank rack at the right of the sawmill.
+	var pr := Vector2(908.0, 640.0)
+	Style.fill_ellipse(self, pr + Vector2(0.0, 16.0), Vector2(38.0, 10.0), Color(0.18, 0.10, 0.04, 0.22))
+	var frame := Rect2(pr.x - 38.0, pr.y - 36.0, 76.0, 50.0)
+	Style.gradient_round_rect(self, frame, 8.0, Color(0.75, 0.55, 0.32, 0.35), Color(0.55, 0.38, 0.20, 0.30), 6)
+	Style.outline_round_rect(self, frame, 8.0, Color(0.32, 0.20, 0.10, 0.45), 3.0, 6)
+	var shown_planks := mini(plank_rack, 10)
+	for i in shown_planks:
+		var row := i / 2
+		var col := i % 2
+		var plank := Rect2(pr.x - 30.0 + float(col) * 32.0, pr.y - 28.0 + float(row) * 9.0, 28.0, 6.5)
+		Style.gradient_round_rect(self, plank, 3.0, Color("#f6d39d"), Color("#c99255"), 4)
+
+
+func _draw_sawmill_shed(c: Vector2, outline: Color) -> void:
 	# Shed body.
 	var shed := Rect2(c.x - 92.0, c.y - 56.0, 184.0, 128.0)
 	Style.gradient_round_rect(self, shed.grow(4.0), 10.0, outline, outline, 6)
@@ -374,44 +469,16 @@ func _draw_sawmill() -> void:
 		draw_line(p1, p2, Color("#dfe8f2"), 2.2, true)
 	draw_circle(bc, 13.0, outline)
 	Style.gradient_circle(self, bc, 9.0, Color("#ffd45e"), Color("#d89a1c"))
-	# Log pile at the drop point.
-	var lp := SAWMILL_DROP_POINT
-	Style.fill_ellipse(self, lp + Vector2(0.0, 14.0), Vector2(44.0, 12.0), Color(0.18, 0.10, 0.04, 0.26))
-	var shown_logs := mini(log_pile, 8)
-	for i in shown_logs:
-		var row := i / 4
-		var col := i % 4
-		var lc := lp + Vector2(-30.0 + float(col) * 20.0, 6.0 - float(row) * 20.0)
-		draw_circle(lc, 12.0, outline)
-		Style.gradient_circle(self, lc, 9.0, Color("#e7b77f"), Color("#b97a44"))
-		draw_arc(lc, 4.5, 0.0, TAU, 12, Color(0.50, 0.30, 0.12, 0.65), 1.8, true)
-	if log_pile == 0:
-		Style.outline_round_rect(self, Rect2(lp.x - 38.0, lp.y - 10.0, 76.0, 30.0), 12.0, Color(0.25, 0.16, 0.08, 0.28), 3.0, 6)
-	# Plank rack at the right of the sawmill.
-	var pr := Vector2(908.0, 640.0)
-	Style.fill_ellipse(self, pr + Vector2(0.0, 16.0), Vector2(38.0, 10.0), Color(0.18, 0.10, 0.04, 0.22))
-	var frame := Rect2(pr.x - 38.0, pr.y - 36.0, 76.0, 50.0)
-	Style.gradient_round_rect(self, frame, 8.0, Color(0.75, 0.55, 0.32, 0.35), Color(0.55, 0.38, 0.20, 0.30), 6)
-	Style.outline_round_rect(self, frame, 8.0, Color(0.32, 0.20, 0.10, 0.45), 3.0, 6)
-	var shown_planks := mini(plank_rack, 10)
-	for i in shown_planks:
-		var row := i / 2
-		var col := i % 2
-		var plank := Rect2(pr.x - 30.0 + float(col) * 32.0, pr.y - 28.0 + float(row) * 9.0, 28.0, 6.5)
-		Style.gradient_round_rect(self, plank, 3.0, Color("#f6d39d"), Color("#c99255"), 4)
 
 
 # --- workbench slots -------------------------------------------------------
 
 func _draw_workbench_footprints() -> void:
 	var unlocked := unlocked_workbench_slots()
-	for i in range(workbench_slots, unlocked):
+	for i in range(maxi(0, workbench_slots), unlocked):
 		var c := workbench_center(i)
 		var r := Rect2(c.x - 40.0, c.y - 30.0, 80.0, 64.0)
-		Style.gradient_round_rect(self, r, 14.0, Color(0.35, 0.24, 0.12, 0.10), Color(0.28, 0.18, 0.10, 0.08), 6)
-		Style.outline_round_rect(self, r, 14.0, Color(0.36, 0.24, 0.12, 0.30), 3.0, 6)
-		draw_line(c + Vector2(-16.0, 2.0), c + Vector2(16.0, 2.0), Color(0.36, 0.24, 0.12, 0.28), 4.0, true)
-		draw_line(c + Vector2(0.0, -14.0), c + Vector2(0.0, 18.0), Color(0.36, 0.24, 0.12, 0.28), 4.0, true)
+		_draw_reserved_slot(r, "BENCH %d" % (i + 1), Vector2(c.x, c.y - 4.0), 12.0, 13, 14.0)
 
 
 # --- delivery counter ------------------------------------------------------
@@ -429,20 +496,24 @@ func _draw_counter() -> void:
 	Style.fill_ellipse(self, Vector2(cx, desk.end.y + 8.0), Vector2(150.0, 20.0), Color(0.10, 0.06, 0.03, 0.26))
 	# Cashier behind the counter once hired.
 	if cashier_hired:
-		var hc := Vector2(cx, desk.position.y - 34.0)
-		var torso := Rect2(hc.x - 26.0, hc.y + 18.0, 52.0, 38.0)
-		Style.gradient_round_rect(self, torso.grow(3.0), 12.0, outline, outline, 6)
-		Style.gradient_round_rect(self, torso, 12.0, Color("#fff8ea"), Color("#e3d2b5"), 6)
-		var vest := Rect2(hc.x - 18.0, hc.y + 22.0, 36.0, 30.0)
-		Style.gradient_round_rect(self, vest, 8.0, Color("#4f8f6d"), Color("#2c5f47"), 4)
-		draw_circle(hc, 21.0, outline)
-		Style.gradient_circle(self, hc, 17.0, Color("#ffe2c4"), Color("#f2bd91"))
-		var cap := Rect2(hc.x - 15.0, hc.y - 25.0, 30.0, 11.0)
-		Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
-		Style.gradient_round_rect(self, cap, 5.0, Color("#4f8f6d"), Color("#2c5f47"), 4)
-		draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
-		draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
-		draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+		var cashier_art := Art.texture("carpentry_cashier")
+		if cashier_art != null:
+			Art.draw_bottom_centered(self, cashier_art, Vector2(cx, desk.position.y + 20.0), 140.0)
+		else:
+			var hc := Vector2(cx, desk.position.y - 34.0)
+			var torso := Rect2(hc.x - 26.0, hc.y + 18.0, 52.0, 38.0)
+			Style.gradient_round_rect(self, torso.grow(3.0), 12.0, outline, outline, 6)
+			Style.gradient_round_rect(self, torso, 12.0, Color("#fff8ea"), Color("#e3d2b5"), 6)
+			var vest := Rect2(hc.x - 18.0, hc.y + 22.0, 36.0, 30.0)
+			Style.gradient_round_rect(self, vest, 8.0, Color("#4f8f6d"), Color("#2c5f47"), 4)
+			draw_circle(hc, 21.0, outline)
+			Style.gradient_circle(self, hc, 17.0, Color("#ffe2c4"), Color("#f2bd91"))
+			var cap := Rect2(hc.x - 15.0, hc.y - 25.0, 30.0, 11.0)
+			Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
+			Style.gradient_round_rect(self, cap, 5.0, Color("#4f8f6d"), Color("#2c5f47"), 4)
+			draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
+			draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
+			draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
 	# Counter body.
 	Style.gradient_round_rect(self, Rect2(desk.position + Vector2(0.0, 8.0), desk.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.20), 6)
 	Style.gradient_round_rect(self, desk.grow(4.0), 14.0, outline, outline, 6)
@@ -483,6 +554,7 @@ func _draw_mini_furniture(c: Vector2) -> void:
 # --- purchase pads ---------------------------------------------------------
 
 func _draw_pads() -> void:
+	var pad_art := Art.texture("carpentry_pad")
 	for p in pads:
 		var c: Vector2 = p["center"]
 		var enabled := bool(p["affordable"])
@@ -490,19 +562,23 @@ func _draw_pads() -> void:
 		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 10.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.24), 8)
 		if enabled:
 			Style.outline_round_rect(self, Rect2(c.x - half.x - 6.0, c.y - half.y - 6.0, PAD_SIZE.x + 12.0, PAD_SIZE.y + 12.0), 22.0, Color(0.45, 0.75, 1.0, 0.28), 6.0, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
-		var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
-		var bottom := Color("#1f74e8") if enabled else Color("#234f96")
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
-		Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
-		var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
-		Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
-				draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
-				draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		if pad_art != null:
+			var pad_mod := Color(1, 1, 1, 1) if enabled else Color(0.72, 0.78, 0.92, 1.0)
+			Art.draw_centered(self, pad_art, c + Vector2(0.0, 4.0), 92.0, pad_mod)
+		else:
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
+			var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
+			var bottom := Color("#1f74e8") if enabled else Color("#234f96")
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
+			Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
+			var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
+			Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
+			Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
+					draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
+					draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
 		var ac := Vector2(c.x, c.y - half.y - 22.0)
 		var arrow := PackedVector2Array([
 			ac + Vector2(-26.0, -20.0), ac + Vector2(26.0, -20.0), ac + Vector2(0.0, 6.0),
@@ -514,37 +590,3 @@ func _draw_pads() -> void:
 		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
-
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, CARRY_PILL, WORKSHOP_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-	# Log + plank icon for the carried materials pill.
-	var lc := Vector2(CARRY_PILL.position.x + 46.0, CARRY_PILL.position.y + 46.0)
-	var log := Rect2(lc.x - 24.0, lc.y - 15.0, 46.0, 22.0)
-	Style.gradient_round_rect(self, log.grow(3.5), 11.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
-	Style.gradient_round_rect(self, log, 11.0, Color("#e0aa6c"), Color("#a56b34"), 6)
-	var end_c := Vector2(log.position.x + 6.0, lc.y - 4.0)
-	draw_circle(end_c, 11.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, end_c, 8.0, Color("#f6d39d"), Color("#c48b50"))
-	draw_arc(end_c, 4.0, 0.0, TAU, 12, Color(0.52, 0.32, 0.14, 0.65), 2.0, true)
-	# Workshop level icon: gear/saw blade.
-	var wc := Vector2(WORKSHOP_PILL.position.x + 48.0, WORKSHOP_PILL.position.y + 44.0)
-	draw_circle(wc, 24.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, wc, 20.0, Color("#e6edf6"), Color("#95a5b8"))
-	for i in 8:
-		var ang := TAU * float(i) / 8.0
-		var p1 := wc + Vector2(cos(ang), sin(ang)) * 18.0
-		var p2 := wc + Vector2(cos(ang), sin(ang)) * 25.0
-		draw_line(p1, p2, Style.OUTLINE_DEEP, 4.0, true)
-	draw_circle(wc, 8.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, wc, 5.5, Color("#ffd45e"), Color("#d89a1c"))
