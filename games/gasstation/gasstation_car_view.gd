@@ -5,6 +5,7 @@ extends Node2D
 ## it shows a golden PAY coin bubble until the driver pays and leaves.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/gasstation/gasstation_art.gd")
 
 const BODY_TOP := [
 	"#ff6b6b", "#4d9bf5", "#5cc98a", "#f5b83d", "#a477f2", "#43c7c7", "#ff9760",
@@ -54,6 +55,11 @@ func _draw() -> void:
 	var outline := Style.OUTLINE_DEEP
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, 34.0), Vector2(66.0, 12.0), Color(0.02, 0.02, 0.10, 0.24))
+	var car_art := Art.texture("gas_car")
+	if car_art != null:
+		Art.draw_bottom_centered(self, car_art, Vector2(0.0, 39.0), 110.0)
+		_draw_fuel_and_pay()
+		return
 	# Wheels.
 	for wx in [-38.0, 38.0]:
 		draw_circle(Vector2(wx, 22.0), 17.0, outline)
@@ -101,6 +107,11 @@ func _draw() -> void:
 	draw_circle(Vector2(-60.0, 5.0), 4.5, Color("#ffe27a"))
 	draw_circle(Vector2(61.0, 5.0), 5.5, outline)
 	draw_circle(Vector2(61.0, 5.0), 3.6, Color("#ff5b5b"))
+	_draw_fuel_and_pay()
+
+
+func _draw_fuel_and_pay() -> void:
+	var outline := Style.OUTLINE_DEEP
 	# Fuel drops while filling.
 	if filling and fuel_progress > 0.0:
 		for i in 3:

@@ -7,11 +7,9 @@ extends Node2D
 ## worker sprites are separate Node2D views drawn above this world layer.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/gasstation/gasstation_art.gd")
 
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1142.0)
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const FUEL_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const SITE_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const QUEUE_ROAD_RECT := Rect2(84.0, 482.0, 912.0, 112.0)
 const QUEUE_Y := 538.0
 const QUEUE_SLOTS := [
@@ -31,6 +29,7 @@ const PUMP_CAR_OFFSET := Vector2(38.0, 36.0)
 const PAD_SIZE := Vector2(140.0, 74.0)
 
 var max_pumps := 2
+var total_max_pumps := 2
 var pumps := 1
 var canopy_level := 0
 var queue_capacity := 4
@@ -45,8 +44,9 @@ var _pumps_sig := ""
 var _fuel_sig := ""
 
 
-func configure(p_max_pumps: int, p_pumps: int, p_canopy: int, p_queue_capacity: int, p_pump_info: Array) -> void:
+func configure(p_max_pumps: int, p_pumps: int, p_canopy: int, p_queue_capacity: int, p_pump_info: Array, p_total_max_pumps: int = -1) -> void:
 	max_pumps = clampi(p_max_pumps, 1, PUMP_POSITIONS.size())
+	total_max_pumps = clampi(p_total_max_pumps if p_total_max_pumps > 0 else max_pumps, max_pumps, PUMP_POSITIONS.size())
 	pumps = clampi(p_pumps, 1, max_pumps)
 	canopy_level = maxi(0, p_canopy)
 	queue_capacity = clampi(p_queue_capacity, 1, QUEUE_SLOTS.size())
@@ -55,14 +55,20 @@ func configure(p_max_pumps: int, p_pumps: int, p_canopy: int, p_queue_capacity: 
 	queue_redraw()
 
 
-func set_facility(p_max_pumps: int, p_pumps: int, p_canopy: int, p_queue_capacity: int, p_pump_info: Array) -> void:
+func set_facility(p_max_pumps: int, p_pumps: int, p_canopy: int, p_queue_capacity: int, p_pump_info: Array, p_total_max_pumps: int = -1) -> void:
 	max_pumps = clampi(p_max_pumps, 1, PUMP_POSITIONS.size())
+	total_max_pumps = clampi(p_total_max_pumps if p_total_max_pumps > 0 else max_pumps, max_pumps, PUMP_POSITIONS.size())
 	pumps = clampi(p_pumps, 1, max_pumps)
 	canopy_level = maxi(0, p_canopy)
 	queue_capacity = clampi(p_queue_capacity, 1, QUEUE_SLOTS.size())
 	pump_info = p_pump_info.duplicate(true)
 	_pumps_sig = ""
 	queue_redraw()
+
+
+## Unbuilt pump expansion slots still shown as reserved footprints.
+func reserved_pump_count() -> int:
+	return maxi(0, total_max_pumps - pumps)
 
 
 func set_pumps(p_pump_info: Array) -> void:
@@ -133,7 +139,6 @@ func _draw() -> void:
 	_draw_tanker()
 	_draw_pumps()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
@@ -141,8 +146,11 @@ func _draw() -> void:
 func _draw_playfield() -> void:
 	var rect := PLAY_RECT
 	var radius := 40.0
-	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
-	Style.gradient_round_rect(self, rect, radius, Color("#e9edf0"), Color("#adbac7"), 8)
+	# Overscan the concrete past the playfield so the camera can include the
+	# player's full sprite near the edges without showing empty space.
+	var slab := rect.grow(80.0)
+	Style.gradient_round_rect(self, Rect2(slab.position + Vector2(0.0, 8.0), slab.size), radius + 16.0, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
+	Style.gradient_round_rect(self, slab, radius + 16.0, Color("#e9edf0"), Color("#adbac7"), 8)
 	# Concrete slab seams.
 	var tile := 104.0
 	for r in 10:
@@ -178,8 +186,8 @@ func _draw_playfield() -> void:
 		draw_polyline(PackedVector2Array([
 			Vector2(508.0, ay - 8.0), Vector2(540.0, ay + 6.0), Vector2(572.0, ay - 8.0),
 		]), Color(0.24, 0.31, 0.43, 0.35), 4.0, true)
-	Style.outline_round_rect(self, rect, radius, Style.OUTLINE_DEEP, 6.0, 8)
-	Style.outline_round_rect(self, rect.grow(-8.0), radius - 7.0, Color(1, 1, 1, 0.22), 3.0, 8)
+	Style.outline_round_rect(self, slab, radius + 16.0, Style.OUTLINE_DEEP, 6.0, 8)
+	Style.outline_round_rect(self, slab.grow(-8.0), radius + 9.0, Color(1, 1, 1, 0.22), 3.0, 8)
 
 
 func _draw_queue_road() -> void:
@@ -250,6 +258,11 @@ func _draw_kiosk() -> void:
 	var outline := Style.OUTLINE_DEEP
 	var r := KIOSK_RECT
 	Style.fill_ellipse(self, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 6.0), Vector2(r.size.x * 0.5, 12.0), Color(0.02, 0.02, 0.10, 0.24))
+	var kiosk_art := Art.texture("gas_kiosk")
+	if kiosk_art != null:
+		Art.draw_bottom_centered(self, kiosk_art, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 4.0), 160.0)
+		_draw_kiosk_lamp(r)
+		return
 	# Building body.
 	Style.gradient_round_rect(self, r.grow(3.5), 14.0, outline, outline, 6)
 	Style.gradient_round_rect(self, r, 14.0, Color("#fff4dc"), Color("#e3c89a"), 6)
@@ -281,9 +294,13 @@ func _draw_kiosk() -> void:
 	Style.gradient_round_rect(self, ledge.grow(2.5), 7.0, outline, outline, 4)
 	Style.gradient_round_rect(self, ledge, 7.0, Color("#d9a95e"), Color("#9d6a2b"), 4)
 	# Register lamp showing whether the cashier is hired.
-	draw_circle(Vector2(r.end.x - 18.0, r.position.y + 8.0), 6.5, outline)
-	draw_circle(Vector2(r.end.x - 18.0, r.position.y + 8.0), 4.5, Color("#7dff9e") if cashier_hired else Color("#b9c4d6"))
+	_draw_kiosk_lamp(r)
 	_text_centered("PAY", Vector2(r.position.x + 30.0, r.end.y + 2.0), 14, Color("#fff8dd"))
+
+
+func _draw_kiosk_lamp(r: Rect2) -> void:
+	draw_circle(Vector2(r.end.x - 18.0, r.position.y + 8.0), 6.5, Style.OUTLINE_DEEP)
+	draw_circle(Vector2(r.end.x - 18.0, r.position.y + 8.0), 4.5, Color("#7dff9e") if cashier_hired else Color("#b9c4d6"))
 
 
 # --- tanker ----------------------------------------------------------------
@@ -292,6 +309,11 @@ func _draw_tanker() -> void:
 	var outline := Style.OUTLINE_DEEP
 	var r := TANKER_RECT
 	Style.fill_ellipse(self, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 4.0), Vector2(r.size.x * 0.48, 12.0), Color(0.02, 0.02, 0.10, 0.24))
+	var tanker_art := Art.texture("gas_tanker")
+	if tanker_art != null:
+		Art.draw_bottom_centered(self, tanker_art, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 4.0), 150.0)
+		_draw_tanker_lamp(r)
+		return
 	# Chassis.
 	var chassis := Rect2(r.position.x + 4.0, r.position.y + 76.0, r.size.x - 8.0, 18.0)
 	Style.gradient_round_rect(self, chassis, 7.0, Color("#3b4560"), Color("#202838"), 4)
@@ -333,14 +355,18 @@ func _draw_tanker() -> void:
 	draw_polyline(hose_pts, outline, 7.0, true)
 	draw_polyline(hose_pts, Color("#2c3747"), 3.5, true)
 	# Supplier lamp.
-	draw_circle(Vector2(r.position.x + 14.0, r.position.y + 12.0), 6.0, outline)
+	_draw_tanker_lamp(r)
+
+
+func _draw_tanker_lamp(r: Rect2) -> void:
+	draw_circle(Vector2(r.position.x + 14.0, r.position.y + 12.0), 6.0, Style.OUTLINE_DEEP)
 	draw_circle(Vector2(r.position.x + 14.0, r.position.y + 12.0), 4.0, Color("#7dff9e") if supplier_hired else Color("#b9c4d6"))
 
 
 # --- pumps -----------------------------------------------------------------
 
 func _draw_pumps() -> void:
-	for i in max_pumps:
+	for i in total_max_pumps:
 		var c := pump_center(i)
 		if i >= pumps:
 			_draw_unbuilt_pump(i, c)
@@ -369,6 +395,13 @@ func _draw_pump(idx: int, c: Vector2, state: int, progress: float) -> void:
 	Style.gradient_round_rect(self, Rect2(isl.position + Vector2(0.0, 6.0), isl.size), 24.0, Color(0.02, 0.02, 0.10, 0.28), Color(0.02, 0.02, 0.10, 0.16), 6)
 	if active:
 		Style.outline_round_rect(self, isl.grow(6.0), 28.0, Color(1.0, 0.84, 0.32, 0.55) if ready else Color(0.45, 0.85, 1.0, 0.50), 6.0, 8)
+	var pump_art := Art.texture("gas_pump")
+	if pump_art != null:
+		Art.draw_bottom_centered(self, pump_art, Vector2(c.x, c.y + 68.0), 180.0)
+		_draw_pump_number(idx, c)
+		_draw_pump_progress(c, active, ready, progress)
+		_draw_pump_beacon(Vector2(c.x - 46.0, c.y - 80.0), ready)
+		return
 	Style.gradient_round_rect(self, isl, 24.0, Color("#eef3f8"), Color("#aebccd"), 8)
 	Style.outline_round_rect(self, isl, 24.0, outline, 4.5, 8)
 	# Pump pedestal on the left side of the island.
@@ -404,34 +437,48 @@ func _draw_pump(idx: int, c: Vector2, state: int, progress: float) -> void:
 	Style.gradient_round_rect(self, nozzle.grow(2.0), 5.0, outline, outline, 4)
 	Style.gradient_round_rect(self, nozzle, 4.0, Color("#f5b83d"), Color("#c28518"), 4)
 	# Pump number plate.
+	_draw_pump_number(idx, c)
+	# Progress bar under the island.
+	_draw_pump_progress(c, active, ready, progress)
+	# Ready-to-pay beacon glow above the pump.
+	_draw_pump_beacon(Vector2(pc.x, pedestal.position.y - 34.0), ready)
+
+
+func _draw_pump_number(idx: int, c: Vector2) -> void:
 	var num_c := Vector2(c.x + 68.0, c.y + 4.0)
-	draw_circle(num_c, 21.0, outline)
+	draw_circle(num_c, 21.0, Style.OUTLINE_DEEP)
 	Style.gradient_circle(self, num_c, 17.0, Color("#4a90d9"), Color("#25589e"))
 	_text_centered(str(idx + 1), Vector2(num_c.x, num_c.y + 7.0), 20, Color("#ffffff"))
-	# Progress bar under the island.
-	if active:
-		var bar := Rect2(c.x - 84.0, c.y + 82.0, 168.0, 14.0)
-		Style.gradient_round_rect(self, bar.grow(2.5), 7.0, outline, outline, 4)
-		Style.gradient_round_rect(self, bar, 7.0, Color("#31455f"), Color("#1f2d42"), 4)
-		var frac := 1.0 if ready else clampf(progress, 0.0, 1.0)
-		var fill_w := maxf(0.0, (bar.size.x - 4.0) * frac)
-		if fill_w > 1.0:
-			if ready:
-				Style.gradient_round_rect(self, Rect2(bar.position.x + 2.0, bar.position.y + 2.0, fill_w, bar.size.y - 4.0), 5.0, Color("#ffe98a"), Color("#e8a318"), 4)
-			else:
-				Style.gradient_round_rect(self, Rect2(bar.position.x + 2.0, bar.position.y + 2.0, fill_w, bar.size.y - 4.0), 5.0, Color("#9ff3ff"), Color("#36b3e8"), 4)
-	# Ready-to-pay beacon glow above the pump.
-	if ready:
-		var beacon := Vector2(pc.x, pedestal.position.y - 34.0)
-		Style.fill_ellipse(self, beacon, Vector2(22.0, 9.0), Color(1.0, 0.85, 0.35, 0.22))
-		draw_circle(beacon, 13.0, outline)
-		Style.gradient_circle(self, beacon, 10.0, Color("#ffe27a"), Color("#e8a318"))
-		draw_arc(beacon, 5.5, 0.0, TAU, 16, Color("#b8780d"), 2.4, true)
+
+
+func _draw_pump_progress(c: Vector2, active: bool, ready: bool, progress: float) -> void:
+	if not active:
+		return
+	var bar := Rect2(c.x - 84.0, c.y + 82.0, 168.0, 14.0)
+	Style.gradient_round_rect(self, bar.grow(2.5), 7.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+	Style.gradient_round_rect(self, bar, 7.0, Color("#31455f"), Color("#1f2d42"), 4)
+	var frac := 1.0 if ready else clampf(progress, 0.0, 1.0)
+	var fill_w := maxf(0.0, (bar.size.x - 4.0) * frac)
+	if fill_w > 1.0:
+		if ready:
+			Style.gradient_round_rect(self, Rect2(bar.position.x + 2.0, bar.position.y + 2.0, fill_w, bar.size.y - 4.0), 5.0, Color("#ffe98a"), Color("#e8a318"), 4)
+		else:
+			Style.gradient_round_rect(self, Rect2(bar.position.x + 2.0, bar.position.y + 2.0, fill_w, bar.size.y - 4.0), 5.0, Color("#9ff3ff"), Color("#36b3e8"), 4)
+
+
+func _draw_pump_beacon(beacon: Vector2, ready: bool) -> void:
+	if not ready:
+		return
+	Style.fill_ellipse(self, beacon, Vector2(22.0, 9.0), Color(1.0, 0.85, 0.35, 0.22))
+	draw_circle(beacon, 13.0, Style.OUTLINE_DEEP)
+	Style.gradient_circle(self, beacon, 10.0, Color("#ffe27a"), Color("#e8a318"))
+	draw_arc(beacon, 5.5, 0.0, TAU, 16, Color("#b8780d"), 2.4, true)
 
 
 # --- purchase pads ---------------------------------------------------------
 
 func _draw_pads() -> void:
+	var pad_art := Art.texture("gas_pad")
 	for p in pads:
 		var c: Vector2 = p["center"]
 		var enabled := bool(p["affordable"])
@@ -439,19 +486,23 @@ func _draw_pads() -> void:
 		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 10.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.24), 8)
 		if enabled:
 			Style.outline_round_rect(self, Rect2(c.x - half.x - 6.0, c.y - half.y - 6.0, PAD_SIZE.x + 12.0, PAD_SIZE.y + 12.0), 22.0, Color(0.45, 0.75, 1.0, 0.28), 6.0, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
-		var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
-		var bottom := Color("#1f74e8") if enabled else Color("#234f96")
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
-		Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
-		var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
-		Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
-				draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
-				draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		if pad_art != null:
+			var mod := Color(1, 1, 1, 1) if enabled else Color(0.72, 0.78, 0.92, 1.0)
+			Art.draw_centered(self, pad_art, c + Vector2(0.0, 4.0), 92.0, mod)
+		else:
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
+			var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
+			var bottom := Color("#1f74e8") if enabled else Color("#234f96")
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
+			Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
+			var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
+			Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
+			Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
+					draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
+					draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
 		var ac := Vector2(c.x, c.y - half.y - 22.0)
 		var arrow := PackedVector2Array([
 			ac + Vector2(-26.0, -20.0), ac + Vector2(26.0, -20.0), ac + Vector2(0.0, 6.0),
@@ -463,50 +514,6 @@ func _draw_pads() -> void:
 		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
-
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, FUEL_PILL, SITE_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-
-	# Fuel drop icon.
-	var fc := Vector2(FUEL_PILL.position.x + 48.0, FUEL_PILL.position.y + 42.0)
-	var drop := PackedVector2Array([
-		fc + Vector2(0.0, -27.0), fc + Vector2(19.0, 2.0), fc + Vector2(12.0, 21.0),
-		fc + Vector2(-12.0, 21.0), fc + Vector2(-19.0, 2.0),
-	])
-	draw_colored_polygon(drop, Style.OUTLINE_DEEP)
-	var drop_in := PackedVector2Array([
-		fc + Vector2(0.0, -20.0), fc + Vector2(14.0, 2.0), fc + Vector2(8.0, 15.0),
-		fc + Vector2(-8.0, 15.0), fc + Vector2(-14.0, 2.0),
-	])
-	draw_colored_polygon(drop_in, Color("#5fc7f5"))
-	Style.fill_ellipse(self, fc + Vector2(-6.0, 2.0), Vector2(4.0, 8.0), Color(1, 1, 1, 0.42))
-
-	# Mini gas pump icon for the site pill.
-	var pc := Vector2(SITE_PILL.position.x + 48.0, SITE_PILL.position.y + 44.0)
-	var pump := Rect2(pc.x - 16.0, pc.y - 20.0, 28.0, 36.0)
-	Style.gradient_round_rect(self, pump.grow(3.0), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, pump, 6.0, Color("#fff4dc"), Color("#d9c9a7"), 4)
-	Style.gradient_round_rect(self, Rect2(pc.x - 11.0, pc.y - 14.0, 18.0, 11.0), 3.0, Color("#8fe3ff"), Color("#2f7fc8"), 4)
-	var hosep := PackedVector2Array([
-		pc + Vector2(12.0, -12.0), pc + Vector2(26.0, -2.0), pc + Vector2(22.0, 18.0),
-	])
-	draw_polyline(hosep, Style.OUTLINE_DEEP, 6.0, true)
-	draw_polyline(hosep, Color("#2c3747"), 3.0, true)
-	var cap := Rect2(pc.x - 20.0, pc.y - 28.0, 36.0, 11.0)
-	Style.gradient_round_rect(self, cap, 5.0, Color("#ef6a5a"), Color("#b3333d"), 4)
-	Style.outline_round_rect(self, cap, 5.0, Style.OUTLINE_DEEP, 2.5, 4)
 
 
 func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:

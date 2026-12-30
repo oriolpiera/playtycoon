@@ -24,3 +24,18 @@ customer_b_back | 512 | a cute chubby village customer seen from behind in three
 customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
 seller | 512 | a smiling market vendor wearing a blue cap and blue apron standing behind a small wooden counter, upper body, cute chunky cartoon character
 pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
+# Gas Station Tycoon asset batch (name | size | description)
+# Wired through games/gasstation/gasstation_art.gd into games/gasstation/assets/;
+# vector fallback stays active until the PNGs are generated and copied there.
+gas_kiosk | 768 | a small 3/4 view convenience store kiosk with a red striped awning, cream walls, a blue sign, and a counter window with colorful snack shelves, cute miniature gas station building
+gas_tanker | 768 | a cute blue and white fuel tanker truck with a rounded tank labeled FUEL, facing left in 3/4 view, miniature gas station prop
+gas_pump | 512 | a cute retro fuel pump pedestal with a red cap and blue screen on a pale concrete island slab, 3/4 view, miniature gas station prop
+gas_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+gas_worker_front | 512 | a friendly young gas station attendant with a red cap and blue overalls over a white shirt, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+gas_worker_back | 512 | a friendly young gas station attendant with a red cap and blue overalls over a white shirt, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+gas_attendant_front | 512 | a friendly gas station pump attendant with an orange cap and orange overalls over a white shirt holding a red fuel nozzle, facing the camera in three-quarter front view, cute chunky cartoon character
+gas_attendant_back | 512 | a friendly gas station pump attendant with an orange cap and orange overalls over a white shirt holding a red fuel nozzle, seen from behind in three-quarter rear view, cute chunky cartoon character
+gas_cashier_front | 512 | a cheerful gas station cashier with a teal cap and teal overalls holding a gold coin, facing the camera in three-quarter front view, cute chunky cartoon character
+gas_supplier_front | 512 | a friendly fuel supplier with a yellow cap and yellow overalls holding a red fuel can with a drop, facing the camera in three-quarter front view, cute chunky cartoon character
+gas_car | 512 | a cute compact side-profile car facing left, glossy red body with blue windows, rounded chunky shape, miniature cartoon vehicle
