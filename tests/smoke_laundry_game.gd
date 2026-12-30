@@ -254,7 +254,7 @@ func _test_art_and_worker_facing() -> void:
 	_practice_session(55556)
 	Art.use_art = true
 	Art.clear_cache()
-	check(Art.texture("laundry_washer") == null, "missing laundry sprite falls back to vector")
+	check(Art.texture("definitely_missing_laundry_sprite") == null, "missing laundry sprite falls back to vector")
 	Art.use_art = false
 	check(Art.texture("laundry_washer") == null, "use_art=false forces the vector fallback")
 	Art.use_art = true
