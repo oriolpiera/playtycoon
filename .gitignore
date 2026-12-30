@@ -32,3 +32,8 @@ export_credentials.cfg
 
 # Godot UID cache sidecar files
 *.uid
+
+# Local generated art output and Python caches
+output_godot/
+__pycache__/
+*.pyc
