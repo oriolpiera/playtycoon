@@ -3,19 +3,18 @@ extends Node2D
 ## Painted hotel world for the movement prototype: 2.5D cartoon pass whose map
 ## grows dynamically with the hotel level (extra corridor rows and room slots),
 ## with lobby facade, reception desk, toilet-paper cart, cutaway rooms with
-## bathroom + TP holder, state overlays (dirty / needs toilet paper), purchase
-## pads and HUD stat pills.
+## bathroom + TP holder, state overlays (dirty / needs toilet paper) and
+## purchase pads.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/hotel/hotel_art.gd")
 
 const MAP_LEFT := 64.0
 const MAP_TOP := 388.0
 const MAP_WIDTH := 952.0
 const MAP_BASE_HEIGHT := 760.0
 const MAP_HEIGHT_STEP := 210.0
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const TP_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const HOTEL_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
+const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
 const RECEPTION_DESK := Rect2(670.0, 500.0, 260.0, 88.0)
 const TP_STOCK_POINT := Vector2(470.0, 440.0)
 const FACADE_RECT := Rect2(88.0, 404.0, 248.0, 196.0)
@@ -28,20 +27,23 @@ const ROOM_POSITIONS := [
 const PAD_SIZE := Vector2(140.0, 74.0)
 
 var hotel_level := 0
+var max_hotel_levels := 0
 var rooms_info: Array = []
 var receptionist_hired := false
 var pads: Array = []
 var _pads_sig := ""
 
 
-func configure(p_hotel_level: int, p_rooms_info: Array) -> void:
+func configure(p_hotel_level: int, p_rooms_info: Array, p_max_hotel_levels: int = 0) -> void:
 	hotel_level = maxi(0, p_hotel_level)
+	max_hotel_levels = maxi(p_max_hotel_levels, hotel_level)
 	rooms_info = p_rooms_info.duplicate(true)
 	queue_redraw()
 
 
-func set_hotel(p_hotel_level: int, p_rooms_info: Array) -> void:
+func set_hotel(p_hotel_level: int, p_rooms_info: Array, p_max_hotel_levels: int = 0) -> void:
 	hotel_level = maxi(0, p_hotel_level)
+	max_hotel_levels = maxi(p_max_hotel_levels, hotel_level)
 	rooms_info = p_rooms_info.duplicate(true)
 	queue_redraw()
 
@@ -89,6 +91,23 @@ func unlocked_room_slots() -> int:
 	return 2 + hotel_level * 2
 
 
+## Room slots inside the current map that have not been built yet.
+func reserved_room_indices() -> Array:
+	var out: Array = []
+	for i in unlocked_room_slots():
+		if i >= rooms_info.size():
+			out.append(i)
+	return out
+
+
+## Future facade wings (one per unbuilt hotel expansion tier).
+func reserved_wing_levels() -> Array:
+	var out: Array = []
+	for k in range(hotel_level + 1, max_hotel_levels + 1):
+		out.append(k)
+	return out
+
+
 func _outlined_ellipse(center: Vector2, radii: Vector2, fill: Color, line: float) -> void:
 	Style.fill_ellipse(self, center, radii + Vector2(line, line), Style.OUTLINE_DEEP)
 	Style.fill_ellipse(self, center, radii, fill)
@@ -102,7 +121,6 @@ func _draw() -> void:
 	_draw_tp_cart()
 	_draw_rooms()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
@@ -110,6 +128,10 @@ func _draw() -> void:
 func _draw_playfield() -> void:
 	var rect := map_rect()
 	var radius := 40.0
+	# Overscan surround so the zoomed camera never shows empty space at edges.
+	var overscan := rect.grow(80.0)
+	Style.gradient_round_rect(self, overscan, 56.0, Color("#342a57"), Color("#1b1838"), 8)
+	Style.outline_round_rect(self, overscan, 56.0, Style.OUTLINE_DEEP, 4.0, 8)
 	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
 	Style.gradient_round_rect(self, rect, radius, Color("#efdfc9"), Color("#c9a985"), 8)
 	# Hotel carpet: soft diamond pattern clipped to the active map height.
@@ -185,9 +207,23 @@ func _draw_facade() -> void:
 	var r := FACADE_RECT
 	Style.fill_ellipse(self, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 8.0), Vector2(r.size.x * 0.5, 16.0), Color(0.05, 0.05, 0.15, 0.26))
 
+	# Reserved footprints for facade wings not built yet.
+	for k in reserved_wing_levels():
+		_draw_facade_wing_slot(k)
+
 	# Side wings added by each hotel level.
+	var wing_art := Art.texture("hotel_wing")
 	for k in range(1, hotel_level + 1):
-		_draw_facade_wing(r.end.x + float(k - 1) * 84.0, k)
+		var wx := r.end.x + float(k - 1) * 84.0
+		if wing_art != null:
+			Art.draw_bottom_centered(self, wing_art, Vector2(wx + 46.0, r.end.y), 205.0)
+		else:
+			_draw_facade_wing(wx, k)
+
+	var facade_art := Art.texture("hotel_facade")
+	if facade_art != null:
+		Art.draw_bottom_centered(self, facade_art, Vector2(r.position.x + r.size.x * 0.5, r.end.y), 262.0)
+		return
 
 	# Main facade wall with gable.
 	var side := PackedVector2Array([
@@ -269,6 +305,33 @@ func _draw_facade_wing(wx: float, k: int) -> void:
 	draw_line(Vector2(wx + 18.0, win.position.y + 19.0), Vector2(wx + 58.0, win.position.y + 19.0), outline, 3.0, true)
 
 
+## Reserved footprint for a facade wing that has not been built yet.
+func _draw_facade_wing_slot(k: int) -> void:
+	var r := FACADE_RECT
+	var top := r.position.y + 44.0
+	var wx := r.end.x + float(k - 1) * 84.0
+	var slot := Rect2(wx + 2.0, top - 26.0, 90.0, 178.0)
+	Style.gradient_round_rect(self, slot, 18.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, slot, 18.0, Color(0.85, 0.92, 1.0, 0.42), 3.5, 8)
+	var cx := slot.position.x + slot.size.x * 0.5
+	var plus_c := Vector2(cx, slot.position.y + 26.0)
+	draw_circle(plus_c, 19.0, Color(0.10, 0.16, 0.22, 0.26))
+	draw_circle(plus_c, 16.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-8.0, 0.0), plus_c + Vector2(8.0, 0.0), Color(1, 1, 1, 0.55), 3.5, true)
+	draw_line(plus_c + Vector2(0.0, -8.0), plus_c + Vector2(0.0, 8.0), Color(1, 1, 1, 0.55), 3.5, true)
+	_text_centered("WING %d" % k, Vector2(cx, slot.end.y - 10.0), 18, Color(0.90, 0.96, 1.0, 0.62))
+
+
+func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(baseline_center.x - width * 0.5, baseline_center.y)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.03, 0.05, 0.14, 0.75))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
 func outline_polyline(pts: PackedVector2Array, color: Color, width: float) -> void:
 	if pts.size() < 2:
 		return
@@ -304,24 +367,28 @@ func _draw_reception() -> void:
 		draw_circle(hc + Vector2(-6.0, -1.0), 2.4, outline)
 		draw_circle(hc + Vector2(6.0, -1.0), 2.4, outline)
 		draw_arc(hc + Vector2(0.0, 4.0), 5.2, 0.25, PI - 0.25, 10, outline, 2.4, true)
-	# Desk body with top and front panel.
-	Style.gradient_round_rect(self, Rect2(r.position + Vector2(0.0, 8.0), r.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.2), 6)
-	Style.gradient_round_rect(self, r.grow(4.0), 14.0, outline, outline, 6)
-	Style.gradient_round_rect(self, r, 14.0, Color("#8b6a4a"), Color("#5a3f28"), 6)
-	Style.gradient_round_rect(self, Rect2(r.position.x + 6.0, r.position.y + 6.0, r.size.x - 12.0, 20.0), 9.0, Color("#d9b88c"), Color("#a57d52"), 4)
-	for i in 4:
-		var lx := r.position.x + 36.0 + float(i) * 62.0
-		draw_line(Vector2(lx, r.position.y + 36.0), Vector2(lx, r.end.y - 12.0), Color(0.15, 0.08, 0.04, 0.4), 4.0, true)
-	# Bell and computer monitor on the desk top.
-	var bell := Vector2(r.position.x + 50.0, r.position.y + 12.0)
-	draw_circle(bell, 12.0, outline)
-	Style.gradient_circle(self, bell, 9.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_circle(bell + Vector2(0.0, -11.0), 4.5, outline)
-	draw_circle(bell + Vector2(0.0, -11.0), 3.0, Color("#ffe27a"))
-	var monitor := Rect2(r.end.x - 92.0, r.position.y - 4.0, 44.0, 30.0)
-	Style.gradient_round_rect(self, monitor.grow(3.0), 6.0, outline, outline, 4)
-	Style.gradient_round_rect(self, monitor, 6.0, Color("#6fa8e8"), Color("#2f5fa8"), 4)
-	draw_line(Vector2(r.end.x - 70.0, r.position.y + 26.0), Vector2(r.end.x - 70.0, r.position.y + 36.0), outline, 4.0, true)
+	# Desk body with top and front panel (AI sprite when available).
+	var desk_art := Art.texture("reception_desk")
+	if desk_art != null:
+		Art.draw_bottom_centered(self, desk_art, Vector2(cx, r.end.y + 8.0), 120.0)
+	else:
+		Style.gradient_round_rect(self, Rect2(r.position + Vector2(0.0, 8.0), r.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.2), 6)
+		Style.gradient_round_rect(self, r.grow(4.0), 14.0, outline, outline, 6)
+		Style.gradient_round_rect(self, r, 14.0, Color("#8b6a4a"), Color("#5a3f28"), 6)
+		Style.gradient_round_rect(self, Rect2(r.position.x + 6.0, r.position.y + 6.0, r.size.x - 12.0, 20.0), 9.0, Color("#d9b88c"), Color("#a57d52"), 4)
+		for i in 4:
+			var lx := r.position.x + 36.0 + float(i) * 62.0
+			draw_line(Vector2(lx, r.position.y + 36.0), Vector2(lx, r.end.y - 12.0), Color(0.15, 0.08, 0.04, 0.4), 4.0, true)
+		# Bell and computer monitor on the desk top.
+		var bell := Vector2(r.position.x + 50.0, r.position.y + 12.0)
+		draw_circle(bell, 12.0, outline)
+		Style.gradient_circle(self, bell, 9.0, Color("#ffe27a"), Color("#e8a318"))
+		draw_circle(bell + Vector2(0.0, -11.0), 4.5, outline)
+		draw_circle(bell + Vector2(0.0, -11.0), 3.0, Color("#ffe27a"))
+		var monitor := Rect2(r.end.x - 92.0, r.position.y - 4.0, 44.0, 30.0)
+		Style.gradient_round_rect(self, monitor.grow(3.0), 6.0, outline, outline, 4)
+		Style.gradient_round_rect(self, monitor, 6.0, Color("#6fa8e8"), Color("#2f5fa8"), 4)
+		draw_line(Vector2(r.end.x - 70.0, r.position.y + 26.0), Vector2(r.end.x - 70.0, r.position.y + 36.0), outline, 4.0, true)
 	# Welcome mat in front of the desk.
 	var mat := Rect2(cx - 62.0, r.end.y + 8.0, 124.0, 24.0)
 	Style.gradient_round_rect(self, mat, 10.0, Color("#a55a5a"), Color("#7d3d45"), 4)
@@ -334,6 +401,10 @@ func _draw_tp_cart() -> void:
 	var c := TP_STOCK_POINT
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, c + Vector2(0.0, 44.0), Vector2(54.0, 14.0), Color(0.15, 0.08, 0.04, 0.26))
+	var cart_art := Art.texture("tp_cart")
+	if cart_art != null:
+		Art.draw_bottom_centered(self, cart_art, c + Vector2(0.0, 54.0), 128.0)
+		return
 	# Cart frame.
 	var handle_l := PackedVector2Array([c + Vector2(-36.0, -26.0), c + Vector2(-36.0, 30.0)])
 	var handle_r := PackedVector2Array([c + Vector2(34.0, -26.0), c + Vector2(34.0, 30.0)])
@@ -376,7 +447,7 @@ func _draw_rooms() -> void:
 	for i in slots:
 		var c := room_center(i)
 		if i >= rooms_info.size():
-			_draw_unbuilt_room(c)
+			_draw_unbuilt_room(c, i)
 			continue
 		var info: Dictionary = rooms_info[i]
 		var state := str(info.get("state", "free"))
@@ -384,13 +455,17 @@ func _draw_rooms() -> void:
 		_draw_room(i, c, state, progress)
 
 
-func _draw_unbuilt_room(c: Vector2) -> void:
-	var outline := Style.OUTLINE_DEEP
+## Reserved footprint for a room that has not been built yet.
+func _draw_unbuilt_room(c: Vector2, idx: int = 0) -> void:
 	var r := Rect2(c - ROOM_HALF, ROOM_HALF * 2.0)
-	Style.gradient_round_rect(self, r, 18.0, Color(0.25, 0.20, 0.30, 0.10), Color(0.15, 0.10, 0.20, 0.08), 6)
-	Style.outline_round_rect(self, r, 18.0, Color(0.25, 0.20, 0.35, 0.28), 3.0, 6)
-	draw_line(c + Vector2(-30.0, 0.0), c + Vector2(30.0, 0.0), Color(0.25, 0.20, 0.35, 0.28), 5.0, true)
-	draw_line(c + Vector2(0.0, -30.0), c + Vector2(0.0, 30.0), Color(0.25, 0.20, 0.35, 0.28), 5.0, true)
+	Style.gradient_round_rect(self, r, 18.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, r, 18.0, Color(0.85, 0.92, 1.0, 0.42), 3.5, 8)
+	var plus_c := Vector2(c.x, c.y - 10.0)
+	draw_circle(plus_c, 19.0, Color(0.10, 0.16, 0.22, 0.26))
+	draw_circle(plus_c, 16.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-8.0, 0.0), plus_c + Vector2(8.0, 0.0), Color(1, 1, 1, 0.55), 3.5, true)
+	draw_line(plus_c + Vector2(0.0, -8.0), plus_c + Vector2(0.0, 8.0), Color(1, 1, 1, 0.55), 3.5, true)
+	_text_centered("ROOM %d" % (idx + 1), Vector2(c.x, r.end.y - 12.0), 18, Color(0.90, 0.96, 1.0, 0.62))
 
 
 func _draw_room(idx: int, c: Vector2, state: String, progress: float) -> void:
@@ -525,36 +600,3 @@ func _draw_pads() -> void:
 		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
-
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, TP_PILL, HOTEL_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-
-	# Toilet paper roll icon.
-	var tc := Vector2(TP_PILL.position.x + 46.0, TP_PILL.position.y + 42.0)
-	draw_circle(tc, 27.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, tc, 22.0, Color("#ffffff"), Color("#dfe4ee"))
-	draw_circle(tc, 8.5, Style.OUTLINE_DEEP)
-	draw_circle(tc, 5.0, Color("#b9c1d4"))
-	Style.gradient_round_rect(self, Rect2(tc.x + 16.0, tc.y + 6.0, 14.0, 22.0), 4.0, Color("#ffffff"), Color("#d9dee8"), 4)
-	draw_line(Vector2(tc.x + 23.0, tc.y + 10.0), Vector2(tc.x + 23.0, tc.y + 24.0), Color(0.55, 0.6, 0.7, 0.5), 2.5, true)
-
-	# Mini bed icon for the hotel level pill.
-	var bc := Vector2(HOTEL_PILL.position.x + 48.0, HOTEL_PILL.position.y + 44.0)
-	draw_line(bc + Vector2(-24.0, 16.0), bc + Vector2(-24.0, -14.0), Style.OUTLINE_DEEP, 7.0, true)
-	draw_line(bc + Vector2(24.0, 16.0), bc + Vector2(24.0, -4.0), Style.OUTLINE_DEEP, 7.0, true)
-	var mattress := Rect2(bc.x - 22.0, bc.y - 2.0, 44.0, 18.0)
-	Style.gradient_round_rect(self, mattress.grow(3.0), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, mattress, 6.0, Color("#8b5fd1"), Color("#5a3a9a"), 4)
-	Style.fill_ellipse(self, bc + Vector2(-12.0, -2.0), Vector2(10.0, 6.0), Color("#fffdf6"))

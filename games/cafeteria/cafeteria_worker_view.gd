@@ -5,18 +5,37 @@ extends Node2D
 ## apron), 3 the cleaner (blue apron).
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/cafeteria/cafeteria_art.gd")
 
 const SKIN_TOP := Color("#ffe2c4")
 const SKIN_BOTTOM := Color("#f2bd91")
 
 var size := 118.0
 var variant := 0
+var facing := "front"  # "front" walking down/idle, "back" walking up
+
+
+func set_facing(value: String) -> void:
+	if facing == value:
+		return
+	facing = value
+	queue_redraw()
 
 
 func setup(p_size: float, p_variant: int = 0) -> void:
 	size = p_size
 	variant = p_variant
 	queue_redraw()
+
+
+func _art_prefix() -> String:
+	if variant == 1:
+		return "picker"
+	if variant == 2:
+		return "barista_helper"
+	if variant == 3:
+		return "cleaner"
+	return "barista"
 
 
 func appear() -> void:
@@ -36,6 +55,10 @@ func _draw() -> void:
 	var line := maxf(4.0, s * 0.045)
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
+	var art := Art.texture("%s_%s" % [_art_prefix(), facing])
+	if art != null:
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14)
+		return
 	# Shoes.
 	for bx in [-0.13, 0.03]:
 		var boot := Rect2(s * bx, s * 0.36, s * 0.11, s * 0.11)

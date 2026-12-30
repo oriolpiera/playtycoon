@@ -25,6 +25,75 @@ customer_c_back | 512 | a cute chubby village customer seen from behind in three
 seller | 512 | a smiling market vendor wearing a blue cap and blue apron standing behind a small wooden counter, upper body, cute chunky cartoon character
 pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
 
+# Cafeteria Tycoon asset batch (loader wired in games/cafeteria/cafeteria_art.gd;
+# vector fallback remains active until these sprites are generated and copied to
+# games/cafeteria/assets/).
+espresso_machine | 512 | a shiny steel espresso machine with a warm cup on top, front panel gauge, portafilter and steam wand, cute chunky cartoon cafe prop
+cup | 512 | a takeaway white coffee cup on a saucer with a handle and brown coffee surface, cute miniature cafe prop
+barista_front | 512 | a friendly young cafe barista wearing a red apron and a tall white chef toque, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+barista_back | 512 | a friendly young cafe barista wearing a red apron and a tall white chef toque, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+picker_front | 512 | a friendly cafe helper wearing a green apron and a green cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+picker_back | 512 | a friendly cafe helper wearing a green apron and a green cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+barista_helper_front | 512 | a friendly cafe helper wearing an orange apron and an orange cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+barista_helper_back | 512 | a friendly cafe helper wearing an orange apron and an orange cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+cleaner_front | 512 | a friendly cafe cleaner wearing a blue apron and a blue cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+cleaner_back | 512 | a friendly cafe cleaner wearing a blue apron and a blue cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+cashier | 512 | a smiling cafe cashier wearing an orange cap standing behind a small wooden counter, upper body, cute chunky cartoon character
+counter | 768 | a cafe service counter with an orange and cream striped awning, glass display case with cups and croissants, wooden front and side posts, cute miniature cafe building
+cafe_facade | 1024 | a teal cafe storefront with a pitched roof, orange and cream striped awning over the door, round coffee cup sign on the gable and a warm lit window, cute miniature cafe building, front gable view with no side bays
+cafe_bay | 768 | a small teal cafe side annexe with a pitched roof, one glowing square window and cream corner trims, cute miniature cafe building
+grinder_table | 512 | a wooden cafe prep table with a metal coffee grinder on the left and a white bowl of brown coffee grounds on the right, cute miniature cafe prop
+pass_board | 512 | a round wooden pickup tray board with a light woven mat center for serving coffee cups, three-quarter top-down view, cute miniature cafe prop
+coffee_ripe | 512 | a cluster of glossy green coffee bushes covered in ripe red coffee cherries, cute miniature cafe crop prop
+coffee_grow | 512 | a cluster of young green coffee sprouts with small leaves, cute miniature cafe crop prop
+planter | 512 | a small wooden planter box with green leafy plants and red coffee cherries, cute miniature cafe decor prop
+
+# Hotel Tycoon asset batch (hotel_art.gd loads these from games/hotel/assets/ when generated)
+hotel_facade | 1024 | a charming small hotel facade with a purple pitched roof, blue-violet walls, white trim, a glowing HOTEL sign with a bed icon, wooden double entrance door and one lit window, cute miniature hotel building, front view, no side wings
+hotel_wing | 768 | a narrow matching hotel side wing annexe with a purple pitched roof, blue-violet wall and one glowing window, cute miniature hotel building matching the main facade
+reception_desk | 768 | a polished wooden hotel reception counter desk with a small brass service bell and a computer monitor on top, no people and no wall key board, cute miniature lobby prop
+tp_cart | 512 | a small housekeeping cart with white toilet paper rolls stacked on top, a beige linen bag and two wheels, cute miniature hotel prop
+manager_front | 512 | a friendly hotel manager wearing a white chef-style jacket, red apron and tall white chef toque, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager | 512 | a friendly hotel manager wearing a white chef-style jacket, red apron and tall white chef toque, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+manager_front_cleaner | 512 | a friendly hotel cleaner wearing a white jacket, green apron and green cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager_cleaner | 512 | a friendly hotel cleaner wearing a white jacket, green apron and green cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+manager_front_attendant | 512 | a friendly hotel attendant wearing a white jacket, orange apron and orange cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager_attendant | 512 | a friendly hotel attendant wearing a white jacket, orange apron and orange cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+manager_front_blue | 512 | a friendly hotel staff member wearing a white jacket, blue apron and blue cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager_blue | 512 | a friendly hotel staff member wearing a white jacket, blue apron and blue cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+guest_a | 512 | a cute chubby hotel guest wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+guest_a_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+guest_b | 512 | a cute chubby hotel guest wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+guest_b_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+guest_c | 512 | a cute chubby hotel guest wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+guest_c_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+
+# Car Wash Tycoon asset batch (wired behind carwash_art.gd; vector fallback until generated)
+# Characters default to front-facing; *_back sprites are shown when walking up.
+carwash_car | 512 | a cute compact cartoon car side profile facing left with glossy colorful paint and big friendly headlights, no driver, cute chunky game vehicle
+carwash_player | 512 | a cheerful car wash worker wearing blue overalls and a red cap, facing the camera in three-quarter front view, cute chunky cartoon character standing with arms at sides
+carwash_player_back | 512 | a cheerful car wash worker wearing blue overalls and a red cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+carwash_detailer | 512 | a friendly car wash detailer wearing green overalls and a green cap, facing the camera in three-quarter front view, holding a yellow sponge, cute chunky cartoon character
+carwash_detailer_back | 512 | a friendly car wash detailer wearing green overalls and a green cap, seen from behind in three-quarter rear view, holding a yellow sponge, cute chunky cartoon character
+carwash_attendant | 512 | a friendly car wash attendant wearing orange overalls and an orange cap, facing the camera in three-quarter front view, holding a white towel, cute chunky cartoon character
+carwash_attendant_back | 512 | a friendly car wash attendant wearing orange overalls and an orange cap, seen from behind in three-quarter rear view, holding a white towel, cute chunky cartoon character
+carwash_cashier | 512 | a friendly cashier wearing teal overalls and a teal visor, facing the camera in three-quarter front view, holding a gold coin, cute chunky cartoon character
+carwash_cashier_back | 512 | a friendly cashier wearing teal overalls and a teal visor, seen from behind in three-quarter rear view, holding a gold coin, cute chunky cartoon character
+carwash_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, holding a yellow wash ticket, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carwash_customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+carwash_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, holding a yellow wash ticket, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carwash_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+carwash_customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, holding a yellow wash ticket, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carwash_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+carwash_booth | 768 | a small blue toll booth with a yellow striped roof canopy, glass counter window and gold coin sign, cute miniature car wash pay booth
+carwash_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
 # Pizza Tycoon asset batch (name | size | description)
 # Not generated yet: games/pizzeria/pizzeria_art.gd keeps the vector fallback
 # active until these PNGs are dropped into games/pizzeria/assets/.

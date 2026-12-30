@@ -52,6 +52,41 @@ Constants: 1080x1920 portrait layout, playfield `(112,440)-(968,1510)`, player
 speed 430 px/s, joystick radius 110 / deadzone 0.18, tick 100 ms, `STAGE_COUNT =
 4`, `STAGE_RADIUS = 82`, `LOAD_RADIUS = 118`, `PLAYER_SPEED = 430`.
 
+## 1a. Presentation, camera reveal and art hooks
+
+- **Camera reveal**: the lot renders through a 952x1142 `SubViewport` displayed at
+  `WorldView.PLAY_RECT` (`(64,388)`), with a smoothed 1.5x `Camera2D` following the
+  player inside playfield limits. The frame, HUD pills, labels and joystick stay fixed;
+  world labels, floating text and world FX live in `world_ui` / `fx_layer` inside the
+  viewport so they move with the camera. The concrete playfield is overscanned past
+  the rect and the camera limits include the worker's full drawing bounds at every
+  edge, so the whole crew sprite stays visible near the playfield borders.
+- **Fixed HUD pills**: `games/carwash/carwash_hud_view.gd` draws the money / cars /
+  facility pills on `ui_layer`, above the camera view; labels (`coins_label`,
+  `cars_label`, `facility_label`) stay on the UI layer.
+- **Reserved bay expansions**: unbuilt bays up to the level's `max_bays` are drawn as
+  translucent outlined footprints with a `+` marker and `BAY n` label
+  (`CarwashWorldView.reserved_slots()`, `unbuilt_slot_count()`); each disappears when
+  the bay is bought and the built lane replaces it.
+- **AI sprite kit + vector fallback**: `games/carwash/carwash_art.gd` is the texture
+  loader/cache (`use_art`, `texture`, `clear_cache`, `draw_centered`,
+  `draw_bottom_centered`). `carwash_car_view.gd`, `carwash_worker_view.gd`,
+  `carwash_customer_view.gd` and `carwash_world_view.gd` (booth, pads) try sprites
+  first and fall back to the existing vector drawing when a texture is missing.
+  Sprite descriptions are listed in `tools/art/assets.txt` (`carwash_*`); the batch is
+  not generated yet, so the game ships with the vector fallback and sprites can drop
+  into `games/carwash/assets/` later.
+- **Facing + walk cycle**: the player, helpers and customers track `facing`
+  (`front`/`back`): moving up shows the back, moving down shows the front, horizontal
+  movement keeps the current facing; the vector fallback draws a back-of-head view
+  too. Pad, helper, customer and bay bob use procedural bob/sway/rock/squash
+  (`walk_phase` in `carwash_game.gd`), resetting on arrival/idle. Cashier stays static
+  at the booth.
+- **Win confetti**: `Juice.confetti(screen_fx_layer)` emits on the root-level
+  screen-space FX layer, so confetti covers the screen instead of zooming with the
+  world camera.
+
+
 ## 2. Economy layer (pure, deterministic)
 
 `games/carwash/carwash_rules.gd`, `carwash_policy.gd`, `carwash_generator.gd`
@@ -98,11 +133,15 @@ solution through the rules to a win at `par_ticks`.
   joystick, PadZone, QueueFlow, loading/working/helpers/pads, win overlay,
   daily save stats and practice/menu integration.
 - `games/carwash/carwash_world_view.gd`: concrete lot, queue road with toll
-  booth, stage header signs, built/unbuilt bays, stage pads/icons, progress bars,
-  purchase pads and HUD stat pills.
+  booth, stage header signs, built bays, reserved unbuilt bay footprints, stage
+  pads/icons, progress bars and purchase pads (HUD pills moved to `carwash_hud_view.gd`).
+- `games/carwash/carwash_hud_view.gd`: fixed screen-space money / cars / facility
+  pills on `ui_layer`.
+- `games/carwash/carwash_art.gd`: texture loader/cache with `use_art` flag and
+  draw helpers (vector fallback while the `carwash_*` sprite batch is ungenerated).
 - `games/carwash/carwash_car_view.gd` (dirty queue car, foam drops/spray/sparkles
-  per stage), `carwash_customer_view.gd` (waiting customer with ticket),
-  `carwash_worker_view.gd` (crew, detailer, attendant, cashier variants).
+  per stage), `carwash_customer_view.gd` (waiting customer with ticket and facing),
+  `carwash_worker_view.gd` (crew, detailer, attendant, cashier variants, facing).
 - `data/carwash/difficulty.json`; registry entry `CAR WASH TYCOON`; schedule
   five-game rotation segment from 2027-01-01
   (`["farm","pizzeria","cafeteria","hotel","carwash"]`) while preserving the
@@ -111,13 +150,16 @@ solution through the rules to a win at `par_ticks`.
   policy, generator determinism/invariants/validator negatives, 360-seed sweep
   and 50-date daily sweep (699 checks). Locked seed: `carwash` 2026-12-28 ->
   `270473913`.
-- `tests/smoke_carwash_game.tscn`: daily load + joystick, car arrival and queue,
-  multi-stage wash workflow and payment, bays/equipment pads, detailer /
-  attendant / cashier helpers, win + daily save, practice + menu.
+- `tests/smoke_carwash_game.tscn`: daily load + joystick, camera follow + worker
+  visibility at playfield edges, reserved bay slots, facing/walk animation,
+  car arrival and queue, multi-stage wash workflow and payment, bays/equipment
+  pads, detailer / attendant / cashier helpers, win + screen-space confetti +
+  daily save, practice + menu.
 
 ## 4. Out of scope (v1)
 
 Car customization, wash packages/tips per car, interior cleaning stages, soap or
 water consumables, multiple washes per bay queue line, dynamic map expansion,
-new audio infrastructure (placeholder SFX reused), AI bitmap art (vector 2.5D
-drawing only).
+new audio infrastructure (placeholder SFX reused); AI bitmap art is wired
+behind `carwash_art.gd` with the vector 2.5D drawing kept as fallback until the
+`carwash_*` sprite batch is generated from `tools/art/assets.txt`.

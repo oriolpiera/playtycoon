@@ -51,6 +51,32 @@ Constants: 1080x1920 portrait layout, playfield `(112,440)-(968,1530)`, player s
 ticks, player serve every 4 ticks, first dine-in guest after 18 ticks then every 24 ticks,
 `EAT_TICKS = 24`, `CLEAN_TICKS = 10`, `TABLE_TIP = 5`.
 
+### Presentation (ported from Farm Tycoon)
+
+- **Camera reveal**: the playfield renders through a 952x1180 `SubViewport` with a
+  smoothed 1.5x `Camera2D` following the barista inside the playfield limits. The frame,
+  HUD pills and joystick stay fixed while world labels and float text move with the
+  camera; the floor is overscanned past the playfield so the full player sprite stays
+  visible at every edge.
+- **Reserved expansion slots**: unbuilt cafe tiers are drawn as translucent outlined bay
+  footprints on the storefront's right side with a `+` marker and `CAFE n` label; locked
+  table positions (`TABLE_POSITIONS` beyond the current `table_count()`) are drawn as
+  reserved table footprints with `+` and `TABLE n`. Each slot disappears when its upgrade
+  is bought and the real bay/table is built in place.
+- **Fixed HUD pills**: money / grounds / cafe pills live in `cafeteria_hud_view.gd` on
+  the UI canvas layer, separate from the scrolling world view.
+- **AI sprite kit + vector fallback**: `cafeteria_art.gd` is the texture loader/cache
+  with a `use_art` flag and centered/bottom-centered draw helpers. World, machine, cup,
+  worker and customer views try sprites first and keep their full vector drawing
+  fallback. The cafeteria asset prompts are listed in `tools/art/assets.txt`; no PNGs
+  are checked in yet, so the vector pass is active.
+- **Directional facing + procedural walk**: moving up shows the back sprite, moving down
+  shows the front, horizontal movement keeps the current facing. The player, all three
+  helpers, eating/queue customers and leavers use a procedural stride bob, sway, rock and
+  squash cycle; customer walk poses reset on arrival.
+- **Screen-space win confetti**: `Juice.confetti` runs on `screen_fx_layer` on the root
+  node so it covers the frame/HUD instead of only the zoomed world viewport.
+
 ## 2. Economy layer (pure, deterministic)
 
 `games/cafeteria/cafeteria_rules.gd`, `cafeteria_policy.gd`, `cafeteria_generator.gd` and
@@ -85,11 +111,16 @@ dine-in tables and tips on top.
 
 - `games/cafeteria/cafeteria_game.gd/.tscn`: controller and scene.
 - `games/cafeteria/cafeteria_world_view.gd`: tiled cafe floor, teal storefront with bays
-  growing by cafe level, grinder table, pickup boards, coffee planter beds, orange-striped
-  service counter, cafe tables with dirty/cleaning overlays, purchase pads and HUD pills.
+  growing by cafe level, reserved bay/table footprints, grinder table, pickup boards,
+  coffee planter beds, orange-striped service counter, cafe tables with dirty/cleaning
+  overlays and purchase pads.
+- `games/cafeteria/cafeteria_hud_view.gd`: fixed screen-space HUD stat pills.
+- `games/cafeteria/cafeteria_art.gd`: sprite texture loader/cache with `use_art` flag and
+  draw helpers (vector fallback remains when textures are absent).
 - `games/cafeteria/cafeteria_machine_view.gd` (espresso machine),
   `cafeteria_cup_view.gd` (cup on saucer), `cafeteria_worker_view.gd` (variants: player,
-  picker, barista, cleaner), `cafeteria_customer_view.gd` (coffee bubble + takeaway cup).
+  picker, barista, cleaner; front/back facing), `cafeteria_customer_view.gd` (coffee
+  bubble + takeaway cup; front/back facing).
 - `data/cafeteria/difficulty.json`; registry entry in `core/game_registry.gd`; `cafeteria`
   appended to the rotation in `data/schedule.json` (`["farm", "pizzeria", "cafeteria"]`).
   `data/schedule.json` keeps dated `rotations` segments: the two-game rotation stays in
@@ -108,4 +139,5 @@ dine-in tables and tips on top.
 
 Multiple drink/food recipes, bought ingredients, order types beyond coffee, burnt coffee,
 tips based on speed, takeaway pickup at tables mixing with queue, new audio infrastructure
-(placeholder SFX reused), AI bitmap art (vector 2.5D drawing only).
+(placeholder SFX reused), and generated cafeteria bitmap art (the loader, prompts and
+vector fallback are in place; sprites can drop in later).

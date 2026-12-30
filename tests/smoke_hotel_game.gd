@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/hotel/hotel_generator.gd")
 const WorldView := preload("res://games/hotel/hotel_world_view.gd")
+const Art := preload("res://games/hotel/hotel_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -18,9 +19,12 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
 	await _test_rooms_cleaning_and_tp()
 	await _test_pads_and_dynamic_map()
 	await _test_hire_helpers()
+	await _test_facing_and_walk()
+	await _test_customer_advance_walk_reset()
 	await _test_win_and_daily_save()
 	await _test_practice_and_menu()
 
@@ -86,9 +90,12 @@ func _find_menu(root: Node) -> Node:
 
 
 func _has_ui_label(game: Node, needle: String) -> bool:
-	for c in game.ui_layer.get_children():
-		if c is Label and (c as Label).text.contains(needle):
-			return true
+	for root in [game.ui_layer, game.world_ui]:
+		if root == null:
+			continue
+		for c in root.get_children():
+			if c is Label and (c as Label).text.contains(needle):
+				return true
 	return false
 
 
@@ -116,8 +123,28 @@ func _test_daily_and_joystick() -> void:
 		check(str((g.room_states[i] as Dictionary)["state"]) == "free", "room %d starts free" % i)
 	check(g.carry_tp == 0 and g.tp_carry_cap() == 2, "no toilet paper carried, cap 2")
 	check(g.player_pos == Vector2(500.0, 790.0), "player starts in the lobby")
+	check(g.player_view.facing == "front", "player starts facing the camera")
 	check(g.world_view.map_rect() == Rect2(64.0, 388.0, 952.0, 760.0), "base map rect")
 	check(g.play_max_y() == 1110.0, "base playable max y")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the world while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1180), "playfield renders through a viewport camera")
+	check(g.viewport_rect != null and g.viewport_rect.position == Vector2(64.0, 388.0), "viewport display stays fixed in the frame")
+	check(g.hud_view != null and g.hud_view.get_parent() == g.ui_layer, "HUD pills live on the fixed UI layer")
+	check(g.screen_fx_layer != null and g.screen_fx_layer.get_parent() == g, "screen-space effects layer is fixed")
+	check(g.fx_layer.get_parent() == g.world_viewport, "world effects move with the camera")
+	check(g.reception_label.get_parent() == g.world_ui, "world labels live inside the camera view")
+	check(g.coins_label.get_parent() == g.ui_layer, "HUD labels stay fixed on the UI layer")
+	check(g.world_view.max_hotel_levels == g.hotel_upgrade_count(), "future facade wings are tracked for reserved outlines")
+	check(g.world_view.reserved_wing_levels() == [1, 2], "two reserved wing footprints at base level")
+	check(g.world_view.reserved_room_indices().is_empty(), "base rooms occupy all base slots")
+	Art.clear_cache()
+	check(Art.use_art, "hotel art loader defaults to use_art on")
+	check(Art.TARGET_HEIGHT.has("manager_front") and Art.TARGET_HEIGHT.has("guest_a_back"), "hotel sprite targets are documented")
+	check(Art.texture("__missing_hotel_sprite__") == null, "missing hotel sprite falls back to vector")
+	Art.use_art = false
+	check(Art.texture("__missing_hotel_sprite__") == null, "use_art off keeps the vector fallback")
+	Art.use_art = true
+	Art.clear_cache()
 	check(g.world_view.room_center(0) == WorldView.ROOM_POSITIONS[0], "room center helper")
 	check(g.world_view.bathroom_point(0) == WorldView.ROOM_POSITIONS[0] + Vector2(118.0, 40.0), "bathroom point helper")
 	check(g.max_rooms_cap() == 2, "base room cap is 2")
@@ -140,6 +167,7 @@ func _test_daily_and_joystick() -> void:
 	g._move_player(0.5)
 	check(absf(g.player_pos.x - (x0 + 215.0)) < 0.01 and absf(g.player_pos.y - 790.0) < 0.01, "walks right at 430 px/s")
 	check(g.moving, "moving flag set")
+	check(g.player_view.facing == "front", "horizontal movement keeps the current facing")
 	g._joystick_drag(Vector2(540.0 + 10.0, 1300.0))
 	var pos_before: Vector2 = g.player_pos
 	g._move_player(0.5)
@@ -148,10 +176,51 @@ func _test_daily_and_joystick() -> void:
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
 	check(g.player_pos == Vector2(112.0, 440.0), "player clamped to playfield bounds")
+	check(g.player_view.facing == "back", "walking up shows the back")
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "front", "walking down faces the camera")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== hotel smoke: camera follows player at hotel edges ==")
+	_practice_session(55555)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(Vector2(g.PLAY_MIN.x, g.PLAY_MIN.y))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_manager_in_view(g, center_tl, bounds, zoom, "top-left")
+	g._move_to(Vector2(g.PLAY_MAX_X, g.play_max_y()))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the hotel")
+	_check_manager_in_view(g, center_br, bounds, zoom, "bottom-right")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_manager_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	var local: Rect2 = g.player_view.visual_bounds()
+	var top_left: Vector2 = (g.player_pos + local.position - center) * zoom + bounds * 0.5
+	var bottom_right: Vector2 = top_left + local.size * zoom
+	var left := top_left.x
+	var right := bottom_right.x
+	var top := top_left.y
+	var bottom := bottom_right.y
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"manager fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
 
 
 func _test_rooms_cleaning_and_tp() -> void:
@@ -264,6 +333,8 @@ func _test_pads_and_dynamic_map() -> void:
 	check(g.attendant_pad_label.visible and g.attendant_pad_label.text == "ATTENDANT\n40", "attendant pad label")
 	check(g.reception_pad_label.visible and g.reception_pad_label.text == "RECEPTION\n40", "reception pad label")
 	check(g.world_view.pads.size() == 4, "four purchase pads visible")
+	check(g.world_view.reserved_wing_levels() == [1, 2], "two reserved wing footprints at base level")
+	check(g.world_view.reserved_room_indices().is_empty(), "no reserved room footprint at base level")
 	# Hidden BUILD pad at base cap does not react.
 	g._move_to(g.pad_build_pos())
 	g._interact()
@@ -281,6 +352,9 @@ func _test_pads_and_dynamic_map() -> void:
 	check(g.pad_expand_pos() != expand_pad_before, "expand pad moves to the next wing footprint")
 	check(g.build_pad_label.visible and g.build_pad_label.text == "BUILD\n%d" % int((g.level["room_costs"] as Array)[2]), "build pad appears after expansion")
 	check(g.world_view.pads.size() == 5, "five purchase pads after expansion")
+	check(g.world_view.reserved_wing_levels() == [2], "one reserved wing footprint remains after first expansion")
+	check(g.world_view.reserved_room_indices() == [2, 3], "new room slots appear as reserved footprints")
+	check(g.world_camera.limit_bottom == g.world_view.map_rect().end.y + 24.0, "camera limit grows with the map")
 	g._interact()
 	check(g.hotel_level == 1 and g.money == 180, "no repeat expansion while lingering")
 	# Build rooms up to the expansion cap.
@@ -290,12 +364,14 @@ func _test_pads_and_dynamic_map() -> void:
 	check(g.rooms == 3 and g.room_states.size() == 3, "third room built at the BUILD pad")
 	check(g.money == 180 - cost2, "room cost paid")
 	check(str((g.room_states[2] as Dictionary)["state"]) == "free", "new room starts free")
+	check(g.world_view.reserved_room_indices() == [3], "built room footprint disappears")
 	g._move_to(Vector2(500.0, 790.0))
 	g._interact()
 	g._move_to(g.pad_build_pos())
 	g._interact()
 	check(g.rooms == 4 and g.room_states.size() == 4, "fourth room built")
 	check(not g.build_pad_label.visible, "build pad hides at the current expansion cap")
+	check(g.world_view.reserved_room_indices().is_empty(), "room footprints disappear once built")
 	# Hidden BUILD pad at the cap does not react.
 	var money_at_cap: int = g.money
 	g._move_to(Vector2(500.0, 790.0))
@@ -312,6 +388,9 @@ func _test_pads_and_dynamic_map() -> void:
 	check(g.play_max_y() == 1530.0, "max playable y reaches the full playfield")
 	check(not g.expand_pad_label.visible, "expand pad hides when maxed")
 	check(g.build_pad_label.visible, "build pad returns at the higher cap")
+	check(g.world_view.reserved_wing_levels().is_empty(), "all wing footprints are built at max level")
+	check(g.world_view.reserved_room_indices() == [4, 5], "full map room slots reserved as footprints")
+	check(g.world_camera.limit_bottom == g.world_view.map_rect().end.y + 24.0, "camera limit reaches the full map")
 	# Hidden EXPAND pad at max level does not react.
 	var money_at_max: int = g.money
 	g._move_to(Vector2(500.0, 790.0))
@@ -385,6 +464,87 @@ func _test_hire_helpers() -> void:
 	await get_tree().process_frame
 
 
+func _test_facing_and_walk() -> void:
+	print("== hotel smoke: helpers and guests face their walk direction ==")
+	_practice_session(44445)
+	var g: Node = await _spawn(_tiny_level({"starting_money": 500, "goal_coins": 100000}))
+	# --- Cleaner helper walk facing + procedural pose.
+	g._move_to(g.pad_cleaner_pos())
+	g._interact()
+	check(bool(g.workers["cleaner"]["hired"]), "cleaner hired for walk test")
+	var w: Dictionary = g.workers["cleaner"]
+	var wv = w["view"]
+	g._move_to(Vector2(500.0, 790.0))
+	g._interact()
+	w["state"] = "to_room"
+	w["has_target"] = true
+	w["target"] = (w["pos"] as Vector2) + Vector2(0.0, -90.0)
+	g._update_workers(0.1)
+	check(wv.facing == "back", "helper walking up shows the back")
+	check(absf(wv.rotation) > 0.001 and not wv.scale.is_equal_approx(Vector2.ONE), "helper has a procedural walk pose")
+	w["has_target"] = true
+	w["target"] = (w["pos"] as Vector2) + Vector2(0.0, 120.0)
+	g._update_workers(0.1)
+	check(wv.facing == "front", "helper walking down faces the camera")
+	w["has_target"] = true
+	w["target"] = (w["pos"] as Vector2) + Vector2(40.0, 0.0)
+	g._update_workers(0.1)
+	check(wv.facing == "front", "horizontal helper movement keeps the current facing")
+	# --- Queue guest walk facing.
+	g._spawn_guest()
+	var c: Dictionary = g.queue[0]
+	var cv = c["view"]
+	var slot0: Vector2 = g.QUEUE_SLOTS[0]
+	c["pos"] = slot0 + Vector2(0.0, 80.0)
+	c["arrived"] = false
+	g._update_customers(0.1)
+	check(cv.facing == "back", "guest walking up shows the back")
+	check(absf(cv.rotation) > 0.001, "walking guest has a procedural stride pose")
+	c["pos"] = slot0 + Vector2(0.0, -80.0)
+	c["arrived"] = false
+	g._update_customers(0.1)
+	check(cv.facing == "front", "guest walking down faces the camera")
+	for _i in 3:
+		g._update_customers(1.0)
+	check(bool(c["arrived"]) and absf(cv.rotation) < 0.001, "guest stride resets on arrival")
+	check(cv.scale.is_equal_approx(Vector2(0.95, 0.95)), "guest scale resets on arrival")
+	# --- Guest walking into a room also faces down (front).
+	g._serve_guest(0)
+	g._update_room_guests(0.1)
+	var room_view = g.room_states[0]["guest_view"]
+	check(room_view.facing == "front", "room guest walking down faces the camera")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_customer_advance_walk_reset() -> void:
+	print("== hotel smoke: guest walk pose resets after advancing ==")
+	_practice_session(22224)
+	var g: Node = await _spawn(_tiny_level())
+	g._move_to(Vector2(500.0, 790.0))
+	for _i in 4:
+		g._spawn_guest()
+	for _i in 40:
+		g._update_customers(0.1)
+	check(bool((g.queue[0] as Dictionary)["arrived"]), "front guest reaches slot 0")
+	var second: Dictionary = g.queue[1]
+	var second_view = second["view"]
+	g._serve_guest(0)
+	var saw_moving := false
+	for _i in 20:
+		g._update_customers(0.1)
+		if not bool(second["arrived"]):
+			saw_moving = true
+		if bool(second["arrived"]):
+			break
+	check(saw_moving, "second guest walks to the front slot")
+	check(bool(second["arrived"]) and (second["pos"] as Vector2) == Vector2(800.0, 690.0), "second guest reaches slot 0")
+	check(absf(second_view.rotation) < 0.001, "advancing guest rotation resets on arrival")
+	check(second_view.scale.is_equal_approx(Vector2(0.95, 0.95)), "advancing guest scale resets on arrival")
+	g.queue_free()
+	await get_tree().process_frame
+
+
 func _test_win_and_daily_save() -> void:
 	print("== hotel smoke: win and daily save ==")
 	GameSession.game_id = "hotel"
@@ -402,6 +562,8 @@ func _test_win_and_daily_save() -> void:
 			break
 	check(g.finished, "win when a guest rents a room and earned reaches the goal")
 	check(g.rooms_rented == 1, "one room rented on the winning tick")
+	check(g.screen_fx_layer.get_parent() == g and g.screen_fx_layer.get_child_count() > 0, "win confetti spawns on the screen-space layer")
+	check(g.fx_layer.get_parent() == g.world_viewport, "world effects stay inside the camera viewport")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
 	var q_before: int = g.queue.size()
 	g._world_tick()
