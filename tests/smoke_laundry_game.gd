@@ -214,15 +214,25 @@ func _test_camera_follow() -> void:
 	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_tl != start_center, "camera follows the player when walking")
 	_check_worker_in_view(g, center_tl, bounds, zoom, "top-left")
+	_check_carry_label_in_view(g, center_tl, bounds, zoom, "top-left")
 	g._move_to(Vector2(968.0, 1530.0))
 	g._process(0.016)
 	await get_tree().process_frame
 	var center_br: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the laundromat")
 	_check_worker_in_view(g, center_br, bounds, zoom, "bottom-right")
+	_check_carry_label_in_view(g, center_br, bounds, zoom, "bottom-right")
 	check(g.hud_view.position == Vector2.ZERO, "HUD pills stay fixed while the camera pans")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _check_carry_label_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	g._position_carry_label()
+	var view_rect := Rect2(center - bounds / (2.0 * zoom), bounds / zoom)
+	var label_rect := Rect2(g.carry_label.position, g.carry_label.size)
+	check(view_rect.grow(0.01).encloses(label_rect),
+		"carry badge stays inside view at %s edge (label=%s view=%s)" % [edge, str(label_rect), str(view_rect)])
 
 
 func _check_worker_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:

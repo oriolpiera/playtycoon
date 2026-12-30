@@ -52,6 +52,8 @@ const CUSTOMER_INTERVAL_TICKS := 8
 const PLAYER_SERVE_TICKS := 4
 const CUSTOMER_SPAWN_POINT := Vector2(1000.0, 1448.0)
 const CAMERA_ZOOM := 1.5
+const CARRY_LABEL_SIZE := Vector2(200.0, 32.0)
+const CARRY_LABEL_MARGIN := 12.0
 const QUEUE_SLOTS := [
 	Vector2(830.0, 1435.0), Vector2(740.0, 1458.0), Vector2(650.0, 1481.0), Vector2(560.0, 1504.0),
 ]
@@ -500,7 +502,8 @@ func _build_scene() -> void:
 	# Include the worker's full drawing bounds at every playfield edge.
 	world_camera.limit_left = WorldView.PLAY_RECT.position.x
 	world_camera.limit_right = WorldView.PLAY_RECT.end.x
-	world_camera.limit_top = WorldView.PLAY_RECT.position.y - 30.0
+	# Leave room above the playfield for the carry label at the top edge.
+	world_camera.limit_top = WorldView.PLAY_RECT.position.y - 76.0
 	world_camera.limit_bottom = WorldView.PLAY_RECT.end.y + 24.0
 	world_camera.position_smoothing_enabled = true
 	world_camera.position_smoothing_speed = 7.0
@@ -553,7 +556,8 @@ func _build_scene() -> void:
 	folder_pad_label = _pad_label()
 	cashier_pad_label = _pad_label()
 
-	carry_label = _station_label("", Rect2(player_pos.x - 100.0, player_pos.y - 118.0, 200.0, 32.0), Color("#bfe8ff"))
+	carry_label = _station_label("", Rect2(player_pos.x - CARRY_LABEL_SIZE.x * 0.5, player_pos.y - 118.0, CARRY_LABEL_SIZE.x, CARRY_LABEL_SIZE.y), Color("#bfe8ff"))
+	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	carry_label.add_theme_font_size_override("font_size", 24)
 	carry_label.visible = false
 
@@ -636,7 +640,7 @@ func _process(delta: float) -> void:
 	_update_customers(delta)
 	_interact()
 	_animate_player(delta)
-	carry_label.position = player_root.position + Vector2(-100.0, -118.0)
+	_position_carry_label()
 	tick_accum_ms += delta * 1000.0
 	var tick_ms := float(int(level["tick_ms"]))
 	var guard := 0
@@ -675,6 +679,26 @@ func _animate_player(delta: float) -> void:
 		player_view.position = player_view.position.lerp(Vector2.ZERO, k)
 		player_view.rotation = lerpf(player_view.rotation, 0.0, k)
 		player_view.scale = player_view.scale.lerp(Vector2.ONE, k)
+
+
+## Keep the world-space carry badge above the worker but clamped inside the
+## currently visible camera area so it never clips at playfield edges.
+func _position_carry_label() -> void:
+	if carry_label == null or world_camera == null or world_viewport == null:
+		return
+	var center := world_camera.get_screen_center_position()
+	var zoom := maxf(0.001, world_camera.zoom.x)
+	var half := Vector2(world_viewport.size) / (2.0 * zoom)
+	var view := Rect2(center - half, half * 2.0)
+	var desired := player_pos + Vector2(-CARRY_LABEL_SIZE.x * 0.5, -118.0)
+	var margin := Vector2(CARRY_LABEL_MARGIN, CARRY_LABEL_MARGIN)
+	var min_pos := view.position + margin
+	var max_pos := view.end - CARRY_LABEL_SIZE - margin
+	var label_pos := Vector2(
+		clampf(desired.x, min_pos.x, maxf(min_pos.x, max_pos.x)),
+		clampf(desired.y, min_pos.y, maxf(min_pos.y, max_pos.y))
+	)
+	carry_label.position = label_pos
 
 
 # --- joystick input --------------------------------------------------------
