@@ -744,7 +744,22 @@ func _interact() -> void:
 		if player_pos.distance_to(world_view.oven_center(i)) > OVEN_RADIUS:
 			continue
 		if baked.has(i):
-			if carry_total() < carry_cap():
+			if carry_dough > 0:
+				# Swap: take the baked loaf and load proofed dough into the freed
+				# oven without needing spare carry room (prevents a full dough bag
+				# from blocking a single-oven bakery).
+				baked.erase(i)
+				carry_bread += 1
+				loaves_collected += 1
+				carry_dough -= 1
+				oven_timers[i] = int(level["bake_ticks"])
+				trays_moved += 1
+				_sync_oven_views()
+				AudioManager.play("place", 1.05, -4.0)
+				Juice.dust(fx_layer, world_view.oven_center(i) + Vector2(0.0, -10.0), Color("#ffe08a"))
+				_float_text("LOAF + BAKING", world_view.oven_center(i) + Vector2(0.0, -66.0), Color("#ffd25a"))
+				break
+			elif carry_total() < carry_cap():
 				baked.erase(i)
 				oven_timers[i] = 0
 				carry_bread += 1

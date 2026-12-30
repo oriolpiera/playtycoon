@@ -19,6 +19,7 @@ func _ready() -> void:
 
 	await _test_daily_and_joystick()
 	await _test_dough_proof_bake_chain()
+	await _test_full_dough_bag_swap()
 	await _test_display_and_selling()
 	await _test_pads()
 	await _test_hire_helpers()
@@ -222,6 +223,60 @@ func _test_dough_proof_bake_chain() -> void:
 	check(g.dough == 12 and g.money == 12 and g.dough_batches_bought == 1, "flour sacks refill a dough bag")
 	g._interact()
 	check(g.dough == 12 and g.money == 12, "no extra bag above the restock threshold")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_full_dough_bag_swap() -> void:
+	print("== bakery smoke: full dough bag swaps at a finished oven ==")
+	_practice_session(22224)
+	var g: Node = await _spawn(_tiny_level({
+		"goal_coins": 10000, "proof_ticks": 2, "bake_ticks": 10,
+		"starting_proof": 3, "carry_capacity": 4,
+	}))
+	# Prep three proofed trays, pick all three, load one into the starting oven.
+	g._move_to(WorldView.PREP_CENTER)
+	g._interact()
+	check(g.proof_timers == [2, 2, 2], "three trays proofing")
+	g._move_to(Vector2(500.0, 1000.0))
+	g._world_tick()
+	g._world_tick()
+	check(g.proofed == [0, 1, 2], "three trays proofed")
+	for slot in 3:
+		g._move_to(g.world_view.proof_center(slot))
+		g._interact()
+	check(g.carry_dough == 3, "three proofed portions in the bag")
+	g._move_to(g.world_view.oven_center(0))
+	g._interact()
+	check(g.carry_dough == 2 and g.oven_timers[0] == 10, "one proofed portion loaded into the oven")
+	# Prep two more proofed portions while the oven bakes -> full bag of dough.
+	g._move_to(WorldView.PREP_CENTER)
+	g._interact()
+	g._move_to(Vector2(500.0, 1000.0))
+	g._world_tick()
+	g._world_tick()
+	check(g.proofed == [0, 1, 2], "second proofing batch ready")
+	g._move_to(g.world_view.proof_center(0))
+	g._interact()
+	g._move_to(g.world_view.proof_center(1))
+	g._interact()
+	check(g.carry_dough == 4 and g.carry_total() == g.carry_cap(), "bag is full of four proofed portions")
+	# Let the oven finish; the bag has no spare space for the baked loaf.
+	for _i in 8:
+		g._world_tick()
+	check(g.baked == [0], "oven finished with a loaf while the bag is full")
+	check(g.oven_timers[0] == 0, "baked oven timer is zero")
+	# Walking to the baked oven swaps a proofed portion for the loaf.
+	g._move_to(g.world_view.oven_center(0))
+	g._interact()
+	check(g.carry_dough == 3 and g.carry_bread == 1, "swap put the loaf in the bag and kept total at cap")
+	check(g.carry_total() == 4, "bag size stays at the carry cap after the swap")
+	check(g.baked.is_empty() and g.oven_timers[0] == 10, "oven immediately starts the next bake")
+	check(g.loaves_collected == 1 and g.trays_moved == 2, "swap counts collected loaf and moved tray")
+	# The loaf can be dropped at the counter while still carrying proofed dough.
+	g._move_to(WorldView.COUNTER_CENTER)
+	g._interact()
+	check(g.display_stock == 1 and g.carry_bread == 0 and g.carry_dough == 3, "counter accepts the loaf from a mixed bag")
 	g.queue_free()
 	await get_tree().process_frame
 
