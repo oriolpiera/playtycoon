@@ -1,0 +1,131 @@
+# Supermarket Tycoon
+
+Status: movement prototype (joystick + warehouse boxes + shelf inventory + checkout
+queue, daily + practice, headless smoke tests). Game id `supermarket`, title
+`SUPERMARKET TYCOON`. Builds on the shared tycoon shell and introduces **shelf
+inventory**: boxes carried from a warehouse stock area fill individual shelf units,
+shoppers take one item from a stocked shelf and walk to the checkout queue, and
+serving the queue pays revenue.
+
+## 1. Movement loop
+
+- **Playfield**: fixed 1080x1920 portrait shop, playable bounds
+  `(112, 440)-(968, 1530)`, player speed 430 px/s, fixed 100 ms tick, start at
+  `(500, 960)` between the two shelf rows.
+- **Warehouse boxes**: `WAREHOUSE_POINT = (640, 540)` holds `warehouse_boxes`
+  (starts at `starting_boxes = 10`). Entering the warehouse zone fills `carry_boxes`
+  up to `carry_cap() = 4 + market_level * market_upgrade_carry` (edge-triggered;
+  lingering does not take more). An empty warehouse gives nothing.
+- **Shelves**: `WorldView.SHELF_POSITIONS` is a 3x2 grid (`2` base shelves,
+  `+2` per EXPAND tier, up to 6 in the movement game; the pure economy supports the
+  full 6-level shelf ladder). Each built shelf stores up to
+  `shelf_capacity() = level.shelf_capacity + market_level * market_upgrade_capacity`
+  items. Walking within `SHELF_RADIUS = 92` of a shelf automatically moves carried
+  boxes into its stock up to capacity (overflow stays in hand). Shelf stock is drawn
+  on the unit as product packages and reported to the world view via
+  `set_shelves([{stock, capacity}, ...])`.
+- **Shoppers**: customer arrivals use the shared `QueueFlow` cadence (first after
+  `FIRST_CUSTOMER_TICKS = 4`, then every `CUSTOMER_INTERVAL_TICKS = 8` ticks). A
+  shopper only spawns when `queue.size() + shoppers.size() < queue_cap()` and total
+  shelf stock is strictly greater than in-flight shoppers, so every spawned shopper
+  can take a real item. Shoppers enter at `(1030, 1450)`, walk to the nearest stocked
+  shelf front (`shelf_front_point`), take one item (`shelf_stock -= 1`,
+  `items_shopped += 1`), show a grocery basket, and walk to the next checkout queue
+  slot. If their target shelf empties while they walk, they retarget another stocked
+  shelf. Shoppers carry their item into the queue (they do not return to shelves).
+- **Checkout**: `CHECKOUT_CENTER = (825, 1300)`, radius 116, 8 queue slots along the
+  floor (`WorldView.QUEUE_SLOTS`). A queued shopper only becomes servable when the
+  front customer has arrived at slot 0. Standing at checkout (or hiring the cashier)
+  serves the front arrived shopper for `item_value = 10` coins; player serve cooldown
+  is `PLAYER_SERVE_TICKS = 4`, cashier cooldown is `CASHIER_SERVE_TICKS = 10`.
+  Served shoppers pay immediately, increment `items_sold`, and walk out on the right
+  with a fade. The queue label shows `QUEUE n  SOLD m`; the HUD pills show money,
+  carried boxes (`carry/cap`) and market level (`LV x/2`).
+- **In-world purchase pads** (edge triggered through `PadZone`, one purchase per entry;
+  hidden pads ignore foot traffic):
+  - `SHELF` at `(150, 720)` buys the next shelf for `shelf_costs[shelves]` while
+    `shelves < max_shelves_cap()`. Hidden at the base cap; EXPAND first, appears
+    after expanding, hides again at the current expansion cap.
+  - `EXPAND` at `(410 + market_level * 88, 624)` buys the next market tier for
+    `market_upgrade_costs[market_level]`: `+2` max shelves, `+1` shelf capacity,
+    `+2` queue capacity, `+1` carry capacity, and a new storefront bay at the pad
+    footprint (pad moves to the next bay; hidden when fully expanded).
+  - `BOXES` at `(860, 610)` buys a warehouse box batch (`box_batch_size = 10` for
+    `box_batch_cost = 8`) always available while affordable.
+  - `STOCKER` at `(150, 1220)` (`stocker_cost`) hires the stocker: walks to the
+    warehouse, carries up to `STOCKER_CARRY_CAP = 2` boxes at a time to the nearest
+    shelf with space, and auto-buys a box batch whenever `warehouse_boxes <=
+    boxes_restock_at` and coins cover `box_batch_cost`.
+  - `CASHIER` at `(420, 1240)` (`cashier_cost`) hires the cashier: drawn behind the
+    checkout desk and serves the queue automatically on the cashier cooldown.
+- **Daily badge stats** saved on daily win: `time_ms`, `goal_coins`, `market_level`,
+  `shelves`, `items_sold`, `items_shopped`, `items_shelved`, `boxes_bought`.
+
+## 2. Economy layer (pure, deterministic)
+
+`games/supermarket/supermarket_rules.gd`, `supermarket_policy.gd`,
+`supermarket_generator.gd` and `supermarket_validator.gd` mirror the shared economy
+contract. Terms: `shelves` with per-shelf `shelf_stock` and `shop_timers[]` (each
+shelf offers one shopper item on `shop_ticks` when stocked and a queue slot is free),
+`warehouse_boxes`, `queue` (batch-checked-out for `item_value` per item),
+`market_level`, plus `buy_boxes`, `build_shelf`, `upgrade_market`, `hire_stocker`
+(auto-restock + auto-buy boxes) and `hire_cashier` (auto-checkout). Actions:
+`restock` (arg shelf index, moves one warehouse box to that shelf), `checkout`,
+`buy_boxes`, `build_shelf`, `upgrade_market`, `hire_stocker`, `hire_cashier`.
+Effective capacities: `max_shelves`, `shelf_capacity`, `queue_capacity`;
+`shelf_cost(base, n)` uses `TycoonMath.cost_growth` (1.25 growth).
+Win on `earned >= goal_coins`; stuck when the queue and every shelf are empty and
+either shelves exist with no warehouse boxes and not enough coins for a box batch, or
+no shelves exist and the first shelf is unaffordable. The policy runs in fixed
+priority order (checkout -> restock shelves -> buy boxes -> stocker -> cashier ->
+market upgrade when shelves full -> build shelves) keeping one box batch in reserve.
+
+`data/supermarket/difficulty.json`: `max_difficulty 6`, `daily_difficulty 4`,
+registry `practice_difficulty 3`. Common constants: `starting_money 30`,
+`starting_shelves 2`, `starting_boxes 10`, `item_value 10`, `box_batch_size 10`,
+`box_batch_cost 8`, `boxes_restock_at 2`, `stocker_ticks 2`, `cashier_ticks 10`,
+growth 1.25, market upgrade bonuses +2 max shelves / +1 shelf capacity / +2 queue
+capacity / +1 carry.
+
+| d | shop_ticks (s) | shelf cap | queue cap | max shelves (base -> total) | base shelf cost | stocker | cashier | market upgrades | goal coins | par window |
+|---:|---:|---:|---:|---|---:|---:|---:|---|---:|---|
+| 1 | 50 (5.0) | 4 | 4 | 3 -> 7 | 25 | 35 | 50 | 40, 70 | 100 | 20-50 s |
+| 2 | 45 (4.5) | 4 | 4 | 4 -> 8 | 25 | 45 | 60 | 50, 100 | 400 | 45-85 s |
+| 3 | 40 (4.0) | 5 | 5 | 6 -> 10 | 26 | 55 | 75 | 80, 150 | 800 | 60-95 s |
+| 4 | 35 (3.5) | 5 | 5 | 7 -> 11 | 28 | 65 | 85 | 100, 190 | 1700 | 85-125 s |
+| 5 | 30 (3.0) | 5 | 5 | 8 -> 12 | 30 | 75 | 100 | 130, 240 | 3400 | 110-160 s |
+| 6 | 25 (2.5) | 6 | 6 | 9 -> 13 | 32 | 85 | 120 | 160, 300 | 6000 | 135-200 s |
+
+## 3. Files & verification
+
+- `games/supermarket/supermarket_game.gd/.tscn`: movement controller, virtual
+  joystick, `PadZone` purchase pads, `QueueFlow` shopper cadence, fixed 100 ms tick,
+  shelf stock loop, checkout queue, helpers, win overlay/save/streak/practice/menu.
+- `games/supermarket/supermarket_world_view.gd`: checker-tiled shop floor, green
+  storefront facade with expansion bays, warehouse pallet with cardboard boxes,
+  six shelf units with visible product stock and price tags, checkout desk with
+  cashier + conveyor + register, queue lane markers, purchase pads and HUD pills.
+- `games/supermarket/supermarket_worker_view.gd` (player and stocker variants),
+  `supermarket_customer_view.gd` (shopper with groceries and waiting bubble).
+- `data/supermarket/difficulty.json`; registry entry `SUPERMARKET TYCOON`;
+  `data/schedule.json` preserves the earlier two-, three-, four-, five- and
+  six-game segments and appends a seven-game rotation segment from 2027-01-01
+  (`["farm","pizzeria","cafeteria","hotel","carwash","bakery","supermarket"]`)
+  while keeping `rotation` latest for streak continuity.
+- `tests/test_supermarket_generator.gd`: rules/policy/generator/validator suite
+  (728 checks, 360-seed sweep, 50-date daily sweep). Locked seed: `supermarket`
+  2026-12-28 -> `1081763235`.
+- `tests/smoke_supermarket_game.tscn`: daily load + joystick, warehouse boxes ->
+  shelf stock + BOXES pad, shoppers taking shelf stock into the checkout queue,
+  queue cap/serve cooldown, SHELF/EXPAND pads and capacity bonuses, cashier +
+  stocker helpers (restock and auto-buy), win + daily save, practice + menu.
+- `SaveManager` streaks follow `DailySchedule.previous_occurrence`, keeping farm,
+  pizzeria, cafeteria, hotel, carwash, bakery and supermarket streaks continuous
+  across the 2027-01-01 seven-game rollout.
+
+## 4. Out of scope (v1)
+
+Multiple product categories/prices, shelf restock timers per product, shopping
+lists, discount promotions, unclean spills/cleaner, checkout lanes with separate
+queues, dynamic map growth (fixed shop floor with storefront bays), new audio
+infrastructure (placeholder SFX reused), AI bitmap art (vector 2.5D drawing only).

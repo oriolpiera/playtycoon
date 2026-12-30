@@ -1,0 +1,544 @@
+extends Node
+## Headless end-to-end smoke test of Supermarket Tycoon (movement prototype).
+## Run: godot --headless --path . tests/smoke_supermarket_game.tscn
+
+const Gen := preload("res://games/supermarket/supermarket_generator.gd")
+const WorldView := preload("res://games/supermarket/supermarket_world_view.gd")
+const Registry := preload("res://core/game_registry.gd")
+const TEST_SAVE := "user://test_tycoon_progress.json"
+const TEST_DATE := "2001-01-01"
+const SUPERMARKET_SCENE := "res://games/supermarket/supermarket_game.tscn"
+
+var _failures := 0
+
+
+func _ready() -> void:
+	SaveManager.save_path = TEST_SAVE
+	SaveManager.data = SaveManager._default_data()
+	SaveManager.save_data()
+
+	await _test_daily_and_joystick()
+	await _test_warehouse_shelves_and_boxes()
+	await _test_shoppers_and_checkout()
+	await _test_pads_and_expand()
+	await _test_helpers()
+	await _test_win_and_daily_save()
+	await _test_practice_and_menu()
+
+	if FileAccess.file_exists(TEST_SAVE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
+	Engine.time_scale = 1.0
+
+	print("smoke_supermarket_game: %s" % ("OK" if _failures == 0 else "%d FAILURES" % _failures))
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	if not cond:
+		_failures += 1
+		printerr("FAIL: " + msg)
+
+
+func _tiny_level(over: Dictionary = {}) -> Dictionary:
+	var lvl := {
+		"version": 1, "game": "supermarket", "seed": 1, "difficulty": 1, "tick_ms": 100,
+		"starting_money": 30, "starting_shelves": 2, "starting_boxes": 10,
+		"item_value": 10, "box_batch_size": 10, "box_batch_cost": 8, "boxes_restock_at": 2,
+		"shop_ticks": 3, "shelf_capacity": 2, "queue_capacity": 2,
+		"shelf_base_cost": 25, "shelf_cost_growth": 1.25, "max_shelves": 3,
+		"shelf_costs": [25, 32, 40, 49, 62],
+		"stocker_cost": 30, "stocker_ticks": 2, "cashier_cost": 40, "cashier_ticks": 5,
+		"market_upgrade_costs": [20, 30], "market_upgrade_shelves": 1,
+		"market_upgrade_capacity": 1, "market_upgrade_queue": 1, "market_upgrade_carry": 1,
+		"goal_coins": 10000, "par_ticks": 100, "solution": [],
+	}
+	for k in over:
+		lvl[k] = over[k]
+	return lvl
+
+
+func _spawn(override_level: Dictionary = {}, skip_reload: bool = false) -> Node:
+	var scene: PackedScene = load(SUPERMARKET_SCENE)
+	var game: Node = scene.instantiate()
+	if not override_level.is_empty():
+		game.level_override = override_level
+	game.manual_sim = true
+	game.test_skip_reload = skip_reload
+	add_child(game)
+	await get_tree().process_frame
+	return game
+
+
+func _has_overlay(game: Node, script_file: String) -> bool:
+	for child in game.ui_layer.get_children():
+		var s = child.get_script()
+		if s != null and str(s.resource_path).ends_with(script_file):
+			return true
+	return false
+
+
+func _find_menu(root: Node) -> Node:
+	for c in root.get_children():
+		var s = c.get_script()
+		if s != null and str(s.resource_path).ends_with("hamburger_menu.gd"):
+			return c
+	return null
+
+
+func _has_ui_label(game: Node, needle: String) -> bool:
+	for c in game.ui_layer.get_children():
+		if c is Label and (c as Label).text.contains(needle):
+			return true
+	return false
+
+
+func _practice_session(seed_value: int) -> void:
+	GameSession.game_id = "supermarket"
+	GameSession.mode = "practice"
+	GameSession.date_string = ""
+	GameSession.seed_value = seed_value
+	GameSession.difficulty = 1
+
+
+func _stock_shelves(game: Node, amounts: Array) -> void:
+	game.shelf_stock = amounts.duplicate()
+	game._sync_shelves_view()
+
+
+func _test_daily_and_joystick() -> void:
+	print("== supermarket smoke: daily load and joystick ==")
+	GameSession.game_id = "supermarket"
+	GameSession.mode = "daily"
+	GameSession.date_string = TEST_DATE
+	GameSession.seed_value = 0
+	GameSession.difficulty = 0
+	var g: Node = await _spawn()
+	check(g.difficulty == 4, "daily uses daily difficulty 4")
+	check(g.mode == "daily", "daily mode")
+	check(g.money == 30 and g.market_level == 0, "initial resources")
+	check(g.shelves == 2 and g.shelf_stock == [0, 0], "two empty base shelves")
+	check(g.warehouse_boxes == 10 and g.carry_boxes == 0, "ten warehouse boxes, nothing carried")
+	check(g.carry_cap() == 4, "base carry cap is 4")
+	check(g.queue_cap() == int(g.level["queue_capacity"]), "base queue cap from level")
+	check(g.player_pos == Vector2(500.0, 960.0), "player starts in the shop aisle")
+	check(g.world_view.market_level == 0, "world view market level 0")
+	check(g.world_view.unlocked_shelf_slots() == 2, "two shelf slots unlocked")
+	check(g.world_view.shelf_center(0) == WorldView.SHELF_POSITIONS[0], "shelf center helper")
+	check(g.world_view.shelf_front_point(0) == WorldView.SHELF_POSITIONS[0] + Vector2(0.0, 68.0), "shelf front point helper")
+	check(g.max_shelves_cap() == 2, "base shelf cap is 2")
+	check(not g.shelf_pad_label.visible, "shelf pad hidden at base cap")
+	check(g.expand_pad_label.visible and g.expand_pad_label.text == "EXPAND\n%d" % g.next_expand_cost(), "expand pad label")
+	check(g.boxes_pad_label.visible and g.boxes_pad_label.text == "BOXES\n%d" % int(g.level["box_batch_cost"]), "boxes pad label")
+	check(g.stocker_pad_label.visible and g.stocker_pad_label.text == "STOCKER\n%d" % g.stocker_cost(), "stocker pad label")
+	check(g.cashier_pad_label.visible and g.cashier_pad_label.text == "CASHIER\n%d" % g.cashier_cost(), "cashier pad label")
+	check(g.world_view.pads.size() == 4, "four purchase pads visible at start")
+	check(g.coins_label.text == "30" and g.boxes_label.text == "0/4" and g.market_label.text == "LV 0/2", "HUD labels")
+	check(g.warehouse_label.text == "BOXES 10", "warehouse label")
+	check(g.checkout_label.text == "QUEUE 0  SOLD 0", "checkout label")
+	check(not bool(g.workers["stocker"]["hired"]) and not g.cashier_hired, "no helpers hired")
+	check(g.hint_label.text.contains("WAREHOUSE") or g.hint_label.text.contains("boxes"), "initial hint mentions warehouse boxes")
+
+	# Joystick: HUD strip rejected, drag clamps to radius, movement at 430 px/s.
+	check(not g._joystick_press(Vector2(540.0, 100.0)), "joystick press in the top HUD ignored")
+	check(g._joystick_press(Vector2(540.0, 1300.0)), "joystick press accepted in play area")
+	g._joystick_drag(Vector2(540.0 + 400.0, 1300.0))
+	check(g.joystick_knob == Vector2(110.0, 0.0), "knob offset clamped to radius")
+	var x0: float = g.player_pos.x
+	g._move_player(0.5)
+	check(absf(g.player_pos.x - (x0 + 215.0)) < 0.01 and absf(g.player_pos.y - 960.0) < 0.01, "walks right at 430 px/s")
+	check(g.moving, "moving flag set")
+	g._joystick_drag(Vector2(540.0 + 10.0, 1300.0))
+	var pos_before: Vector2 = g.player_pos
+	g._move_player(0.5)
+	check(g.player_pos == pos_before and not g.moving, "deadzone stops movement")
+	g._joystick_drag(Vector2(540.0 - 400.0, 1300.0 - 400.0))
+	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
+	g._move_player(3.0)
+	check(g.player_pos == Vector2(112.0, 440.0), "player clamped to playfield bounds")
+	g._joystick_release()
+	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_warehouse_shelves_and_boxes() -> void:
+	print("== supermarket smoke: warehouse boxes -> shelf stock, BOXES pad ==")
+	_practice_session(22222)
+	var g: Node = await _spawn(_tiny_level())
+	g._interact()
+	check(g.carry_boxes == 0 and g.warehouse_boxes == 10, "nothing to interact with at start")
+
+	# Pick up boxes at the warehouse (edge-triggered).
+	g._move_to(g.WAREHOUSE_POINT)
+	g._interact()
+	check(g.carry_boxes == 4 and g.warehouse_boxes == 6, "warehouse fills carry to cap")
+	check(g.boxes_label.text == "4/4" and g.carry_label.visible and g.carry_label.text == "B4", "carry HUD and badge")
+	check(g.warehouse_label.text == "BOXES 6", "warehouse label updates")
+	g._interact()
+	check(g.carry_boxes == 4 and g.warehouse_boxes == 6, "lingering at warehouse does not take more")
+	check(g.hint_label.text.contains("shelf"), "hint explains carrying boxes to a shelf")
+
+	# Drop boxes at shelves up to shelf capacity.
+	g._move_to(g.world_view.shelf_center(0))
+	g._interact()
+	check(g.shelf_stock[0] == 2 and g.carry_boxes == 2, "first shelf fills to capacity 2")
+	check(g.items_shelved == 2, "items_shelved stat")
+	check(int(g.world_view.shelves_info[0]["stock"]) == 2, "world view shelf stock synced")
+	check(g.carry_label.text == "B2", "carry badge updates after drop")
+	g._interact()
+	check(g.shelf_stock[0] == 2 and g.carry_boxes == 2, "full shelf does not take more boxes")
+	g._move_to(g.world_view.shelf_center(1))
+	g._interact()
+	check(g.shelf_stock[1] == 2 and g.carry_boxes == 0, "second shelf takes the rest")
+	check(g.items_shelved == 4 and not g.carry_label.visible, "carry empty after second shelf")
+	# A full shelf keeps carried boxes in hand.
+	g._move_to(g.WAREHOUSE_POINT)
+	g._interact()
+	check(g.carry_boxes == 4 and g.warehouse_boxes == 2, "second trip picks up four more boxes")
+	g._move_to(g.world_view.shelf_center(0))
+	g._interact()
+	check(g.carry_boxes == 4 and g.shelf_stock[0] == 2, "full shelf leaves carried boxes untouched")
+
+	# BOXES pad buys a warehouse batch (edge-triggered).
+	g._move_to(g.pad_boxes_pos())
+	g._interact()
+	check(g.money == 22 and g.warehouse_boxes == 12 and g.boxes_bought == 1, "BOXES pad buys a batch")
+	check(g.boxes_pad_label.text == "BOXES\n8", "BOXES pad price stays visible")
+	g._interact()
+	check(g.money == 22 and g.warehouse_boxes == 12, "no repeat purchase while lingering")
+	g._move_to(Vector2(500.0, 960.0))
+	g._interact()
+
+	# Empty warehouse gives nothing.
+	g.carry_boxes = 0
+	g.warehouse_boxes = 0
+	g._sync_labels()
+	g._move_to(g.WAREHOUSE_POINT)
+	g._interact()
+	check(g.carry_boxes == 0, "empty warehouse cannot fill carry")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_shoppers_and_checkout() -> void:
+	print("== supermarket smoke: shoppers take shelf stock, checkout queue ==")
+	_practice_session(22223)
+	var g: Node = await _spawn(_tiny_level({"shop_ticks": 3, "shelf_capacity": 3, "queue_capacity": 2}))
+	# Stock the shelves through the real warehouse loop.
+	g._move_to(g.WAREHOUSE_POINT)
+	g._interact()
+	g._move_to(g.world_view.shelf_center(0))
+	g._interact()
+	check(g.shelf_stock[0] == 3 and g.carry_boxes == 1, "shelf 0 filled to capacity 3")
+	g._move_to(g.world_view.shelf_center(1))
+	g._interact()
+	check(g.shelf_stock[1] == 1 and g.carry_boxes == 0, "shelf 1 takes the remaining box")
+	var total_stock: int = g._total_shelf_stock()
+	check(total_stock == 4, "four items on shelves")
+
+	# Shoppers arrive on the queue flow cadence and take an item.
+	g._move_to(Vector2(500.0, 960.0))
+	g._interact()
+	for _i in 30:
+		g._world_tick()
+		if g.shoppers.size() > 0:
+			break
+	check(g.shoppers.size() == 1, "shopper spawned when shelves have stock")
+	check(g.shoppers[0]["target_shelf"] >= 0, "shopper picked a stocked shelf")
+	g._update_customers(10.0)
+	check(g.shoppers.is_empty() and g.queue.size() == 1, "shopper took an item and joined the queue")
+	check(g._total_shelf_stock() == total_stock - 1 and g.items_shopped == 1, "shelf stock decremented into queue")
+	check(g.queue[0]["view"].has_item, "shopper view carries the item")
+	check(g.checkout_label.text == "QUEUE 1  SOLD 0", "queue label updates")
+	g._update_customers(10.0)
+	check(bool(g.queue[0]["arrived"]), "front shopper reached queue slot")
+	check(g.queue[0]["pos"] == WorldView.QUEUE_SLOTS[0], "front shopper at queue slot 0")
+	check(g.queue[0]["view"].waiting, "waiting shopper shows checkout bubble")
+
+	# Nobody serves while the player is away and no cashier is hired.
+	g._move_to(Vector2(500.0, 1200.0))
+	var earned_before: int = g.earned
+	for _i in 10:
+		g._world_tick()
+	check(g.earned == earned_before and g.queue.size() == 1, "no sale without player or cashier")
+
+	# The player standing at checkout serves the front shopper.
+	g._move_to(g.CHECKOUT_CENTER)
+	g._world_tick()
+	check(g.earned == 10 and g.money == 40 and g.items_sold == 1, "checkout pays item_value")
+	check(g.queue.is_empty(), "served shopper removed from queue")
+	check(g.checkout_label.text == "QUEUE 0  SOLD 1", "checkout label shows sale")
+	check(g.progress_label.text == "Earned 10 / 10000", "progress label updates")
+	check(g.customer_served_count >= 1 and not g.leavers.is_empty(), "served shopper walks away")
+
+	# Queue cap blocks new shoppers; player service has a 4-tick cooldown.
+	_stock_shelves(g, [3, 3])
+	g._move_to(Vector2(500.0, 1200.0))
+	for _i in 120:
+		g._world_tick()
+		g._update_customers(10.0)
+		g._update_customers(10.0)
+		if g.queue.size() >= g.queue_cap():
+			break
+	check(g.queue.size() == g.queue_cap(), "queue fills to queue_cap")
+	check(g.queue.size() <= 2, "queue respects tiny level cap 2")
+	check(g.shoppers.is_empty(), "no extra shoppers spawned past queue cap")
+	g._move_to(g.CHECKOUT_CENTER)
+	g._world_tick()
+	check(g.items_sold == 2, "front queued shopper served")
+	check(g.queue.size() == 1, "one shopper remains")
+	g._world_tick()
+	check(g.items_sold == 2, "player serve cooldown blocks immediate second sale")
+	for _i in 3:
+		g._world_tick()
+	check(g.items_sold == 3, "second sale after cooldown")
+
+	# A shelf with no stock produces no shoppers.
+	_stock_shelves(g, [0, 0])
+	g.queue.clear()
+	g.shoppers.clear()
+	for _i in 40:
+		g._world_tick()
+	check(g.shoppers.is_empty(), "empty shelves spawn no shoppers")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_pads_and_expand() -> void:
+	print("== supermarket smoke: SHELF / EXPAND pads and capacities ==")
+	_practice_session(33333)
+	var g: Node = await _spawn(_tiny_level({"starting_money": 200, "shop_ticks": 50}))
+	check(g.money == 200, "starts with 200 coins")
+	check(g.expand_pad_label.visible and g.expand_pad_label.text == "EXPAND\n20", "expand pad label")
+	# Hidden SHELF pad at base cap does not react.
+	g._move_to(g.pad_shelf_pos())
+	g._interact()
+	check(g.shelves == 2 and g.money == 200 and not _has_ui_label(g, "EXPAND FIRST"), "hidden SHELF pad stays silent at base")
+	g._move_to(Vector2(500.0, 960.0))
+	g._interact()
+	# First market expansion.
+	var expand_pad_before: Vector2 = g.pad_expand_pos()
+	g._move_to(expand_pad_before)
+	g._interact()
+	check(g.market_level == 1 and g.money == 180, "first market expansion bought")
+	check(g.max_shelves_cap() == 4 and g.carry_cap() == 5, "expansion raises shelf cap and carry cap")
+	check(g.shelf_capacity() == 3 and g.queue_cap() == 3, "expansion raises shelf capacity and queue cap")
+	check(g.world_view.unlocked_shelf_slots() == 4, "world view unlocks two shelf slots")
+	check(g.pad_expand_pos() != expand_pad_before, "expand pad moves to the next bay footprint")
+	check(g.shelf_pad_label.visible and g.shelf_pad_label.text == "SHELF\n%d" % int((g.level["shelf_costs"] as Array)[2]), "shelf pad appears after expansion")
+	check(g.world_view.pads.size() == 5, "five purchase pads after expansion")
+	g._interact()
+	check(g.market_level == 1 and g.money == 180, "no repeat expansion while lingering")
+	g._move_to(Vector2(500.0, 960.0))
+	g._interact()
+	# Build shelves up to the current expansion cap.
+	g._move_to(g.pad_shelf_pos())
+	g._interact()
+	var cost2 := int((g.level["shelf_costs"] as Array)[2])
+	check(g.shelves == 3 and g.shelf_stock.size() == 3, "third shelf built at SHELF pad")
+	check(g.money == 180 - cost2 and g.shelves_built == 1, "shelf cost paid")
+	check(int(g.world_view.shelves_info.size()) == 3, "world view shelf added")
+	g._move_to(Vector2(500.0, 960.0))
+	g._interact()
+	g._move_to(g.pad_shelf_pos())
+	g._interact()
+	check(g.shelves == 4 and g.shelf_stock.size() == 4, "fourth shelf built")
+	check(not g.shelf_pad_label.visible, "shelf pad hides at current expansion cap")
+	var money_at_cap: int = g.money
+	g._move_to(Vector2(500.0, 960.0))
+	g._interact()
+	g._move_to(g.pad_shelf_pos())
+	g._interact()
+	check(g.money == money_at_cap and not _has_ui_label(g, "EXPAND FIRST"), "hidden SHELF pad stays silent at cap")
+	# Second expansion.
+	g._move_to(Vector2(500.0, 960.0))
+	g._interact()
+	g._move_to(g.pad_expand_pos())
+	g._interact()
+	check(g.market_level == 2 and g.money == money_at_cap - 30, "second market expansion bought")
+	check(g.max_shelves_cap() == 6 and g.carry_cap() == 6, "second expansion raises shelf and carry caps")
+	check(g.shelf_capacity() == 4 and g.queue_cap() == 4, "second expansion raises capacity and queue caps")
+	check(g.world_view.unlocked_shelf_slots() == 6, "world view unlocks all six shelf slots")
+	check(not g.expand_pad_label.visible, "expand pad hides when maxed")
+	check(g.shelf_pad_label.visible, "shelf pad returns at higher cap")
+	var money_at_max: int = g.money
+	g._move_to(Vector2(500.0, 960.0))
+	g._interact()
+	g._move_to(g.pad_expand_pos())
+	g._interact()
+	check(g.money == money_at_max and not _has_ui_label(g, "MARKET MAX"), "hidden EXPAND pad stays silent at max level")
+	# BOXES pad + upgraded carry fills and drops up to the new shelf capacity.
+	g._move_to(g.pad_boxes_pos())
+	g._interact()
+	check(g.money == money_at_max - 8 and g.warehouse_boxes == 20, "BOXES pad adds a batch")
+	g._move_to(g.WAREHOUSE_POINT)
+	g._interact()
+	check(g.carry_boxes == 6 and g.warehouse_boxes == 14, "upgraded carry fills to cap 6 at warehouse")
+	check(g.boxes_label.text == "6/6", "carry HUD shows 6/6")
+	g._move_to(g.world_view.shelf_center(0))
+	g._interact()
+	check(g.shelf_stock[0] == 4 and g.carry_boxes == 2, "upgraded shelf capacity accepts four boxes")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_helpers() -> void:
+	print("== supermarket smoke: CASHIER and STOCKER helpers ==")
+	# --- Cashier serves the checkout queue without the player. ---
+	_practice_session(44444)
+	var g: Node = await _spawn(_tiny_level({"starting_money": 500, "goal_coins": 100000, "shop_ticks": 50, "queue_capacity": 4}))
+	check(g.stocker_cost() == 30 and g.cashier_cost() == 40, "helper prices")
+	g._move_to(g.pad_cashier_pos())
+	g._interact()
+	check(g.cashier_hired and g.money == 460, "cashier hired")
+	check(bool(g.world_view.cashier_hired), "cashier drawn behind the checkout desk")
+	check(not g.cashier_pad_label.visible, "cashier pad disappears once hired")
+	g._interact()
+	check(g.money == 460, "no repeat cashier hire while in zone")
+	_stock_shelves(g, [2, 2])
+	g._move_to(Vector2(500.0, 960.0))
+	var earned_before: int = g.earned
+	for _i in 160:
+		g._world_tick()
+		g._update_customers(10.0)
+		g._update_customers(10.0)
+		if g.earned > earned_before:
+			break
+	check(g.earned > earned_before, "cashier served a shopper without the player at checkout")
+	check(g.player_pos.distance_to(g.CHECKOUT_CENTER) > g.CHECKOUT_RADIUS, "player stayed away from checkout")
+	g.queue_free()
+	await get_tree().process_frame
+
+	# --- Stocker moves warehouse boxes to shelves and auto-buys batches. ---
+	_practice_session(44445)
+	var g2: Node = await _spawn(_tiny_level({"starting_money": 500, "goal_coins": 100000, "starting_boxes": 4, "shelf_capacity": 2, "shop_ticks": 50}))
+	g2._move_to(g2.pad_stocker_pos())
+	g2._interact()
+	check(bool(g2.workers["stocker"]["hired"]) and g2.money == 470, "stocker hired")
+	check(g2.workers["stocker"]["view"] != null, "stocker view spawned")
+	check(not g2.stocker_pad_label.visible, "stocker pad disappears once hired")
+	g2._move_to(Vector2(500.0, 960.0))
+	g2._interact()
+	var shelved_before: int = g2.items_shelved
+	for _i in 80:
+		g2._update_workers(5.0)
+		g2._world_tick()
+		if int(g2.shelf_stock[0]) + int(g2.shelf_stock[1]) > 0:
+			break
+	check(g2.items_shelved > shelved_before, "stocker restocked a shelf from the warehouse")
+	check(g2._total_shelf_stock() > 0, "shelf stock increased via stocker")
+	# Auto-buy boxes at threshold when the stocker is working.
+	g2.shelf_stock = [g2.shelf_capacity(), g2.shelf_capacity()]
+	g2._sync_shelves_view()
+	g2.shoppers.clear()
+	g2.queue.clear()
+	g2.warehouse_boxes = 0
+	g2.money = 100
+	g2.boxes_bought = 0
+	g2._world_tick()
+	check(g2.warehouse_boxes == int(g2.level["box_batch_size"]), "stocker auto-buys boxes at threshold")
+	check(g2.money == 92 and g2.boxes_bought == 1, "auto-buy pays box batch cost")
+	g2.queue_free()
+	await get_tree().process_frame
+
+
+func _test_win_and_daily_save() -> void:
+	print("== supermarket smoke: win and daily save ==")
+	GameSession.game_id = "supermarket"
+	GameSession.mode = "daily"
+	GameSession.date_string = TEST_DATE
+	GameSession.seed_value = 0
+	GameSession.difficulty = 0
+	var g: Node = await _spawn(_tiny_level({
+		"goal_coins": 10, "item_value": 10, "starting_boxes": 2,
+		"shelf_capacity": 2, "shop_ticks": 2, "queue_capacity": 2,
+	}))
+	g._move_to(g.WAREHOUSE_POINT)
+	g._interact()
+	check(g.carry_boxes == 2 and g.warehouse_boxes == 0, "picked up the two starting boxes")
+	g._move_to(g.world_view.shelf_center(0))
+	g._interact()
+	check(g.shelf_stock[0] == 2 and g.carry_boxes == 0, "stocked shelf 0")
+	g._move_to(Vector2(500.0, 960.0))
+	g._interact()
+	for _i in 60:
+		g._world_tick()
+		g._update_customers(10.0)
+		g._update_customers(10.0)
+		if not g.queue.is_empty() and bool(g.queue[0]["arrived"]):
+			break
+	check(not g.queue.is_empty() and bool(g.queue[0]["arrived"]), "shopper reached checkout")
+	g._move_to(g.CHECKOUT_CENTER)
+	for _i in 80:
+		g._world_tick()
+		if g.finished:
+			break
+	check(g.finished, "win when checkout revenue reaches the goal")
+	check(g.items_sold == 1 and g.earned == 10, "one item sold on the winning tick")
+	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
+	var q_before: int = g.queue.size()
+	g._world_tick()
+	check(g.queue.size() == q_before, "world frozen after winning")
+	await get_tree().create_timer(0.7).timeout
+	check(_has_overlay(g, "win_overlay.gd"), "win overlay shown")
+	var saved := SaveManager.get_daily_result("supermarket", TEST_DATE)
+	check(not saved.is_empty(), "supermarket daily result saved")
+	check(int(saved.get("goal_coins", 0)) == 10, "goal saved")
+	check(int(saved.get("market_level", -1)) == 0, "market_level stat saved")
+	check(int(saved.get("shelves", -1)) == 2, "shelves stat saved")
+	check(int(saved.get("items_sold", -1)) == 1, "items_sold stat saved")
+	check(int(saved.get("items_shopped", -1)) == 1, "items_shopped stat saved")
+	check(int(saved.get("items_shelved", -1)) == 2, "items_shelved stat saved")
+	check(int(saved.get("boxes_bought", -1)) == 0, "boxes_bought stat saved")
+	check(int(saved.get("time_ms", 0)) > 0, "time saved")
+	check(SaveManager.current_streak("supermarket", TEST_DATE) == 1, "supermarket streak is 1")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_practice_and_menu() -> void:
+	print("== supermarket smoke: practice + difficulty menu ==")
+	GameSession.game_id = "supermarket"
+	GameSession.mode = "practice"
+	GameSession.date_string = ""
+	GameSession.seed_value = 12345
+	GameSession.difficulty = 1
+	var g: Node = await _spawn()
+	var dp1 := Gen.difficulty_params(1)
+	check(g.difficulty == 1, "practice difficulty 1")
+	check(int(g.level["max_shelves"]) == int(dp1["max_shelves"]), "practice d1 level from generator")
+	check((g.level["market_upgrade_costs"] as Array).size() == 2, "practice d1 has two market upgrades")
+	g.earned = int(g.level["goal_coins"])
+	g._interact()
+	check(g.finished, "practice finishes on the goal")
+	await get_tree().create_timer(0.7).timeout
+	check(_has_overlay(g, "win_overlay.gd"), "practice win overlay shown")
+	check(SaveManager.practice_best_time_ms("supermarket") > 0, "practice best recorded")
+	g.queue_free()
+	await get_tree().process_frame
+
+	SaveManager.set_difficulty_override(0)
+	GameSession.game_id = "supermarket"
+	GameSession.mode = "daily"
+	GameSession.date_string = "2001-01-02"
+	GameSession.seed_value = 0
+	GameSession.difficulty = 0
+	var g2: Node = await _spawn({}, true)
+	var menu = _find_menu(g2)
+	check(menu != null, "supermarket scene has hamburger menu")
+	if menu != null:
+		check(menu.game_id == "supermarket" and menu.mode == "daily", "menu wired for supermarket daily")
+		menu.open_drawer()
+		check(menu.is_open(), "menu drawer opens")
+		check(menu._options_box.get_child_count() == 7, "menu lists Default + levels 1..6")
+		menu.select_level(2)
+		check(SaveManager.get_difficulty_override() == 2, "menu saves difficulty override")
+		check(not menu.is_open(), "menu closes after selection")
+		check(GameSession.difficulty == Registry.resolve_difficulty("supermarket", "daily", 2), "callback resolves supermarket difficulty")
+		check(GameSession.difficulty == 2, "supermarket daily override level 2")
+	var g3: Node = await _spawn()
+	check(g3.difficulty == 2, "restarted game uses new difficulty")
+	check(int(g3.level["max_shelves"]) == int(Gen.difficulty_params(2)["max_shelves"]), "restarted game has level 2 market")
+	g2.queue_free()
+	g3.queue_free()
+	await get_tree().process_frame
