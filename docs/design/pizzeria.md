@@ -1,6 +1,7 @@
 # Pizza Tycoon
 
-Status: movement prototype (joystick + tomato garden, daily + practice, headless smoke
+Status: movement prototype (joystick + tomato garden, camera reveal, reserved kitchen
+bays, directional characters, AI-ready sprite layer, daily + practice, headless smoke
 tests). Game id `pizzeria`, title `PIZZA TYCOON`. Shares the tycoon loop of Farm Tycoon
 with a pizzeria skin and an explicit oven cooking timer.
 
@@ -34,6 +35,28 @@ with a pizzeria skin and an explicit oven cooking timer.
     picks cooked pizzas into a 3-item carry and delivers them to the counter;
   - `CASHIER` pad at `(628, 1330)` (`cashier_cost`) hires the counter cashier who serves
     the queue from the counter stock every `CASHIER_SERVE_TICKS`.
+
+- **Camera reveal**: the playfield renders through a 952x1180 `SubViewport` with a
+  smoothed 1.5x `Camera2D` following the player inside the playfield limits; the frame,
+  HUD pills and joystick stay fixed while station/pad/carry labels and float texts live in
+  the world layer and move with the camera. The tiled floor overscans past the playfield
+  and the camera limits include the pizzaiolo's full sprite at every edge.
+- **Reserved kitchen bays**: unbuilt kitchen tiers are drawn as translucent outlined bay
+  footprints on the oven wall's right side with a `+` marker and `KITCHEN n` label; each
+  slot disappears when that kitchen level is bought and the bay art is built in place.
+- **Fixed HUD pills**: money / sauce / kitchen pills are drawn by
+  `pizzeria_hud_view.gd` on the UI canvas layer (outside the world viewport), so the
+  camera never scrolls or zooms them.
+- **Directional people and walk animation**: `pizzeria_worker_view.gd` and
+  `pizzeria_customer_view.gd` track `facing` (`front`/`back`) and use directional AI
+  sprites when available. Moving up shows the back, moving down shows the front,
+  horizontal movement keeps the current facing; walking adds procedural stride
+  bob/sway/rock/squash for the player, helpers and queue/leaver customers.
+- **Sprite kit with vector fallback**: `pizzeria_art.gd` mirrors `farm_art.gd`
+  (`use_art` flag, texture cache, centered/bottom-centered draw helpers). Prompts are
+  listed in `tools/art/assets.txt` and `games/pizzeria/assets/README.md`; while the PNGs
+  are not generated the vector pass draws everything unchanged.
+- **Win confetti**: plays on a fixed screen-space FX layer outside the world viewport.
 
 Constants: 1080x1920 portrait layout, playfield `(112,440)-(968,1530)`, player speed
 430 px/s, game tick 100 ms, queue cap 4, first customer after 4 ticks then every 8 ticks,
@@ -96,12 +119,18 @@ touching the other.
 ## 4. Files & verification
 
 - `games/pizzeria/pizzeria_game.gd/.tscn`: controller and scene.
-- `games/pizzeria/pizzeria_world_view.gd`: tiled kitchen floor, brick oven wall growing
-  with kitchen level, prep table with sauce bowl, pass boards, tomato garden, tricolore
-  counter, pads and HUD pills.
+- `games/pizzeria/pizzeria_world_view.gd`: overscanned tiled kitchen floor, brick oven
+  wall growing with kitchen level and reserved future bays, prep table with sauce bowl,
+  pass boards, tomato garden, tricolore counter, pads and sprite swaps with vector
+  fallback.
+- `games/pizzeria/pizzeria_hud_view.gd`: fixed screen-space money / sauce / kitchen
+  pills.
+- `games/pizzeria/pizzeria_art.gd`: sprite loader/cache with `use_art` flag and draw
+  helpers; `games/pizzeria/assets/README.md` lists the drop-in PNG names.
 - `games/pizzeria/pizzeria_oven_view.gd`, `pizzeria_pizza_view.gd`,
-  `pizzeria_worker_view.gd` (chef/player + gardener/runner variants),
-  `pizzeria_customer_view.gd` (pizza demand bubble + pizza box).
+  `pizzeria_worker_view.gd` (chef/player + gardener/runner variants, directional
+  facing), `pizzeria_customer_view.gd` (directional facing, pizza demand bubble + pizza
+  box).
 - `data/pizzeria/difficulty.json`; registry entry in `core/game_registry.gd`; `pizzeria`
   added to the rotation in `data/schedule.json`.
 - `tests/test_pizzeria_generator.gd`: rules (bake timing, pass-full stall, sauce
@@ -109,9 +138,11 @@ touching the other.
   invalid no-ops), determinism, invariants, validator negatives, 360-seed sweep,
   50-date daily sweep, locked seed. Locked seed: `pizzeria` 2026-12-28 ->
   `367762718`.
-- `tests/smoke_pizzeria_game.tscn`: daily load/joystick, tomatoes -> sauce, oven bake +
-  pass + counter + queue, OVEN/KITCHEN pads, gardener/runner/cashier automation, win +
-  daily save, practice + difficulty menu.
+- `tests/smoke_pizzeria_game.tscn`: daily load/joystick + facing, camera follow and
+  full-sprite visibility at playfield edges, tomatoes -> sauce, oven bake + pass +
+  counter + queue, customer walk-pose reset on queue advance, OVEN/KITCHEN pads and
+  reserved kitchen bay slots, art fallback + asset-list wiring, gardener/runner/cashier
+  automation, win + screen-space confetti + daily save, practice + difficulty menu.
 - `tests/test_schedule.gd`: both games registered, daily rotation alternates, both
   locked seeds stable.
 
