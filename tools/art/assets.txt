@@ -24,3 +24,32 @@ customer_b_back | 512 | a cute chubby village customer seen from behind in three
 customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
 seller | 512 | a smiling market vendor wearing a blue cap and blue apron standing behind a small wooden counter, upper body, cute chunky cartoon character
 pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
+# Cafeteria Tycoon asset batch (loader wired in games/cafeteria/cafeteria_art.gd;
+# vector fallback remains active until these sprites are generated and copied to
+# games/cafeteria/assets/).
+espresso_machine | 512 | a shiny steel espresso machine with a warm cup on top, front panel gauge, portafilter and steam wand, cute chunky cartoon cafe prop
+cup | 512 | a takeaway white coffee cup on a saucer with a handle and brown coffee surface, cute miniature cafe prop
+barista_front | 512 | a friendly young cafe barista wearing a red apron and a tall white chef toque, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+barista_back | 512 | a friendly young cafe barista wearing a red apron and a tall white chef toque, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+picker_front | 512 | a friendly cafe helper wearing a green apron and a green cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+picker_back | 512 | a friendly cafe helper wearing a green apron and a green cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+barista_helper_front | 512 | a friendly cafe helper wearing an orange apron and an orange cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+barista_helper_back | 512 | a friendly cafe helper wearing an orange apron and an orange cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+cleaner_front | 512 | a friendly cafe cleaner wearing a blue apron and a blue cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+cleaner_back | 512 | a friendly cafe cleaner wearing a blue apron and a blue cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+cashier | 512 | a smiling cafe cashier wearing an orange cap standing behind a small wooden counter, upper body, cute chunky cartoon character
+counter | 768 | a cafe service counter with an orange and cream striped awning, glass display case with cups and croissants, wooden front and side posts, cute miniature cafe building
+cafe_facade | 1024 | a teal cafe storefront with a pitched roof, orange and cream striped awning over the door, round coffee cup sign on the gable and a warm lit window, cute miniature cafe building, front gable view with no side bays
+cafe_bay | 768 | a small teal cafe side annexe with a pitched roof, one glowing square window and cream corner trims, cute miniature cafe building
+grinder_table | 512 | a wooden cafe prep table with a metal coffee grinder on the left and a white bowl of brown coffee grounds on the right, cute miniature cafe prop
+pass_board | 512 | a round wooden pickup tray board with a light woven mat center for serving coffee cups, three-quarter top-down view, cute miniature cafe prop
+coffee_ripe | 512 | a cluster of glossy green coffee bushes covered in ripe red coffee cherries, cute miniature cafe crop prop
+coffee_grow | 512 | a cluster of young green coffee sprouts with small leaves, cute miniature cafe crop prop
+planter | 512 | a small wooden planter box with green leafy plants and red coffee cherries, cute miniature cafe decor prop

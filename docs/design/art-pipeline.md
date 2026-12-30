@@ -190,3 +190,23 @@ unchanged:
 Next candidates (phase 2): richer characters (shaded hats/clothes, carry props),
 pad icons, HUD restyle, then replace vector views with AI sprite kit or an isometric
 asset pack if/when available.
+
+## Cafeteria Tycoon sprite kit (loader wired, vector fallback active)
+
+`games/cafeteria/cafeteria_art.gd` mirrors `farm_art.gd` (texture cache,
+`use_art` flag, `draw_centered` / `draw_bottom_centered`) and points at
+`res://games/cafeteria/assets/`. The event prompts are recorded in
+`tools/art/assets.txt` under the Cafeteria section (25 sprites: espresso
+machine, cup, barista/picker/barista-helper/cleaner front+back, three
+customer variants front+back, cashier, counter, cafe facade and bay, grinder
+table, pass board, ripe/growing coffee plots and planter).
+
+The local FLUX.2 klein pipeline in `~/src/ComfyUI` is available on this
+machine, but a ~25 sprite batch at ~7 min/asset on CPU is ~3 hours, so the
+sprites were not generated for this change. The full vector pass remains the
+active rendering path and every view checks its sprite first, so PNGs can be
+generated and copied into `games/cafeteria/assets/` later without touching
+gameplay code. Expected keys and display heights are listed in
+`CafeteriaArt.TARGET_HEIGHT`; anchors are bottom-center for characters,
+buildings, counter, grinder, pass boards and coffee crops, centered for cup
+and planter. Reserved bay/table footprints and the fixed HUD pills stay vector.
