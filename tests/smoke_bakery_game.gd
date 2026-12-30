@@ -23,6 +23,7 @@ func _ready() -> void:
 	await _test_display_and_selling()
 	await _test_pads()
 	await _test_hire_helpers()
+	await _test_helper_retarget_and_carry()
 	await _test_win_and_daily_save()
 	await _test_practice_and_menu()
 
@@ -422,13 +423,17 @@ func _test_hire_helpers() -> void:
 	check(g.workers["baker"]["view"] != null, "baker view spawned")
 	check(not g.baker_pad_label.visible, "baker pad disappears once hired")
 	g._move_to(Vector2(500.0, 1200.0))
+	g._interact()
 	var baker_start: Vector2 = g.workers["baker"]["pos"]
 	g.baker_timer = 0
-	g._update_workers(0.5)
+	for _i in 5:
+		g._update_workers(0.1)
+		g._world_tick()
 	check(g.workers["baker"]["pos"].distance_to(baker_start) > 20.0, "baker walks toward its task")
 	check(g.workers["baker"]["view"].position.distance_to(g.workers["baker"]["pos"]) < 8.0, "baker view follows the walker")
-	for _i in 80:
-		g._update_workers(5.0)
+	g.money = 470
+	for _i in 250:
+		g._update_workers(0.1)
 		g._world_tick()
 	check(g.trays_prepped > 0, "baker prepped trays automatically")
 	check(g.loaves_baked > 0, "baker moved proofed trays and baked loaves")
@@ -447,13 +452,16 @@ func _test_hire_helpers() -> void:
 	check(g.money == money_before_packer - g.packer_cost(), "packer cost paid")
 	check(not g.packer_pad_label.visible, "packer pad disappears once hired")
 	g._move_to(Vector2(500.0, 1200.0))
+	g._interact()
 	var packer_start: Vector2 = g.workers["packer"]["pos"]
 	g.packer_timer = 0
-	g._update_workers(0.1)
+	for _i in 2:
+		g._update_workers(0.1)
+		g._world_tick()
 	check(g.workers["packer"]["pos"].distance_to(packer_start) > 5.0, "packer walks toward a baked oven")
 	check(g.workers["packer"]["view"].position.distance_to(g.workers["packer"]["pos"]) < 8.0, "packer view follows the walker")
-	for _i in 120:
-		g._update_workers(5.0)
+	for _i in 400:
+		g._update_workers(0.1)
 		g._world_tick()
 	check(g.display_stock > 0, "packer moved baked loaves to display")
 	check(g.bread_views.size() == g.display_stock, "display views follow packer deliveries")
@@ -469,10 +477,10 @@ func _test_hire_helpers() -> void:
 	check(not g.cashier_pad_label.visible, "cashier pad disappears once hired")
 	g._move_to(Vector2(500.0, 1200.0))
 	var earned_before: int = g.earned
-	for _i in 200:
-		g._update_workers(5.0)
+	for _i in 400:
+		g._update_workers(0.1)
 		g._world_tick()
-		g._update_customers(10.0)
+		g._update_customers(0.1)
 		if g.earned > earned_before and g.bread_sold >= 2:
 			break
 	check(g.earned > earned_before, "cashier sold bread without the player")
@@ -489,13 +497,94 @@ func _test_hire_helpers() -> void:
 	check(bool(gr.workers["baker"]["hired"]) and gr.money == 70, "restock test baker hired")
 	gr._move_to(Vector2(500.0, 1200.0))
 	gr._interact()
-	for _i in 20:
-		gr._update_workers(5.0)
+	for _i in 80:
+		gr._update_workers(0.1)
 		gr._world_tick()
 	check(gr.dough_batches_bought >= 1, "baker restocks dough when low")
 	check(gr.money == 70 - int(gr.level["dough_bag_cost"]), "baker pays for the dough bag")
 	check(gr.dough > 2, "baker refilled the dough stock")
 	gr.queue_free()
+	await get_tree().process_frame
+
+
+func _test_helper_retarget_and_carry() -> void:
+	print("== bakery smoke: helper walking, retarget and carry visuals ==")
+	_practice_session(44446)
+	var g: Node = await _spawn(_tiny_level({
+		"starting_money": 500, "starting_ovens": 2, "starting_proof": 3,
+		"proof_ticks": 2, "bake_ticks": 20, "goal_coins": 10000,
+	}))
+	g._move_to(WorldView.PREP_CENTER)
+	g._interact()
+	g._move_to(Vector2(500.0, 1000.0))
+	g._world_tick()
+	g._world_tick()
+	check(g.proofed == [0, 1, 2], "setup proofed three trays")
+	g._move_to(g.world_view.proof_center(2))
+	g._interact()
+	check(g.carry_dough == 1 and g.proofed == [0, 1], "player picked one proofed tray")
+	g._move_to(g.pad_baker_pos())
+	g._interact()
+	check(bool(g.workers["baker"]["hired"]), "retarget test baker hired")
+	g._move_to(Vector2(500.0, 1200.0))
+	g._interact()
+	for _i in 400:
+		g._update_workers(0.1)
+		g._world_tick()
+		if str(g.workers["baker"]["state"]) == "to_oven" and int(g.workers["baker"]["slot"]) == 0:
+			break
+	check(str(g.workers["baker"]["state"]) == "to_oven" and int(g.workers["baker"]["slot"]) == 0, "baker picked proofed dough and chose oven 0")
+	check(int(g.workers["baker"]["carry"]) == 1 and g.workers["baker"]["view"].carry_kind == "dough", "baker view shows the carried dough tray")
+	var oven0_pos: Vector2 = g.world_view.oven_center(0)
+	var oven1_pos: Vector2 = g.world_view.oven_center(1)
+	check(g.workers["baker"]["pos"].distance_to(oven0_pos) > 100.0, "baker is still walking to oven 0")
+	# Player fills the baker's chosen oven during its trip.
+	g._move_to(oven0_pos)
+	g._interact()
+	check(g.carry_dough == 0 and int(g.oven_timers[0]) == 20, "player loaded oven 0 during the baker walk")
+	for _i in 200:
+		g._update_workers(0.1)
+		g._world_tick()
+		if g.workers["baker"]["pos"].distance_to(oven0_pos) <= 0.1:
+			break
+	check(g.workers["baker"]["pos"].distance_to(oven0_pos) <= 0.1, "baker reached its chosen oven")
+	check(int(g.workers["baker"]["carry"]) == 1 and g.workers["baker"]["view"].carry_kind == "dough", "baker keeps carrying when chosen oven became busy")
+	check(int(g.oven_timers[1]) == 0, "baker does not remotely load an unvisited oven")
+	for _i in 300:
+		g._update_workers(0.1)
+		g._world_tick()
+		if int(g.oven_timers[1]) > 0:
+			break
+	check(int(g.oven_timers[1]) > 0, "baker retargets and loads the other free oven")
+	check(g.workers["baker"]["pos"].distance_to(oven1_pos) <= 0.2, "baker loaded oven 1 while standing at it")
+	check(int(g.workers["baker"]["carry"]) == 0 and g.workers["baker"]["view"].carry_kind == "", "baker clears carry after loading oven")
+	# Packer shows the loaf while carrying it and clears it at the counter.
+	for _i in 200:
+		g._update_workers(0.1)
+		g._world_tick()
+		if not g.baked.is_empty():
+			break
+	check(not g.baked.is_empty(), "oven baked a loaf for the packer")
+	g._move_to(g.pad_packer_pos())
+	g._interact()
+	check(bool(g.workers["packer"]["hired"]), "carry test packer hired")
+	g._move_to(Vector2(500.0, 1200.0))
+	g._interact()
+	var saw_loaf := false
+	var saw_empty_after := false
+	for _i in 400:
+		g._update_workers(0.1)
+		g._world_tick()
+		if int(g.workers["packer"]["carry"]) > 0 and not saw_loaf:
+			saw_loaf = true
+			check(g.workers["packer"]["view"].carry_kind == "bread", "packer view shows the carried loaf")
+		if saw_loaf and g.display_stock > 0 and int(g.workers["packer"]["carry"]) == 0:
+			saw_empty_after = true
+			break
+	check(saw_loaf, "packer picked up a baked loaf")
+	check(saw_empty_after, "packer delivered the loaf to display")
+	check(g.workers["packer"]["view"].carry_kind == "", "packer clears carry after delivery")
+	g.queue_free()
 	await get_tree().process_frame
 
 
