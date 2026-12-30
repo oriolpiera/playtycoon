@@ -10,12 +10,13 @@ puzzles.
 
 The daily rotation (`data/schedule.json`) includes **Farm Tycoon** (`farm`), **Pizza
 Tycoon** (`pizzeria`), **Cafeteria Tycoon** (`cafeteria`), **Hotel Tycoon** (`hotel`),
-**Car Wash Tycoon** (`carwash`), **Bakery Tycoon** (`bakery`) and **Supermarket Tycoon**
-(`supermarket`), cycling by day. All have daily + practice modes and reuse the shared
-shell. Daily streaks follow each game's scheduled appearances. Rotation changes are
-date-stamped in `data/schedule.json` (`rotations` segments), so past daily assignments and
-saved streaks stay continuous across the switch (the 3-game cycle starts on 2026-12-30,
-the 4-game cycle on 2026-12-31 and the 7-game cycle on 2027-01-01).
+**Car Wash Tycoon** (`carwash`), **Bakery Tycoon** (`bakery`), **Supermarket Tycoon**
+(`supermarket`), **Carpentry Tycoon** (`carpentry`), **Laundry Tycoon** (`laundry`) and
+**Gas Station Tycoon** (`gasstation`), cycling by day. All have daily + practice modes and
+reuse the shared shell. Daily streaks follow each game's scheduled appearances. Rotation
+changes are date-stamped in `data/schedule.json` (`rotations` segments), so past daily
+assignments and saved streaks stay continuous across the switch (the 3-game cycle starts
+on 2026-12-30, the 4-game cycle on 2026-12-31 and the 10-game cycle on 2027-01-01).
 
 ## Farm Tycoon (first game, prototype)
 
@@ -171,6 +172,51 @@ Economy/level generation comes from `SupermarketGenerator`
 (`data/supermarket/difficulty.json`, same 6-level ladder and par contract). See
 `docs/design/supermarket.md`.
 
+## Carpentry Tycoon (eighth game, prototype)
+
+Drive the carpenter with the **virtual joystick**:
+
+- Harvest **logs** from regrowing timber plots, drop them at the **sawmill** to saw
+  **planks** into the rack, and walk the planks to the **workbenches** to craft furniture
+  on a timer. Pick finished furniture and drop it at the **delivery counter**; a customer
+  queue buys it. Log, plank and furniture carries are separate buffers shown in the HUD.
+- **Purchase pads**: `WORKBENCH` buys the next bench, `WORKSHOP` expands the workshop
+  (bench cap, plank rack, counter, carries and facade bay), `LOGGER` harvests timber,
+  `SAWYER` saws planks, `RUNNER` delivers furniture and `CASHIER` serves the queue.
+
+Economy/level generation comes from `CarpentryGenerator` (`data/carpentry/difficulty.json`).
+See `docs/design/carpentry.md`.
+
+## Laundry Tycoon (ninth game, prototype)
+
+Drive the laundromat attendant with the **virtual joystick**:
+
+- Pick **dirty laundry bags** from the refilling drop-off baskets, load **washers** with
+  soap, move wet laundry into **dryers**, fold dry laundry at the **folding table**, then
+  drop folded stacks at the **service counter** for the customer queue. Washer and dryer
+  are two sequential timed stages with swap-on-pickup.
+- **Purchase pads**: `MACHINE` buys the next washer, `EXPAND` adds washers, dryers,
+  display capacity and carry, while `PICKER`, `RUNNER`, `FOLDER` and `CASHIER` automate
+  the four stages.
+
+Economy/level generation comes from `LaundryGenerator` (`data/laundry/difficulty.json`).
+See `docs/design/laundry.md`.
+
+## Gas Station Tycoon (tenth game, prototype)
+
+Drive the station attendant with the **virtual joystick**:
+
+- Cars queue on the road and are loaded into free **fuel pumps** (consuming **tanker
+  fuel**). Stand at a pump to fill the car's tank (per-car progress bar), then collect
+  payment at the pump or at the **kiosk** to free it. Refill the tanker in batches when it
+  runs low.
+- **Purchase pads**: `PUMP` builds the next pump, `CANOPY` adds pump cap, queue slot,
+  tank capacity and a pump bay, `ATTENDANT` works pumps, `CASHIER` collects payment with
+  a bonus and `SUPPLIER` restocks the tanker automatically.
+
+Economy/level generation comes from `GasstationGenerator` (`data/gasstation/difficulty.json`).
+See `docs/design/gasstation.md`.
+
 ## Run
 
 ```bash
@@ -190,6 +236,9 @@ godot --headless --path . -s tests/test_hotel_generator.gd     # hotel level eco
 godot --headless --path . -s tests/test_carwash_generator.gd   # carwash level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_bakery_generator.gd    # bakery level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_supermarket_generator.gd # supermarket level economy: rules, policy, generator, validator, 360 seeds
+godot --headless --path . -s tests/test_carpentry_generator.gd # carpentry level economy: rules, policy, generator, validator, 360 seeds
+godot --headless --path . -s tests/test_laundry_generator.gd   # laundry level economy: rules, policy, generator, validator, 360 seeds
+godot --headless --path . -s tests/test_gasstation_generator.gd # gasstation level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd            # registry, rotation history, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
@@ -200,6 +249,9 @@ godot --headless --path . tests/smoke_hotel_game.tscn       # reception rental, 
 godot --headless --path . tests/smoke_carwash_game.tscn     # car queue, 4-stage wash workflow, bays/equipment pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_bakery_game.tscn      # dough->proof->oven->baskets, display/queue selling, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_supermarket_game.tscn # warehouse boxes -> shelf stock, shoppers -> checkout queue, pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_carpentry_game.tscn   # logs->planks->furniture crafting chain, pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_laundry_game.tscn     # dirty->wash->dry->fold->counter chain, pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_gasstation_game.tscn  # car queue, pump fill/pay, tanker fuel, pads, helpers, win/save, practice, menu
 
 # visual QA preview
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game farm --date 2026-12-28 --out /tmp/opencode/farm.png
@@ -209,6 +261,9 @@ godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game hotel -
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game carwash --date 2026-12-28 --out /tmp/opencode/carwash.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game bakery --date 2026-12-28 --out /tmp/opencode/bakery.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game supermarket --date 2026-12-28 --out /tmp/opencode/supermarket.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game carpentry --date 2026-12-28 --out /tmp/opencode/carpentry.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game laundry --date 2026-12-28 --out /tmp/opencode/laundry.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game gasstation --date 2026-12-28 --out /tmp/opencode/gasstation.png
 ```
 
 ## Layout
@@ -234,6 +289,13 @@ games/supermarket/    supermarket_world_view.gd, supermarket_game.gd, supermarke
                       supermarket_customer_view.gd,
                       level economy: supermarket_rules / supermarket_policy /
                       supermarket_generator / supermarket_validator
+games/carpentry/      carpentry_world_view.gd, carpentry_game.gd, carpentry_plot_view.gd,
+                      carpentry_workbench_view.gd, carpentry_worker_view.gd,
+                      carpentry_customer_view.gd, level economy: carpentry_* modules
+games/laundry/        laundry_world_view.gd, laundry_game.gd, laundry_bundle_view.gd,
+                      laundry_worker_view.gd, laundry_customer_view.gd, level economy: laundry_* modules
+games/gasstation/     gasstation_world_view.gd, gasstation_game.gd, gasstation_car_view.gd,
+                      gasstation_worker_view.gd, level economy: gasstation_* modules
 data/farm/            difficulty.json (6 levels; daily default 4, practice default 3)
 data/pizzeria/        difficulty.json (6 levels; daily default 4, practice default 3)
 data/cafeteria/       difficulty.json (6 levels; daily default 4, practice default 3)
@@ -241,6 +303,9 @@ data/hotel/           difficulty.json (6 levels; daily default 4, practice defau
 data/carwash/         difficulty.json (6 levels; daily default 4, practice default 3)
 data/bakery/          difficulty.json (6 levels; daily default 4, practice default 3)
 data/supermarket/     difficulty.json (6 levels; daily default 4, practice default 3)
+data/carpentry/       difficulty.json (6 levels; daily default 4, practice default 3)
+data/laundry/         difficulty.json (6 levels; daily default 4, practice default 3)
+data/gasstation/      difficulty.json (6 levels; daily default 4, practice default 3)
 scripts/world/        shared joystick_view, queue_flow, pad_zone
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
@@ -250,6 +315,7 @@ tests/                headless + scene smoke suites
 tools/                capture_preview, build_android_release.sh, publish_release.sh
 docs/                 design/farm.md, design/pizzeria.md, design/cafeteria.md, design/hotel.md,
                       design/carwash.md, design/bakery.md, design/supermarket.md,
+                      design/carpentry.md, design/laundry.md, design/gasstation.md,
                       release-android.md
 ```
 
