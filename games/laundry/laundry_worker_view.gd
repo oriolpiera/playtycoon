@@ -1,17 +1,21 @@
 class_name LaundryWorkerView
 extends Node2D
-## Vector-drawn laundry crew: player (teal apron, cap) plus helpers:
-## 1 picker (green), 2 runner (orange), 3 folder (purple). Shows a small
-## carried bundle over the arms when a helper or the player is carrying items.
+## Vector-drawn laundry crew (with optional AI sprites): player (teal apron,
+## cap) plus helpers: 1 picker (green), 2 runner (orange), 3 folder (purple).
+## Shows a small carried bundle over the arms when a helper or the player is
+## carrying items. Supports front/back facing for walking.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/laundry/laundry_art.gd")
 
 const SKIN_TOP := Color("#ffe2c4")
 const SKIN_BOTTOM := Color("#f2bd91")
+const BACK_HAIR := Color("#3b2a20")
 
 var size := 118.0
 var variant := 0
 var carry_kind := ""
+var facing := "front"  # "front" walking down/idle, "back" walking up
 
 
 func setup(p_size: float, p_variant: int = 0) -> void:
@@ -25,6 +29,36 @@ func set_carry(kind: String) -> void:
 		return
 	carry_kind = kind
 	queue_redraw()
+
+
+func set_facing(value: String) -> void:
+	if facing == value:
+		return
+	facing = value
+	queue_redraw()
+
+
+func _art_texture() -> Texture2D:
+	var suffix := ""
+	match variant:
+		1:
+			suffix = "_picker"
+		2:
+			suffix = "_runner"
+		3:
+			suffix = "_folder"
+	var keys: Array = []
+	if facing == "back":
+		keys.append("laundry_worker" + suffix)
+		keys.append("laundry_worker")
+	else:
+		keys.append("laundry_worker_front" + suffix)
+		keys.append("laundry_worker_front")
+	for key in keys:
+		var tex := Art.texture(str(key))
+		if tex != null:
+			return tex
+	return null
 
 
 func appear() -> void:
@@ -61,6 +95,12 @@ func _draw() -> void:
 	var cap_bottom: Color = cols[3]
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
+	var art := _art_texture()
+	if art != null:
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14)
+		if carry_kind != "":
+			_draw_carry(Vector2(0.0, s * 0.18), s * 0.30, carry_kind, line)
+		return
 	# Shoes.
 	for bx in [-0.13, 0.03]:
 		var boot := Rect2(s * bx, s * 0.36, s * 0.11, s * 0.11)
@@ -82,13 +122,18 @@ func _draw() -> void:
 	Style.gradient_round_rect(self, apron, s * 0.05, apron_top, apron_bottom, 4)
 	draw_line(Vector2(-s * 0.10, -s * 0.02), Vector2(-s * 0.10, s * 0.04), apron_bottom, s * 0.03, true)
 	draw_line(Vector2(s * 0.10, -s * 0.02), Vector2(s * 0.10, s * 0.04), apron_bottom, s * 0.03, true)
-	# Pocket with a little folded cloth.
-	var pocket := Rect2(-s * 0.09, s * 0.12, s * 0.18, s * 0.12)
-	Style.gradient_round_rect(self, pocket, s * 0.03, apron_top.lightened(0.18), apron_top.darkened(0.10), 4)
-	Style.gradient_round_rect(self, Rect2(-s * 0.06, s * 0.10, s * 0.12, s * 0.05), s * 0.02, Color("#ffffff"), Color("#d7e8f5"), 4)
+	if facing == "back":
+		# Crossed apron ties on the back.
+		draw_line(Vector2(-s * 0.09, s * 0.04), Vector2(s * 0.08, s * 0.20), apron_bottom.darkened(0.12), s * 0.028, true)
+		draw_line(Vector2(s * 0.09, s * 0.04), Vector2(-s * 0.08, s * 0.20), apron_bottom.darkened(0.12), s * 0.028, true)
+	else:
+		# Pocket with a little folded cloth.
+		var pocket := Rect2(-s * 0.09, s * 0.12, s * 0.18, s * 0.12)
+		Style.gradient_round_rect(self, pocket, s * 0.03, apron_top.lightened(0.18), apron_top.darkened(0.10), 4)
+		Style.gradient_round_rect(self, Rect2(-s * 0.06, s * 0.10, s * 0.12, s * 0.05), s * 0.02, Color("#ffffff"), Color("#d7e8f5"), 4)
 	# Neck and head.
 	Style.gradient_round_rect(self, Rect2(-s * 0.06, -s * 0.12, s * 0.12, s * 0.12), s * 0.04, SKIN_TOP, SKIN_BOTTOM, 4)
-	_head(Vector2(0.0, -s * 0.25), s * 0.175)
+	_head(Vector2(0.0, -s * 0.25), s * 0.175, facing != "back")
 	# Cap: player gets a taller folded cap, helpers a colored cap.
 	var band := Rect2(-s * 0.16, -s * 0.52, s * 0.32, s * 0.12)
 	Style.gradient_round_rect(self, band.grow(line * 0.5), s * 0.03, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
@@ -96,9 +141,13 @@ func _draw() -> void:
 	var cap := Rect2(-s * 0.17, -s * 0.49, s * 0.34, s * 0.11)
 	Style.gradient_round_rect(self, cap.grow(line * 0.4), s * 0.04, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 	Style.gradient_round_rect(self, cap, s * 0.04, cap_top, cap_bottom, 4)
-	var brim := Rect2(-s * 0.24, -s * 0.40, s * 0.28, s * 0.055)
-	Style.gradient_round_rect(self, brim.grow(line * 0.3), s * 0.03, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, brim, s * 0.03, cap_bottom.lightened(0.16), cap_bottom.darkened(0.08), 4)
+	if facing == "back":
+		# Rear cap closure instead of a front brim.
+		Style.gradient_round_rect(self, Rect2(-s * 0.08, -s * 0.43, s * 0.16, s * 0.035), s * 0.015, cap_bottom.darkened(0.12), cap_bottom.darkened(0.25), 4)
+	else:
+		var brim := Rect2(-s * 0.24, -s * 0.40, s * 0.28, s * 0.055)
+		Style.gradient_round_rect(self, brim.grow(line * 0.3), s * 0.03, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+		Style.gradient_round_rect(self, brim, s * 0.03, cap_bottom.lightened(0.16), cap_bottom.darkened(0.08), 4)
 	# Carried bundle in front.
 	if carry_kind != "":
 		_draw_carry(Vector2(0.0, s * 0.18), s * 0.30, carry_kind, line)
@@ -131,9 +180,15 @@ func _draw_carry(center: Vector2, r: float, kind: String, line: float) -> void:
 		Style.gradient_round_rect(self, ribbon, r * 0.05, Color("#ffd45e"), Color("#e29a1c"), 4)
 
 
-func _head(center: Vector2, radius: float) -> void:
+func _head(center: Vector2, radius: float, show_face: bool = true) -> void:
 	draw_circle(center, radius + radius * 0.26, Style.OUTLINE_DEEP)
 	Style.gradient_circle(self, center, radius, SKIN_TOP, SKIN_BOTTOM)
+	if not show_face:
+		# Back of the head: hair/nape instead of a face.
+		Style.fill_ellipse(self, center + Vector2(0.0, radius * 0.34), Vector2(radius * 0.82, radius * 0.56), BACK_HAIR)
+		draw_circle(center + Vector2(-radius * 0.42, radius * 0.12), maxf(1.8, radius * 0.12), SKIN_BOTTOM.darkened(0.12))
+		draw_circle(center + Vector2(radius * 0.42, radius * 0.12), maxf(1.8, radius * 0.12), SKIN_BOTTOM.darkened(0.12))
+		return
 	var eye_r := maxf(2.2, radius * 0.15)
 	draw_circle(center + Vector2(-radius * 0.36, -radius * 0.08), eye_r, Style.OUTLINE_DEEP)
 	draw_circle(center + Vector2(radius * 0.36, -radius * 0.08), eye_r, Style.OUTLINE_DEEP)

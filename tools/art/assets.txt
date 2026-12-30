@@ -154,3 +154,32 @@ carpentry_customer_a_back | 512 | a cute chubby village customer seen from behin
 carpentry_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
 carpentry_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
 carpentry_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
+# Laundry Tycoon asset batch (vector fallback stays active until generated and
+# copied into games/laundry/assets/; loader: games/laundry/laundry_art.gd)
+laundry_worker | 512 | a friendly young laundromat worker wearing a teal apron and cap, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+laundry_worker_front | 512 | a friendly young laundromat worker wearing a teal apron and cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+laundry_customer_a | 512 | a cute chubby neighborhood customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+laundry_customer_b | 512 | a cute chubby neighborhood customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+laundry_customer_c | 512 | a cute chubby neighborhood customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+laundry_customer_a_back | 512 | a cute chubby neighborhood customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+laundry_customer_b_back | 512 | a cute chubby neighborhood customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+laundry_customer_c_back | 512 | a cute chubby neighborhood customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+laundry_cashier | 512 | a smiling laundromat cashier wearing a blue cap and blue apron standing behind a counter, upper body, cute chunky cartoon character
+laundry_facade | 1024 | a cute miniature laundromat storefront with cream walls, a teal pitched roof, teal and cream striped awning, round washing machine signboard, glass door and window, front gable view with no side bays
+laundry_facade_bay | 768 | a small cream laundromat annexe bay with a teal pitched roof, one blue glass window and white corner trims, cute miniature building
+laundry_basket | 512 | a round woven wicker laundry basket, empty inside, three-quarter front view, cute miniature laundromat prop
+laundry_soap_shelf | 512 | a wooden shelf rack holding three colorful detergent bottles with yellow caps and a few soap bubbles, cute miniature laundromat prop
+laundry_washer | 512 | a white front-loading washing machine with a round glass door and blue control panel, cute miniature laundromat appliance
+laundry_dryer | 512 | a cream front-loading tumble dryer with a round glass door and warm orange control panel, cute miniature laundromat appliance
+laundry_fold_table | 768 | a wooden folding table with neat stacks of folded white and light blue towels and a small shirt tag, cute miniature laundromat prop
+laundry_counter | 768 | a laundromat service counter with a teal and cream striped awning, glass display case and pale blue counter, no person, cute miniature laundromat fixture
+laundry_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+laundry_plant | 512 | a potted green leafy plant in a terracotta pot, cute miniature laundromat decor prop
+laundry_mop_bucket | 512 | a blue mop bucket with a wooden mop handle, cute miniature laundromat cleaning prop
+laundry_bundle_dirty | 512 | a tied dark purple laundry sack with a yellow drawstring, cute miniature laundromat prop
+laundry_bundle_wet | 512 | a dripping blue wet laundry bundle with water droplets, cute miniature laundromat prop
+laundry_bundle_dry | 512 | a fluffy cream dry laundry bundle with soft folds, cute miniature laundromat prop
+laundry_bundle_folded | 512 | a neat stack of folded white and light blue laundry tied with a golden ribbon, cute miniature laundromat prop
+# Derived worker recolours once generated: laundry_worker_picker / _runner / _folder
+# and laundry_worker_front_picker / _runner / _folder (hue-shifted apron/cap).
