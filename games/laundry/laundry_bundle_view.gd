@@ -4,6 +4,7 @@ extends Node2D
 ## bundle, dry bundle or neatly folded stack.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/laundry/laundry_art.gd")
 
 var kind := "folded"
 var size_f := 34.0
@@ -31,10 +32,14 @@ func _draw() -> void:
 	var s := size_f
 	var line := maxf(2.4, s * 0.09)
 	var outline := Style.OUTLINE_DEEP
+	Style.fill_ellipse(self, Vector2(0.0, s * 0.52), Vector2(s * 0.52, s * 0.14), Color(0.02, 0.02, 0.10, 0.25))
+	var art := Art.texture("laundry_bundle_" + kind)
+	if art != null:
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.58), s * 1.08)
+		return
 	match kind:
 		"dirty":
 			# Tied dark laundry sack.
-			Style.fill_ellipse(self, Vector2(0.0, s * 0.52), Vector2(s * 0.52, s * 0.14), Color(0.02, 0.02, 0.10, 0.25))
 			var sack := Rect2(-s * 0.46, -s * 0.30, s * 0.92, s * 0.88)
 			Style.gradient_round_rect(self, sack.grow(line), s * 0.26, outline, outline, 6)
 			Style.gradient_round_rect(self, sack, s * 0.24, Color("#8b6a8f"), Color("#5b3f64"), 6)
@@ -46,7 +51,6 @@ func _draw() -> void:
 			draw_line(Vector2(s * 0.2, -s * 0.34), Vector2(s * 0.38, -s * 0.5), Color("#f2d27a"), line, true)
 		"wet":
 			# Dripping blue clean bundle.
-			Style.fill_ellipse(self, Vector2(0.0, s * 0.52), Vector2(s * 0.5, s * 0.13), Color(0.02, 0.02, 0.10, 0.22))
 			var body := Rect2(-s * 0.44, -s * 0.28, s * 0.88, s * 0.76)
 			Style.gradient_round_rect(self, body.grow(line), s * 0.26, outline, outline, 6)
 			Style.gradient_round_rect(self, body, s * 0.24, Color("#9fe0ff"), Color("#3f9fe0"), 6)
@@ -57,7 +61,6 @@ func _draw() -> void:
 				draw_circle(drop, s * 0.08, Color("#7fd0ff"))
 		"dry":
 			# Fluffy dry cream bundle.
-			Style.fill_ellipse(self, Vector2(0.0, s * 0.52), Vector2(s * 0.5, s * 0.13), Color(0.02, 0.02, 0.10, 0.22))
 			var body2 := Rect2(-s * 0.44, -s * 0.3, s * 0.88, s * 0.78)
 			Style.gradient_round_rect(self, body2.grow(line), s * 0.28, outline, outline, 6)
 			Style.gradient_round_rect(self, body2, s * 0.26, Color("#fff4d4"), Color("#e2bd7e"), 6)
@@ -65,7 +68,6 @@ func _draw() -> void:
 			draw_line(Vector2(-s * 0.18, s * 0.22), Vector2(s * 0.28, s * 0.22), Color(0.5, 0.36, 0.2, 0.3), line * 0.7, true)
 		_:
 			# Folded stack with ribbon.
-			Style.fill_ellipse(self, Vector2(0.0, s * 0.52), Vector2(s * 0.52, s * 0.14), Color(0.02, 0.02, 0.10, 0.25))
 			for layer in 3:
 				var w := s * (0.88 - float(layer) * 0.06)
 				var rect := Rect2(-w * 0.5, s * (0.22 - float(layer) * 0.24), w, s * 0.22)

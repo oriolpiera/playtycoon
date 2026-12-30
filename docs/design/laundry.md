@@ -72,6 +72,36 @@ after 4 ticks then every 8 ticks, player serve every 4 ticks, basket refill 12
 ticks, helper action intervals 2/2/2 ticks and cashier serve interval from the
 level (`cashier_ticks`).
 
+### Playfield presentation (farm parity)
+
+- **Camera reveal**: the playfield renders through a 952x1180 `SubViewport` with a
+  smoothed 1.5x `Camera2D` that follows the player inside the playfield limits; the
+  backdrop frame, fixed HUD pills and joystick stay on screen while station labels,
+  pad labels, carry badge and floating feedback live in `world_ui` and move with the
+  camera. The floor is overscanned so the full worker sprite stays visible at every
+  playfield edge, and the win confetti plays on a fixed screen-space `screen_fx_layer`.
+- **Fixed HUD pills**: money / soap / laundry-level pills are drawn by
+  `laundry_hud_view.gd` on the UI `CanvasLayer` (no longer inside the world view).
+- **Reserved expansion slots**: unbuilt facade tiers are drawn as translucent outlined
+  bay footprints with a `+` marker and `BAY n` label to the right of the storefront,
+  disappearing as each EXPAND tier is built; unbuilt washer/dryer anchors show
+  translucent outlined footprints with a `+` marker and `WASHER n` / `DRYER n` labels
+  until bought.
+- **Sprite kit with vector fallback**: `laundry_art.gd` is the texture loader/cache
+  (`use_art` flag, `clear_cache`, `draw_centered` / `draw_bottom_centered` helpers)
+  reading `games/laundry/assets/<name>.png`. World facade/bays, baskets, soap shelf,
+  washers/dryers, folding table, counter/cashier, pads, plants, bundles, worker
+  variants and customers all try sprites first and fall back to the existing 2.5D
+  vector drawing when the texture is absent. The sprite descriptions and size targets
+  are listed in `tools/art/assets.txt` and `docs/design/art-pipeline.md`; no bitmap
+  assets are committed yet, so the vector pass is active.
+- **Directional facing and walk cycle**: moving up shows the back (`facing = "back"`),
+  moving down shows the front (`"front"`), horizontal movement keeps the current
+  facing (player, picker/runner/folder helpers and queue/leaver customers; the cashier
+  stays front). Both vector and sprite paths support front/back, with procedural
+  stride bob/sway/rock/squash on the player, helpers and customers and pose resets on
+  arrival.
+
 ## 2. Economy layer (pure, deterministic)
 
 `games/laundry/laundry_rules.gd`, `laundry_policy.gd`, `laundry_generator.gd`
@@ -116,17 +146,24 @@ growth 1.25, upgrade bonuses +2 washers cap / +2 dryers / +2 folded slots /
   glowing folding table, counter with folded display, purchase pads and HUD
   pills.
 - `games/laundry/laundry_worker_view.gd` (player + picker/runner/folder
-  variants with carried bundle badges), `laundry_customer_view.gd` (folded
-  laundry bubble), `laundry_bundle_view.gd` (dirty/wet/dry/folded items).
+  variants with carried bundle badges, front/back facing, sprite fallback),
+  `laundry_customer_view.gd` (folded laundry bubble, front/back facing, sprite
+  fallback), `laundry_bundle_view.gd` (dirty/wet/dry/folded items, sprite
+  fallback), `laundry_art.gd` (sprite loader/cache with `use_art` flag),
+  `laundry_hud_view.gd` (fixed screen-space stat pills).
 - `data/laundry/difficulty.json`; registry entry `LAUNDRY TYCOON`; ten-game
   rotation history in `data/schedule.json` from 2027-01-01.
 - `tests/test_laundry_generator.gd`: rules/policy/generator/validator suite
   (822 checks, 360-seed sweep, 50-date daily sweep). Locked seed: `laundry`
   2026-12-28 -> `2022554255`.
-- `tests/smoke_laundry_game.tscn`: daily load/joystick, full dirty -> wash ->
-  dry -> fold -> sell chain, full-carry basket return recovery and queue
-  arrival gating, MACHINE/EXPAND pads and expanded dryers/carry,
-  picker/runner/folder/cashier automation, win + daily save, practice + menu.
+- `tests/smoke_laundry_game.tscn`: daily load/joystick + fixed HUD / viewport
+  assertions + facing, camera follow and full-worker visibility at playfield
+  edges, sprite loader vector fallback, helper/customer facing and walk pose,
+  reserved facade bay slots appearing/disappearing, full dirty -> wash -> dry
+  -> fold -> sell chain, full-carry basket return recovery and queue arrival
+  gating, MACHINE/EXPAND pads and expanded dryers/carry,
+  picker/runner/folder/cashier automation, win + screen confetti + daily save,
+  practice + menu.
 
 ## 4. Out of scope (v1)
 

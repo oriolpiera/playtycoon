@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/laundry/laundry_generator.gd")
 const WorldView := preload("res://games/laundry/laundry_world_view.gd")
+const Art := preload("res://games/laundry/laundry_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -18,6 +19,8 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
+	await _test_art_and_worker_facing()
 	await _test_full_chain()
 	await _test_recovery_and_queue_arrival()
 	await _test_pads_and_expand()
@@ -136,6 +139,15 @@ func _test_daily_and_joystick() -> void:
 	check(g.max_washers_cap() == int(g.level["max_washers"]), "washer cap from level")
 	check(g.player_pos == Vector2(500.0, 930.0), "player starts in the center aisle")
 	check(g.world_view.laundry_level == 0, "world view level 0")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the world while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1180), "playfield renders through a viewport camera")
+	check(g.world_view.get_parent() == g.world_viewport, "world view lives inside the playfield viewport")
+	check(g.hud_view != null and g.hud_view.get_parent() == g.ui_layer, "HUD stat pills are fixed on the UI layer")
+	check(g.world_ui != null and g.world_ui.get_parent() == g.world_viewport, "world labels move with the playfield camera")
+	check(g.counter_label.get_parent() == g.world_ui and g.machine_pad_label.get_parent() == g.world_ui, "station and pad labels live in world UI")
+	check(g.world_view.max_laundry_levels == g.laundry_upgrade_count(), "future facade bays are tracked for reserved outlines")
+	check(g.world_view.reserved_bay_slots() == g.laundry_upgrade_count(), "unbuilt facade bays show reserved footprints")
+	check(g.screen_fx_layer != null and g.screen_fx_layer.get_parent() == g, "screen-space FX layer exists for confetti")
 	check(g.world_view.washer_center(0) == WorldView.WASHER_ORIGIN, "washer center helper")
 	check(g.world_view.dryer_center(0) == WorldView.DRYER_ORIGIN, "dryer center helper")
 	check(g.world_view.basket_center(0) == WorldView.BASKET_POSITIONS[0], "basket center helper")
@@ -169,8 +181,111 @@ func _test_daily_and_joystick() -> void:
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
 	check(g.player_pos == Vector2(112.0, 440.0), "player clamped to playfield bounds")
+	# Facing: walking down shows the front, walking up shows the back, horizontal keeps facing.
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.05)
+	check(g.player_view.facing == "front", "walking down faces the camera")
+	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
+	g._move_player(0.05)
+	check(g.player_view.facing == "back", "walking up shows the back")
+	g._joystick_drag(Vector2(540.0 + 110.0, 1300.0))
+	g._move_player(0.05)
+	check(g.player_view.facing == "back", "horizontal movement keeps the current facing")
+	g._animate_player(0.05)
+	check(absf(g.player_view.rotation) > 0.0001, "proc walk animation poses the player")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== laundry smoke: camera follows player at edges ==")
+	_practice_session(55555)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(Vector2(112.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_worker_in_view(g, center_tl, bounds, zoom, "top-left")
+	g._move_to(Vector2(968.0, 1530.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the laundromat")
+	_check_worker_in_view(g, center_br, bounds, zoom, "bottom-right")
+	check(g.hud_view.position == Vector2.ZERO, "HUD pills stay fixed while the camera pans")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_worker_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	# Conservative full-sprite bounds (same projection as the future 3/4 art kit).
+	var sprite_h := 114.0 * 1.14
+	var sprite_w := sprite_h * (295.0 / 452.0)
+	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
+	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
+	var left := feet_screen.x - sprite_w * 0.5 * zoom
+	var right := feet_screen.x + sprite_w * 0.5 * zoom
+	var top := feet_screen.y - sprite_h * zoom
+	var bottom := feet_screen.y
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"worker fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
+
+
+func _test_art_and_worker_facing() -> void:
+	print("== laundry smoke: sprite fallback and character facing ==")
+	_practice_session(55556)
+	Art.use_art = true
+	Art.clear_cache()
+	check(Art.texture("laundry_washer") == null, "missing laundry sprite falls back to vector")
+	Art.use_art = false
+	check(Art.texture("laundry_washer") == null, "use_art=false forces the vector fallback")
+	Art.use_art = true
+	Art.clear_cache()
+	check(Art.TARGET_HEIGHT.has("laundry_worker") and Art.DIR == "res://games/laundry/assets/", "sprite loader targets the laundry asset folder")
+	var g: Node = await _spawn(_tiny_level({"starting_money": 500, "goal_coins": 100000}))
+	# Hire the picker and exercise worker facing / walk pose through _move_worker.
+	g._move_to(g.pad_picker_pos())
+	g._interact()
+	var w: Dictionary = g.workers["picker"]
+	var view = w["view"]
+	check(view != null and view.facing == "front", "helper starts facing the camera")
+	w["has_target"] = true
+	w["target"] = (w["pos"] as Vector2) + Vector2(0.0, -100.0)
+	g._move_worker(w, 0.05, 100.0, Callable())
+	check(view.facing == "back", "helper walking up shows the back")
+	w["has_target"] = true
+	w["target"] = (w["pos"] as Vector2) + Vector2(0.0, 100.0)
+	g._move_worker(w, 0.05, 100.0, Callable())
+	check(view.facing == "front", "helper walking down shows the front")
+	w["has_target"] = true
+	w["target"] = (w["pos"] as Vector2) + Vector2(100.0, 0.0)
+	g._move_worker(w, 0.05, 100.0, Callable())
+	check(view.facing == "front", "helper horizontal movement keeps the current facing")
+	check(absf(view.rotation) > 0.0001 and not view.scale.is_equal_approx(Vector2.ONE), "helper walk animation poses the sprite")
+	# Customer facing follows the vertical walk direction.
+	g._spawn_customer()
+	var c: Dictionary = g.queue[0]
+	var cv = c["view"]
+	check(cv.facing == "front", "customer starts facing the camera")
+	c["pos"] = Vector2(830.0, 1600.0)
+	c["arrived"] = false
+	g._update_customers(0.1)
+	check(cv.facing == "back", "customer walking up faces away")
+	c["pos"] = Vector2(830.0, 1400.0)
+	c["arrived"] = false
+	g._update_customers(0.1)
+	check(cv.facing == "front", "customer walking down faces the camera")
+	check(absf(cv.rotation) > 0.0001, "customer walk animation poses the sprite")
+	Art.use_art = true
+	Art.clear_cache()
 	g.queue_free()
 	await get_tree().process_frame
 
@@ -396,6 +511,7 @@ func _test_pads_and_expand() -> void:
 	check(g.dryers == 3 and g.dry_timers.size() == 3, "expansion adds a dryer")
 	check(g.max_washers_cap() == 3 and g.display_capacity() == 3 and g.carry_cap() == 5, "expansion raises caps and carry")
 	check(g.world_view.laundry_level == 1 and g.world_view.dryers == 3, "world view shows expansion and extra dryer")
+	check(g.world_view.reserved_bay_slots() == 1, "built facade bay disappears from the reserved footprints")
 	check(g.pad_expand_pos() != expand_pad_before, "expand pad moves to the next bay footprint")
 	check(g.machine_pad_label.visible and g.machine_pad_label.text == "MACHINE\n40", "machine pad returns at higher cap")
 	g._interact()
@@ -417,6 +533,7 @@ func _test_pads_and_expand() -> void:
 	check(g.dryers == 4 and g.dry_timers.size() == 4, "second expansion adds another dryer")
 	check(g.max_washers_cap() == 4 and g.display_capacity() == 4 and g.carry_cap() == 6, "second expansion caps")
 	check(g.world_view.laundry_level == 2, "world view bay art level 2")
+	check(g.world_view.reserved_bay_slots() == 0, "no reserved facade bays left when fully expanded")
 	check(not g.expand_pad_label.visible, "expand pad hides when maxed")
 	check(g.machine_pad_label.visible and g.machine_pad_label.text == "MACHINE\n49", "machine pad returns at max cap")
 	# Hidden EXPAND pad at max level does not react.
@@ -553,6 +670,7 @@ func _test_win_and_daily_save() -> void:
 			break
 	check(g.finished, "win when counter revenue reaches the goal")
 	check(g.items_sold == 1 and g.earned == 10, "one folded item sold on the winning tick")
+	check(g.screen_fx_layer.get_child_count() > 0, "win confetti spawns on the fixed screen-space FX layer")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
 	var folded_before: int = g.folded_stock
 	var queue_before: int = g.queue.size()
