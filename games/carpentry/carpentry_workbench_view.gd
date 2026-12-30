@@ -98,7 +98,7 @@ func _draw() -> void:
 	elif state == "ready":
 		# Warm glow around the finished chair.
 		Style.fill_ellipse(self, Vector2(0.0, -s * 0.20), Vector2(s * 0.34, s * 0.26), Color(1.0, 0.86, 0.42, 0.30))
-		_draw_chair(Vector2(0.0, -s * 0.16), s * 0.72)
+		_draw_chair(Vector2(0.0, -s * 0.16), 0.72)
 		# Check badge.
 		var badge := Vector2(s * 0.34, -s * 0.34)
 		draw_circle(badge, s * 0.14, outline)
