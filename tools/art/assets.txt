@@ -53,3 +53,23 @@ pass_board | 512 | a round wooden pickup tray board with a light woven mat cente
 coffee_ripe | 512 | a cluster of glossy green coffee bushes covered in ripe red coffee cherries, cute miniature cafe crop prop
 coffee_grow | 512 | a cluster of young green coffee sprouts with small leaves, cute miniature cafe crop prop
 planter | 512 | a small wooden planter box with green leafy plants and red coffee cherries, cute miniature cafe decor prop
+
+# Hotel Tycoon asset batch (hotel_art.gd loads these from games/hotel/assets/ when generated)
+hotel_facade | 1024 | a charming small hotel facade with a purple pitched roof, blue-violet walls, white trim, a glowing HOTEL sign with a bed icon, wooden double entrance door and one lit window, cute miniature hotel building, front view, no side wings
+hotel_wing | 768 | a narrow matching hotel side wing annexe with a purple pitched roof, blue-violet wall and one glowing window, cute miniature hotel building matching the main facade
+reception_desk | 768 | a polished wooden hotel reception counter desk with a small brass service bell and a computer monitor on top, no people and no wall key board, cute miniature lobby prop
+tp_cart | 512 | a small housekeeping cart with white toilet paper rolls stacked on top, a beige linen bag and two wheels, cute miniature hotel prop
+manager_front | 512 | a friendly hotel manager wearing a white chef-style jacket, red apron and tall white chef toque, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager | 512 | a friendly hotel manager wearing a white chef-style jacket, red apron and tall white chef toque, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+manager_front_cleaner | 512 | a friendly hotel cleaner wearing a white jacket, green apron and green cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager_cleaner | 512 | a friendly hotel cleaner wearing a white jacket, green apron and green cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+manager_front_attendant | 512 | a friendly hotel attendant wearing a white jacket, orange apron and orange cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager_attendant | 512 | a friendly hotel attendant wearing a white jacket, orange apron and orange cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+manager_front_blue | 512 | a friendly hotel staff member wearing a white jacket, blue apron and blue cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager_blue | 512 | a friendly hotel staff member wearing a white jacket, blue apron and blue cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+guest_a | 512 | a cute chubby hotel guest wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+guest_a_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+guest_b | 512 | a cute chubby hotel guest wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+guest_b_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+guest_c | 512 | a cute chubby hotel guest wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+guest_c_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character

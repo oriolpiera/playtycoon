@@ -47,8 +47,32 @@ and **dynamic map expansion** as the hotel grows.
     and rents clean rooms to waiting guests automatically.
 - **Dynamic map**: `HotelWorldView.map_rect()` is `Rect2(64, 388, 952, 760 +
   hotel_level * 210)`; the world view draws the playfield, carpet, facade wings,
-  rooms and unbuilt room outlines for the current size, and the player movement
+  rooms and unbuilt room footprints for the current size, and the player movement
   clamp (`play_max_y() = 1110 + hotel_level * 210`) expands with it.
+- **Camera reveal**: the playfield renders through a 952x1180 `SubViewport` with
+  a smoothed 1.5x `Camera2D` following the player inside the current map limits
+  (updated on expansion); the frame, HUD pills and joystick stay fixed while
+  world labels, pads and floating text move with the camera. Camera limits
+  include the manager's full sprite bounds at every playfield edge.
+- **Reserved expansion slots**: future facade wings (one per unbuilt hotel tier)
+  and unbuilt room slots inside the unlocked map area are drawn as translucent
+  outlined footprints with a `+` marker and a label (`WING n` / `ROOM n`); each
+  disappears when that wing or room is built.
+- **Fixed HUD**: the money / toilet-paper / hotel-level stat pills are drawn by
+  `hotel_hud_view.gd` on the UI `CanvasLayer` (separate from the scrolling world)
+  while the numeric labels stay screen-space on the same layer.
+- **Facing and walk animation**: the player, cleaner, attendant, queue/room-bound
+  guests and check-out leavers follow the rule "walking up shows the back,
+  walking down shows the front, horizontal keeps current facing", with
+  procedural stride bob, sway/rock and squash. `HotelWorkerView` and
+  `HotelCustomerView` also expose a distinct vector back view.
+- **Art kit with vector fallback**: `hotel_art.gd` is the texture loader/cache
+  (`use_art` flag, `draw_bottom_centered` / `draw_centered` helpers) wired into
+  the world and character views; the sprite descriptions are listed in
+  `tools/art/assets.txt` (assets not generated yet, so the vector pass stays
+  live and sprites can drop into `games/hotel/assets/`).
+- **Win presentation**: win confetti plays on a root-level screen-space
+  `screen_fx_layer` instead of the scrolled playfield layer.
 
 ## 2. Economy layer (pure, deterministic)
 
@@ -81,11 +105,16 @@ upgrade bonuses +2 rooms cap / +2 ready slots / +2 key rack.
 ## 3. Files & verification
 
 - `games/hotel/hotel_game.gd/.tscn`: controller and scene.
-- `games/hotel/hotel_world_view.gd`: dynamic map floor, facade with wings,
-  reception desk, toilet-paper cart, cutaway rooms with bed/bathroom/TP holder,
-  dirty and needs-TP overlays, pads and HUD pills.
-- `games/hotel/hotel_customer_view.gd` (key bubble), `hotel_worker_view.gd`
-  (manager, cleaner, attendant variants).
+- `games/hotel/hotel_world_view.gd`: dynamic map floor with camera overscan,
+  facade with built/reserved wings, reception desk, toilet-paper cart, cutaway
+  rooms with bed/bathroom/TP holder, dirty and needs-TP overlays, reserved room
+  footprints and pads.
+- `games/hotel/hotel_hud_view.gd`: fixed screen-space HUD stat pills (money,
+  toilet paper, hotel level).
+- `games/hotel/hotel_art.gd`: sprite loader/cache with `use_art` flag and vector
+  fallback helpers; hotel asset descriptions live in `tools/art/assets.txt`.
+- `games/hotel/hotel_customer_view.gd` (guests, key bubble, demand card, facing),
+  `hotel_worker_view.gd` (manager, cleaner, attendant variants, facing).
 - `data/hotel/difficulty.json`; registry entry `HOTEL TYCOON`; rotation history in
   `data/schedule.json` adds a four-game segment from 2026-12-31
   (`["farm","pizzeria","cafeteria","hotel"]`) while keeping the earlier two- and
@@ -93,13 +122,15 @@ upgrade bonuses +2 rooms cap / +2 ready slots / +2 key rack.
 - `tests/test_hotel_generator.gd`: rules/policy/generator/validator suite (729
   checks, 360-seed sweep, 50-date daily sweep). Locked seed: `hotel` 2026-12-28
   -> `1983233772`.
-- `tests/smoke_hotel_game.tscn`: daily load/joystick, reception rental, dirty
-  room blocking, cleaning progress, toilet paper pickup/placement, EXPAND/BUILD
-  pads and dynamic map growth, cleaner/attendant/receptionist helpers, win +
-  daily save, practice + menu.
+- `tests/smoke_hotel_game.tscn`: daily load/joystick, camera reveal and edge
+  visibility, reception rental, dirty room blocking, cleaning progress, toilet
+  paper pickup/placement, EXPAND/BUILD pads and dynamic map growth with reserved
+  expansion slots, cleaner/attendant/receptionist helpers, facing/walk
+  assertions, screen-space win confetti, win + daily save, practice + menu.
 
 ## 4. Out of scope (v1)
 
 Room types/suites, pricing tiers, food service, multiple floors with elevators,
-guest reviews, new audio infrastructure (placeholder SFX reused), AI bitmap art
-(vector 2.5D drawing only).
+guest reviews, new audio infrastructure (placeholder SFX reused), generating the
+hotel bitmap sprites (loader and asset list are ready; vector 2.5D art stays the
+fallback until sprites are generated).

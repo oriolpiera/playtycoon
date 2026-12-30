@@ -2,15 +2,26 @@ class_name HotelWorkerView
 extends Node2D
 ## Vector-drawn hotel characters: manager (player + helpers). Variant 0 is the
 ## player (red jacket), 1 the cleaner (green apron), 2 the attendant (orange
-## apron), 3 an extra blue variant.
+## apron), 3 an extra blue variant. AI sprites are used when available behind
+## hotel_art.gd; the vector pass stays as fallback. Facing rule: walking up
+## shows the back, walking down shows the front, horizontal keeps the facing.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/hotel/hotel_art.gd")
 
 const SKIN_TOP := Color("#ffe2c4")
 const SKIN_BOTTOM := Color("#f2bd91")
 
 var size := 118.0
 var variant := 0
+var facing := "front"  # "front" walking down/idle, "back" walking up
+
+
+func set_facing(value: String) -> void:
+	if facing == value:
+		return
+	facing = value
+	queue_redraw()
 
 
 func setup(p_size: float, p_variant: int = 0) -> void:
@@ -31,11 +42,26 @@ func appear() -> void:
 	tw2.tween_property(self, "scale", Vector2.ONE, 0.10)
 
 
+func _art_key() -> String:
+	var key := "manager_front" if facing == "front" else "manager"
+	if variant == 1:
+		key += "_cleaner"
+	elif variant == 2:
+		key += "_attendant"
+	elif variant == 3:
+		key += "_blue"
+	return key
+
+
 func _draw() -> void:
 	var s := size
 	var line := maxf(4.0, s * 0.045)
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
+	var art := Art.texture(_art_key())
+	if art != null:
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14)
+		return
 	# Shoes.
 	for bx in [-0.13, 0.03]:
 		var boot := Rect2(s * bx, s * 0.36, s * 0.11, s * 0.11)
@@ -70,7 +96,7 @@ func _draw() -> void:
 	draw_line(Vector2(s * 0.10, -s * 0.02), Vector2(s * 0.10, s * 0.04), apron_bottom, s * 0.03, true)
 	# Neck and head.
 	Style.gradient_round_rect(self, Rect2(-s * 0.06, -s * 0.12, s * 0.12, s * 0.12), s * 0.04, SKIN_TOP, SKIN_BOTTOM, 4)
-	_head(Vector2(0.0, -s * 0.25), s * 0.175)
+	_head(Vector2(0.0, -s * 0.25), s * 0.175, facing == "back")
 	# Chef toque: band + puffy top.
 	var band := Rect2(-s * 0.16, -s * 0.52, s * 0.32, s * 0.12)
 	Style.gradient_round_rect(self, band.grow(line * 0.5), s * 0.03, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
@@ -90,8 +116,12 @@ func _draw() -> void:
 		Style.gradient_round_rect(self, cap, s * 0.04, cap_col_top, cap_col_bottom, 4)
 
 
-func _head(center: Vector2, radius: float) -> void:
+func _head(center: Vector2, radius: float, back: bool = false) -> void:
 	draw_circle(center, radius + radius * 0.26, Style.OUTLINE_DEEP)
+	if back:
+		Style.gradient_circle(self, center, radius, Color("#5c3b1e"), Color("#3b2a20"))
+		Style.fill_ellipse(self, center + Vector2(-radius * 0.22, -radius * 0.30), Vector2(radius * 0.42, radius * 0.24), Color(1, 1, 1, 0.12))
+		return
 	Style.gradient_circle(self, center, radius, SKIN_TOP, SKIN_BOTTOM)
 	var eye_r := maxf(2.2, radius * 0.15)
 	draw_circle(center + Vector2(-radius * 0.36, -radius * 0.08), eye_r, Style.OUTLINE_DEEP)

@@ -1,9 +1,11 @@
 # Farm Tycoon art pipeline
 
-Status: **phase 2 delivered** (AI sprite kit from local FLUX.2 klein 4B + BiRefNet,
-wired into the farm views behind `farm_art.gd`, with the phase 1 vector pass kept
-as fallback). Local FLUX pipeline runs on this laptop's CPU, see "Local FLUX
-pipeline" below.
+Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
+klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
+phase 1 vector pass kept as fallback). Hotel Tycoon has the matching loader,
+sprite hooks and asset list wired with the vector fallback live; its sprites drop
+into `games/hotel/assets/` when generated. Local FLUX pipeline runs on this
+laptop's CPU, see "Local FLUX pipeline" below.
 
 Goal: bring the farm prototype close to the look of casual mobile farm ads
 (3/4 isometric, lush, warm light, soft baked shadows, chunky readable characters,
@@ -210,3 +212,39 @@ gameplay code. Expected keys and display heights are listed in
 `CafeteriaArt.TARGET_HEIGHT`; anchors are bottom-center for characters,
 buildings, counter, grinder, pass boards and coffee crops, centered for cup
 and planter. Reserved bay/table footprints and the fixed HUD pills stay vector.
+
+## Hotel Tycoon sprite kit (loader ready, vector fallback live)
+
+The hotel views are wired to the same swap layer as the farm, so generated
+sprites can drop in later without touching gameplay code. No hotel PNGs have been
+generated yet: the local CPU pipeline takes ~2-7 min per asset and the hotel kit
+needs 18 sprites, so the vector pass stays the shipped look for now.
+
+- `games/hotel/hotel_art.gd`: texture loader/cache with `use_art` flag (set
+  `HotelArt.use_art = false` to force vector) and `draw_bottom_centered` /
+  `draw_centered` helpers. It reads `res://games/hotel/assets/<name>.png`.
+- `tools/art/assets.txt`: batch descriptions for the 18 hotel assets.
+- Anchors / display heights (`TARGET_HEIGHT`): bottom-center at feet/base for
+  people, facade, wing, reception desk and TP cart; characters 130 px for
+  managers, 100 px for guests, facade 262, wing 205, reception desk 120, TP cart
+  128.
+- Hooks: `hotel_world_view.gd` swaps `hotel_facade` and `hotel_wing` (per hotel
+  level), `reception_desk` and `tp_cart`; `hotel_worker_view.gd` swaps the
+  manager variants (`manager` back / `manager_front` front, plus
+  `_cleaner`/`_attendant`/`_blue`); `hotel_customer_view.gd` swaps
+  `guest_a/b/c` front and `guest_a/b/c_back` back sprites. Rooms, pads, state
+  overlays, labels, world shadows and the HUD pills stay vector.
+- Directional facing and walk cycle work with or without sprites: moving up
+  shows the back view, moving down shows the front view, horizontal movement
+  keeps the current facing. The vector fallback has distinct back views (hair
+  back-of-head, no face); walking uses procedural stride bob, sway/rock and
+  squash in `hotel_game.gd` for the player, helpers, queue/leaver guests and
+  room-bound guests.
+- Assets to generate: `hotel_facade`, `hotel_wing`, `reception_desk`, `tp_cart`,
+  `manager_front`, `manager`, `manager_front_cleaner`, `manager_cleaner`,
+  `manager_front_attendant`, `manager_attendant`, `manager_front_blue`,
+  `manager_blue`, `guest_a`, `guest_a_back`, `guest_b`, `guest_b_back`,
+  `guest_c`, `guest_c_back`.
+- Verified: `smoke_hotel_game.tscn` OK (camera reveal, reserved expansion
+  slots, fixed HUD view, art fallback flag, facing/walk assertions, screen-space
+  win confetti).
