@@ -9,11 +9,12 @@ puzzles.
 ## Games
 
 The daily rotation (`data/schedule.json`) includes **Farm Tycoon** (`farm`), **Pizza
-Tycoon** (`pizzeria`) and **Cafeteria Tycoon** (`cafeteria`), cycling by day. All have
-daily + practice modes and reuse the shared shell. Daily streaks follow each game's
-scheduled appearances. Rotation changes are date-stamped in `data/schedule.json`
-(`rotations` segments), so past daily assignments and saved streaks stay continuous
-across the switch (the 3-game cycle starts on 2026-12-30).
+Tycoon** (`pizzeria`), **Cafeteria Tycoon** (`cafeteria`) and **Hotel Tycoon** (`hotel`),
+cycling by day. All have daily + practice modes and reuse the shared shell. Daily streaks
+follow each game's scheduled appearances. Rotation changes are date-stamped in
+`data/schedule.json` (`rotations` segments), so past daily assignments and saved streaks
+stay continuous across the switch (the 3-game cycle starts on 2026-12-30 and the 4-game
+cycle on 2026-12-31).
 
 ## Farm Tycoon (first game, prototype)
 
@@ -82,6 +83,25 @@ Drive the barista with the **virtual joystick**:
 Economy/level generation comes from `CafeteriaGenerator` (`data/cafeteria/difficulty.json`,
 same 6-level ladder and par contract). See `docs/design/cafeteria.md`.
 
+## Hotel Tycoon (fourth game, prototype)
+
+Drive the hotel manager with the **virtual joystick**:
+
+- **Guests** queue at **reception**. Standing at the desk rents the front guest a free
+  clean room (`room_rate` coins). After `STAY_TICKS` the guest checks out and leaves the
+  room **dirty**.
+- **Clean rooms**: stand near a dirty room to wipe it clean (`CLEAN_TICKS`). A cleaned
+  room is still `needs_tp` — the **bathroom has no toilet paper** — and cannot be rented.
+- **Toilet paper**: pick rolls up at the housekeeping cart (2 carried, +1 per hotel
+  expansion) and place one in the room's bathroom point to make it rentable again.
+- **Expand**: `EXPAND` grows the hotel (more room slots, bigger carry, new facade wing)
+  and **dynamically extends the playable map**; `BUILD` buys the next room up to the cap.
+  `CLEANER` cleans dirty rooms, `ATTENDANT` restocks toilet paper, `RECEPTION` rents
+  rooms to waiting guests automatically.
+
+Economy/level generation comes from `HotelGenerator` (`data/hotel/difficulty.json`, same
+6-level ladder and par contract). See `docs/design/hotel.md`.
+
 ## Run
 
 ```bash
@@ -97,17 +117,20 @@ Requires Godot 4.8 (binary at `~/.local/bin/godot` on this machine).
 godot --headless --path . -s tests/test_farm_generator.gd      # farm level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_pizzeria_generator.gd  # pizzeria level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_cafeteria_generator.gd # cafeteria level economy: rules, policy, generator, validator, 360 seeds
-godot --headless --path . -s tests/test_schedule.gd            # registry, rotation, locked seeds
+godot --headless --path . -s tests/test_hotel_generator.gd     # hotel level economy: rules, policy, generator, validator, 360 seeds
+godot --headless --path . -s tests/test_schedule.gd            # registry, rotation history, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
 godot --headless --path . tests/smoke_farm_game.tscn        # joystick math, wheat->feed->eggs->sell, signposts, win/save, practice, menu
 godot --headless --path . tests/smoke_pizzeria_game.tscn    # tomatoes->sauce->pizza->serve, pads, workers, win/save, practice, menu
 godot --headless --path . tests/smoke_cafeteria_game.tscn   # beans->grounds->coffee, tables & cleaning, pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_hotel_game.tscn       # reception rental, room cleaning + toilet paper, dynamic map, pads, helpers, win/save, practice, menu
 
 # visual QA preview
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game farm --date 2026-12-28 --out /tmp/opencode/farm.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game pizzeria --date 2026-12-28 --out /tmp/opencode/pizzeria.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game cafeteria --date 2026-12-28 --out /tmp/opencode/cafeteria.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game hotel --date 2026-12-28 --out /tmp/opencode/hotel.png
 ```
 
 ## Layout
@@ -121,9 +144,12 @@ games/pizzeria/       pizzeria_*_view.gd (world, oven, pizza, worker, customer),
                       level economy: pizzeria_rules / pizzeria_policy / pizzeria_generator / pizzeria_validator
 games/cafeteria/      cafeteria_*_view.gd (world, machine, cup, worker, customer), cafeteria_game.gd,
                       level economy: cafeteria_rules / cafeteria_policy / cafeteria_generator / cafeteria_validator
+games/hotel/          hotel_world_view.gd, hotel_game.gd, hotel_worker_view.gd, hotel_customer_view.gd,
+                      level economy: hotel_rules / hotel_policy / hotel_generator / hotel_validator
 data/farm/            difficulty.json (6 levels; daily default 4, practice default 3)
 data/pizzeria/        difficulty.json (6 levels; daily default 4, practice default 3)
 data/cafeteria/       difficulty.json (6 levels; daily default 4, practice default 3)
+data/hotel/           difficulty.json (6 levels; daily default 4, practice default 3)
 scripts/world/        shared joystick_view, queue_flow, pad_zone
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
@@ -131,7 +157,7 @@ scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
 scripts/fx/           juice.gd
 tests/                headless + scene smoke suites
 tools/                capture_preview, build_android_release.sh, publish_release.sh
-docs/                 design/farm.md, design/pizzeria.md, design/cafeteria.md, release-android.md
+docs/                 design/farm.md, design/pizzeria.md, design/cafeteria.md, design/hotel.md, release-android.md
 ```
 
 ## Android release

@@ -1,0 +1,27 @@
+{
+  "max_difficulty": 6,
+  "daily_difficulty": 4,
+  "tick_ms": 100,
+  "starting_money": 30,
+  "starting_rooms": 2,
+  "starting_supplies": 10,
+  "room_rate": 10,
+  "supplies_bag_size": 10,
+  "supplies_bag_cost": 8,
+  "supplies_restock_at": 2,
+  "key_capacity": 6,
+  "housekeeper_ticks": 2,
+  "receptionist_ticks": 10,
+  "room_cost_growth": 1.25,
+  "hotel_upgrade_rooms": 2,
+  "hotel_upgrade_slots": 2,
+  "hotel_upgrade_keys": 2,
+  "difficulties": [
+    { "level": 1, "clean_ticks": 50, "ready_capacity": 4, "room_base_cost": 25, "max_rooms": 3, "housekeeper_cost": 35, "receptionist_cost": 50, "hotel_upgrade_costs": [40, 70], "goal_coins": 100, "par_min_ticks": 200, "par_max_ticks": 500 },
+    { "level": 2, "clean_ticks": 45, "ready_capacity": 4, "room_base_cost": 25, "max_rooms": 4, "housekeeper_cost": 45, "receptionist_cost": 60, "hotel_upgrade_costs": [50, 100], "goal_coins": 400, "par_min_ticks": 450, "par_max_ticks": 850 },
+    { "level": 3, "clean_ticks": 40, "ready_capacity": 5, "room_base_cost": 26, "max_rooms": 6, "housekeeper_cost": 55, "receptionist_cost": 75, "hotel_upgrade_costs": [80, 150], "goal_coins": 800, "par_min_ticks": 600, "par_max_ticks": 950 },
+    { "level": 4, "clean_ticks": 35, "ready_capacity": 5, "room_base_cost": 28, "max_rooms": 7, "housekeeper_cost": 65, "receptionist_cost": 85, "hotel_upgrade_costs": [100, 190], "goal_coins": 1700, "par_min_ticks": 850, "par_max_ticks": 1250 },
+    { "level": 5, "clean_ticks": 30, "ready_capacity": 5, "room_base_cost": 30, "max_rooms": 8, "housekeeper_cost": 75, "receptionist_cost": 100, "hotel_upgrade_costs": [130, 240], "goal_coins": 3400, "par_min_ticks": 1100, "par_max_ticks": 1600 },
+    { "level": 6, "clean_ticks": 25, "ready_capacity": 6, "room_base_cost": 32, "max_rooms": 9, "housekeeper_cost": 85, "receptionist_cost": 120, "hotel_upgrade_costs": [160, 300], "goal_coins": 6000, "par_min_ticks": 1350, "par_max_ticks": 2000 }
+  ]
+}
