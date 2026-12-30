@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/carwash/carwash_generator.gd")
 const WorldView := preload("res://games/carwash/carwash_world_view.gd")
+const Art := preload("res://games/carwash/carwash_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -18,6 +19,7 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
 	await _test_car_arrival_and_wash_workflow()
 	await _test_pads_and_equipment()
 	await _test_helpers()
@@ -85,8 +87,16 @@ func _find_menu(root: Node) -> Node:
 
 
 func _has_ui_label(game: Node, needle: String) -> bool:
-	for c in game.ui_layer.get_children():
+	return _subtree_has_label(game.ui_layer, needle) or _subtree_has_label(game.world_ui, needle)
+
+
+func _subtree_has_label(root: Node, needle: String) -> bool:
+	if root == null:
+		return false
+	for c in root.get_children():
 		if c is Label and (c as Label).text.contains(needle):
+			return true
+		if _subtree_has_label(c, needle):
 			return true
 	return false
 
@@ -113,6 +123,20 @@ func _test_daily_and_joystick() -> void:
 	check(g.bay_stage == [-1] and g.bay_progress == [0], "one empty wash bay")
 	check(g.queue.is_empty() and g.leavers.is_empty(), "no cars at start")
 	check(g.player_pos == Vector2(520.0, 900.0), "player starts in the lot")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the lot while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1142), "playfield renders through a viewport camera")
+	check(g.hud_view != null and g.hud_view.get_parent() == g.ui_layer, "HUD pills live on the fixed UI layer")
+	check(g.queue_label.get_parent() == g.world_ui, "world queue label moves with the camera")
+	check(g.bay_pad_label.get_parent() == g.world_ui, "world pad labels move with the camera")
+	check(g.screen_fx_layer != null and g.screen_fx_layer.get_parent() == g, "screen-space FX layer exists on the root")
+	check(g.world_view.max_bays == g.max_bays_cap(), "reserved bay slots track the level bay cap")
+	check(g.world_view.reserved_slots() == [1, 2], "two reserved bay footprints at start on daily level")
+	check(g.world_view.unbuilt_slot_count() == 2, "reserved bay count helper")
+	check(g.player_view.facing == "front", "player starts facing the camera")
+	Art.use_art = false
+	check(Art.texture("carwash_player") == null, "art loader honours use_art=false fallback")
+	Art.use_art = true
+	Art.clear_cache()
 	check(g.world_view.bay_center(0) == Vector2(540.0, 760.0), "bay center helper")
 	check(g.world_view.station_point(0, 0) == Vector2(250.0, 760.0), "stage 0 station helper")
 	check(g.world_view.station_point(0, 3) == Vector2(850.0, 760.0), "polish station helper")
@@ -152,10 +176,65 @@ func _test_daily_and_joystick() -> void:
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
 	check(g.player_pos == g.PLAY_MIN, "player clamped to playfield bounds")
+	# Facing: moving down shows the front, moving up shows the back,
+	# horizontal movement keeps the current facing.
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "front", "walking down faces the camera")
+	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "back", "walking up shows the back")
+	g._joystick_drag(Vector2(540.0 + 110.0, 1300.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "back", "walking sideways keeps the back facing")
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.1)
+	g._joystick_drag(Vector2(540.0 - 110.0, 1300.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "front", "walking sideways keeps the front facing")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== carwash smoke: camera follows player at playfield edges ==")
+	_practice_session(55555)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(Vector2(112.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_worker_in_view(g, center_tl, bounds, zoom, "top-left")
+	g._move_to(Vector2(968.0, 1510.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the car wash lot")
+	_check_worker_in_view(g, center_br, bounds, zoom, "bottom-right")
+	check(g.viewport_rect != null and g.viewport_rect.position == WorldView.PLAY_RECT.position, "viewport display stays pinned to the playfield rect")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_worker_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	var sprite_h := 114.0 * 1.14
+	var sprite_w := sprite_h * 0.62
+	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
+	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
+	var left := feet_screen.x - sprite_w * 0.5 * zoom
+	var right := feet_screen.x + sprite_w * 0.5 * zoom
+	var top := feet_screen.y - sprite_h * zoom
+	var bottom := feet_screen.y
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"worker fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
 
 
 func _test_car_arrival_and_wash_workflow() -> void:
@@ -183,6 +262,10 @@ func _test_car_arrival_and_wash_workflow() -> void:
 	check(int(g.bay_stage[0]) == 0 and int(g.bay_progress[0]) == 0, "car loaded into bay 0 at stage 0")
 	check(g.queue.size() == 0 or not bool((g.queue[0] as Dictionary)["arrived"]), "queued car left the queue")
 	check(g.cars_loaded == 1 and g.bay_views[0] != null and g.bay_customers[0] != null, "car and customer views attached")
+	check(g.bay_customers[0].facing == "front", "customer waits facing the camera")
+	g.bay_customers[0].set_facing("back")
+	check(g.bay_customers[0].facing == "back", "customer facing API wired")
+	g.bay_customers[0].set_facing("front")
 	check(g.hint_label.text.contains("PRE-RINSE"), "hint names the current stage")
 
 	# Working the wrong station does nothing; working the matching station fills progress.
@@ -243,6 +326,7 @@ func _test_pads_and_equipment() -> void:
 		"equipment_upgrade_costs": [20, 30],
 	}))
 	check(g.money == 500 and g.bays == 1, "starts with 500 coins and one bay")
+	check(g.world_view.reserved_slots() == [1, 2], "two reserved bay footprints before buying")
 	check(g.bay_pad_label.text == "BAY\n32", "bay pad shows second bay price")
 	check(g.equip_pad_label.text == "EQUIP\n20", "equip pad shows first equipment price")
 
@@ -251,6 +335,7 @@ func _test_pads_and_equipment() -> void:
 	g._interact()
 	check(g.bays == 2 and g.money == 468 and g.bays_bought == 1, "second bay bought at the pad")
 	check(g.bay_stage.size() == 2 and int(g.bay_stage[1]) == -1, "new bay started empty")
+	check(g.world_view.reserved_slots() == [2] and g.world_view.unbuilt_slot_count() == 1, "second bay slot disappears when built")
 	check(g.bay_pad_label.text == "BAY\n40", "bay pad shows the next bay price")
 	g._interact()
 	check(g.bays == 2 and g.money == 468, "no repeat bay purchase while lingering")
@@ -259,6 +344,7 @@ func _test_pads_and_equipment() -> void:
 	g._move_to(g.pad_bay_pos())
 	g._interact()
 	check(g.bays == 3 and g.money == 428 and g.bays_bought == 2, "third bay bought")
+	check(g.world_view.reserved_slots().is_empty() and g.world_view.unbuilt_slot_count() == 0, "all reserved bay footprints built")
 	check(not g.bay_pad_label.visible, "bay pad hides at the bay cap")
 	var money_at_cap: int = g.money
 	g._move_to(Vector2(520.0, 960.0))
@@ -328,6 +414,21 @@ func _test_helpers() -> void:
 	check(g.detailer_hired and bool(g.workers["detailer"]["hired"]) and g.money == 730, "detailer hired")
 	check(g.workers["detailer"]["view"] != null, "detailer view spawned")
 	check(not g.detailer_pad_label.visible, "detailer pad disappears once hired")
+	# Helpers face their walk direction and reset the walk pose on arrival.
+	var dw: Dictionary = g.workers["detailer"]
+	var dview = dw["view"]
+	dw["pos"] = Vector2(520.0, 960.0)
+	dw["target"] = Vector2(520.0, 1260.0)
+	dw["has_target"] = true
+	g._move_worker(dw, 0.1, 390.0)
+	check(dview.facing == "front", "helper walking down faces the camera")
+	check(absf(dview.scale.x - 1.0) > 0.001 or absf(dview.rotation) > 0.001, "helper has procedural walk animation")
+	dw["target"] = dw["pos"] + Vector2(0.0, -60.0)
+	g._move_worker(dw, 0.05, 390.0)
+	check(dview.facing == "back", "helper walking up shows the back")
+	check(absf(dview.rotation) > 0.001, "helper still animates while walking up")
+	g._move_worker(dw, 0.2, 390.0)
+	check(absf(dview.rotation) < 0.001 and dview.scale.is_equal_approx(Vector2.ONE), "helper walk pose resets on arrival")
 
 	# Attendant: spawns view, hides pad.
 	g._move_to(Vector2(520.0, 960.0))
@@ -387,6 +488,7 @@ func _test_win_and_daily_save() -> void:
 			break
 	check(g.finished, "win when the first completed car reaches the goal")
 	check(g.cars_washed == 1 and g.earned == 10, "one car washed and paid")
+	check(g.screen_fx_layer.get_child_count() > 0, "win confetti spawns on the fixed screen-space FX layer")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
 	var q_before: int = g.queue.size()
 	g._world_tick()

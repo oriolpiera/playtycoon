@@ -7,11 +7,9 @@ extends Node2D
 ## views drawn above this world layer.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/carwash/carwash_art.gd")
 
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1142.0)
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const CARS_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const FACILITY_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const QUEUE_ROAD_RECT := Rect2(84.0, 494.0, 912.0, 118.0)
 const QUEUE_Y := 555.0
 const QUEUE_SLOTS := [
@@ -121,6 +119,18 @@ func lane_rect(bay: int) -> Rect2:
 	return Rect2(LANE_RECT_X, float(BAY_Y[bi]) - BAY_HALF_H, LANE_RECT_W, BAY_HALF_H * 2.0)
 
 
+## Indices of reserved bay footprints that are still unbuilt.
+func reserved_slots() -> Array:
+	var out: Array = []
+	for i in range(bays, max_bays):
+		out.append(i)
+	return out
+
+
+func unbuilt_slot_count() -> int:
+	return maxi(0, max_bays - bays)
+
+
 func _draw() -> void:
 	_draw_playfield()
 	_draw_queue_road()
@@ -129,7 +139,6 @@ func _draw() -> void:
 	_draw_bays()
 	_draw_cashier_booth()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
@@ -137,6 +146,10 @@ func _draw() -> void:
 func _draw_playfield() -> void:
 	var rect := PLAY_RECT
 	var radius := 40.0
+	# Overscan the concrete past the playfield so the camera can include the
+	# worker's full sprite near the edges without showing empty space.
+	var overscan := PLAY_RECT.grow(80.0)
+	Style.gradient_round_rect(self, overscan, 56.0, Color("#b9c8d8"), Color("#8395aa"), 8)
 	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
 	Style.gradient_round_rect(self, rect, radius, Color("#e9f1f8"), Color("#adbccd"), 8)
 	# Concrete slab seams.
@@ -232,20 +245,24 @@ func _draw_bays() -> void:
 		_draw_bay(i, y, int(info.get("stage", -1)), float(info.get("progress", 0.0)))
 
 
+## Reserved footprint for a bay that has not been built yet: translucent
+## outlined slot with a + marker and a label, replaced by the bay once bought.
 func _draw_unbuilt_bay(idx: int, y: float) -> void:
 	var rect := Rect2(LANE_RECT_X, y - BAY_HALF_H, LANE_RECT_W, BAY_HALF_H * 2.0)
-	Style.gradient_round_rect(self, rect, 24.0, Color(0.28, 0.34, 0.44, 0.08), Color(0.18, 0.24, 0.34, 0.06), 8)
-	Style.outline_round_rect(self, rect, 24.0, Color(0.24, 0.31, 0.42, 0.38), 3.5, 8)
+	Style.gradient_round_rect(self, rect, 24.0, Color(0.85, 0.90, 0.95, 0.10), Color(0.65, 0.72, 0.82, 0.06), 8)
+	Style.outline_round_rect(self, rect, 24.0, Color(0.85, 0.92, 1.0, 0.46), 3.5, 8)
 	# Dashed center line.
 	var x := rect.position.x + 46.0
 	while x < rect.end.x - 40.0:
 		draw_line(Vector2(x, y), Vector2(x + 28.0, y), Color(0.24, 0.31, 0.42, 0.28), 4.0, true)
 		x += 58.0
 	var c := Vector2(LANE_RECT_X + LANE_RECT_W * 0.5, y - 4.0)
-	draw_circle(c + Vector2(0.0, -18.0), 20.0, Color(0.24, 0.31, 0.42, 0.30))
-	draw_line(c + Vector2(-10.0, -18.0), c + Vector2(10.0, -18.0), Color(1, 1, 1, 0.55), 4.0, true)
-	draw_line(c + Vector2(0.0, -28.0), c + Vector2(0.0, -8.0), Color(1, 1, 1, 0.55), 4.0, true)
-	_text_centered("BAY %d" % (idx + 1), c + Vector2(0.0, 24.0), 22, Color(0.18, 0.24, 0.34, 0.55))
+	var plus_c := c + Vector2(0.0, -14.0)
+	draw_circle(plus_c, 21.0, Color(0.10, 0.16, 0.22, 0.24))
+	draw_circle(plus_c, 17.0, Color(0.85, 0.92, 1.0, 0.22))
+	draw_line(plus_c + Vector2(-9.0, 0.0), plus_c + Vector2(9.0, 0.0), Color(1, 1, 1, 0.62), 4.0, true)
+	draw_line(plus_c + Vector2(0.0, -9.0), plus_c + Vector2(0.0, 9.0), Color(1, 1, 1, 0.62), 4.0, true)
+	_text_centered("BAY %d" % (idx + 1), c + Vector2(0.0, 30.0), 22, Color(0.18, 0.24, 0.34, 0.66))
 
 
 func _draw_bay(idx: int, y: float, active_stage: int, progress: float) -> void:
@@ -330,6 +347,14 @@ func _draw_cashier_booth() -> void:
 	var outline := Style.OUTLINE_DEEP
 	var r := CASHIER_BOOTH_RECT
 	Style.fill_ellipse(self, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 6.0), Vector2(r.size.x * 0.5, 12.0), Color(0.02, 0.02, 0.10, 0.24))
+	var booth_art := Art.texture("carwash_booth")
+	if booth_art != null:
+		Art.draw_bottom_centered(self, booth_art, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 6.0), 132.0)
+		if cashier_hired:
+			draw_circle(Vector2(r.position.x + 16.0, r.position.y + 10.0), 5.0, Color("#7dff9e"))
+		else:
+			draw_circle(Vector2(r.position.x + 16.0, r.position.y + 10.0), 5.0, Color(1, 1, 1, 0.25))
+		return
 	# Booth body.
 	Style.gradient_round_rect(self, r.grow(3.5), 14.0, outline, outline, 6)
 	Style.gradient_round_rect(self, r, 14.0, Color("#3a8fd6"), Color("#1f5a96"), 6)
@@ -363,6 +388,7 @@ func _draw_cashier_booth() -> void:
 # --- purchase pads ---------------------------------------------------------
 
 func _draw_pads() -> void:
+	var pad_art := Art.texture("carwash_pad")
 	for p in pads:
 		var c: Vector2 = p["center"]
 		var enabled := bool(p["affordable"])
@@ -370,19 +396,23 @@ func _draw_pads() -> void:
 		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 10.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.24), 8)
 		if enabled:
 			Style.outline_round_rect(self, Rect2(c.x - half.x - 6.0, c.y - half.y - 6.0, PAD_SIZE.x + 12.0, PAD_SIZE.y + 12.0), 22.0, Color(0.45, 0.75, 1.0, 0.28), 6.0, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
-		var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
-		var bottom := Color("#1f74e8") if enabled else Color("#234f96")
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
-		Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
-		var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
-		Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
-				draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
-				draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		if pad_art != null:
+			var mod := Color(1, 1, 1, 1) if enabled else Color(0.72, 0.78, 0.92, 1.0)
+			Art.draw_centered(self, pad_art, c + Vector2(0.0, 4.0), 92.0, mod)
+		else:
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
+			var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
+			var bottom := Color("#1f74e8") if enabled else Color("#234f96")
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
+			Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
+			var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
+			Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
+			Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
+					draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
+					draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
 		var ac := Vector2(c.x, c.y - half.y - 22.0)
 		var arrow := PackedVector2Array([
 			ac + Vector2(-26.0, -20.0), ac + Vector2(26.0, -20.0), ac + Vector2(0.0, 6.0),
@@ -395,54 +425,6 @@ func _draw_pads() -> void:
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
 
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, CARS_PILL, FACILITY_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-
-	# Mini car icon.
-	var car_c := Vector2(CARS_PILL.position.x + 50.0, CARS_PILL.position.y + 44.0)
-	var car_body := Rect2(car_c.x - 26.0, car_c.y - 8.0, 52.0, 20.0)
-	Style.gradient_round_rect(self, car_body.grow(3.0), 8.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, car_body, 7.0, Color("#58b6ff"), Color("#256fc8"), 4)
-	var car_cabin := PackedVector2Array([
-		car_c + Vector2(-14.0, -8.0), car_c + Vector2(-8.0, -22.0),
-		car_c + Vector2(10.0, -22.0), car_c + Vector2(18.0, -8.0),
-	])
-	draw_colored_polygon(car_cabin, Color("#9fe2ff"))
-	draw_polyline(PackedVector2Array([car_cabin[0], car_cabin[1], car_cabin[2], car_cabin[3], car_cabin[0]]), Style.OUTLINE_DEEP, 2.5, true)
-	for wx in [-15.0, 15.0]:
-		draw_circle(car_c + Vector2(wx, 12.0), 6.5, Style.OUTLINE_DEEP)
-		draw_circle(car_c + Vector2(wx, 12.0), 3.8, Color("#d7e1ef"))
-
-	# Facility icon: droplet + gear-ish bubble.
-	var fc := Vector2(FACILITY_PILL.position.x + 48.0, FACILITY_PILL.position.y + 42.0)
-	var drop := PackedVector2Array([
-		fc + Vector2(0.0, -26.0), fc + Vector2(19.0, 2.0), fc + Vector2(12.0, 21.0),
-		fc + Vector2(-12.0, 21.0), fc + Vector2(-19.0, 2.0),
-	])
-	draw_colored_polygon(drop, Style.OUTLINE_DEEP)
-	var drop_in := PackedVector2Array([
-		fc + Vector2(0.0, -20.0), fc + Vector2(14.0, 2.0), fc + Vector2(8.0, 15.0),
-		fc + Vector2(-8.0, 15.0), fc + Vector2(-14.0, 2.0),
-	])
-	draw_colored_polygon(drop_in, Color("#5fc7f5"))
-	Style.fill_ellipse(self, fc + Vector2(-6.0, 2.0), Vector2(4.0, 8.0), Color(1, 1, 1, 0.42))
-
-	# Sparkle accent.
-	var sp := Vector2(FACILITY_PILL.position.x + 34.0, FACILITY_PILL.position.y + 26.0)
-	draw_line(sp + Vector2(-7.0, 0.0), sp + Vector2(7.0, 0.0), Color("#fff6b8"), 3.0, true)
-	draw_line(sp + Vector2(0.0, -7.0), sp + Vector2(0.0, 7.0), Color("#fff6b8"), 3.0, true)
 
 
 func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:
