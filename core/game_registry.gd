@@ -24,6 +24,11 @@ const GAMES := {
 		"scene": "res://games/hotel/hotel_game.tscn",
 		"practice_difficulty": 3,
 	},
+	"carwash": {
+		"title": "CAR WASH TYCOON",
+		"scene": "res://games/carwash/carwash_game.tscn",
+		"practice_difficulty": 3,
+	},
 }
 
 static var _configs: Dictionary = {}

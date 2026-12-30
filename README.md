@@ -9,12 +9,12 @@ puzzles.
 ## Games
 
 The daily rotation (`data/schedule.json`) includes **Farm Tycoon** (`farm`), **Pizza
-Tycoon** (`pizzeria`), **Cafeteria Tycoon** (`cafeteria`) and **Hotel Tycoon** (`hotel`),
-cycling by day. All have daily + practice modes and reuse the shared shell. Daily streaks
-follow each game's scheduled appearances. Rotation changes are date-stamped in
-`data/schedule.json` (`rotations` segments), so past daily assignments and saved streaks
-stay continuous across the switch (the 3-game cycle starts on 2026-12-30 and the 4-game
-cycle on 2026-12-31).
+Tycoon** (`pizzeria`), **Cafeteria Tycoon** (`cafeteria`), **Hotel Tycoon** (`hotel`) and
+**Car Wash Tycoon** (`carwash`), cycling by day. All have daily + practice modes and reuse
+the shared shell. Daily streaks follow each game's scheduled appearances. Rotation changes
+are date-stamped in `data/schedule.json` (`rotations` segments), so past daily assignments
+and saved streaks stay continuous across the switch (the 3-game cycle starts on 2026-12-30,
+the 4-game cycle on 2026-12-31 and the 5-game cycle on 2027-01-01).
 
 ## Farm Tycoon (first game, prototype)
 
@@ -102,6 +102,26 @@ Drive the hotel manager with the **virtual joystick**:
 Economy/level generation comes from `HotelGenerator` (`data/hotel/difficulty.json`, same
 6-level ladder and par contract). See `docs/design/hotel.md`.
 
+## Car Wash Tycoon (fifth game, prototype)
+
+Drive the car wash crew with the **virtual joystick**:
+
+- Cars drive in from the right and wait on the **queue road**. Walk to an empty bay's
+  entry station to load the front car (the attendant helper loads automatically).
+- Every car is washed through four ordered stages — **PRE-RINSE**, **SOAP**, **RINSE**,
+  **POLISH** — by standing at the glowing station matching the car's current stage. Each
+  station fills a progress timer; stages cannot be skipped, and progress holds while you
+  walk between stations. The car pays `car_value` (plus cashier bonus) when POLISH ends.
+- **Purchase pads** (bottom row): `BAY` buys the next wash bay up to the bay cap; `EQUIP`
+  upgrades the wash equipment (each tier shortens every stage by 1 work tick and adds +1
+  queue slot); `DETAILER` auto-works an active bay every 2 ticks; `ATTENDANT` auto-loads
+  queued cars into empty bays; `CASHIER` opens the toll booth and adds +5 per car.
+- Multiple bays let the player and detailer work two cars in parallel; unbuilt lanes are
+  drawn as outlines and become full wash lanes when bought.
+
+Economy/level generation comes from `CarwashGenerator` (`data/carwash/difficulty.json`,
+6-level ladder, daily default 4, practice default 3). See `docs/design/carwash.md`.
+
 ## Run
 
 ```bash
@@ -118,6 +138,7 @@ godot --headless --path . -s tests/test_farm_generator.gd      # farm level econ
 godot --headless --path . -s tests/test_pizzeria_generator.gd  # pizzeria level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_cafeteria_generator.gd # cafeteria level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_hotel_generator.gd     # hotel level economy: rules, policy, generator, validator, 360 seeds
+godot --headless --path . -s tests/test_carwash_generator.gd   # carwash level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd            # registry, rotation history, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
@@ -125,12 +146,14 @@ godot --headless --path . tests/smoke_farm_game.tscn        # joystick math, whe
 godot --headless --path . tests/smoke_pizzeria_game.tscn    # tomatoes->sauce->pizza->serve, pads, workers, win/save, practice, menu
 godot --headless --path . tests/smoke_cafeteria_game.tscn   # beans->grounds->coffee, tables & cleaning, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_hotel_game.tscn       # reception rental, room cleaning + toilet paper, dynamic map, pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_carwash_game.tscn     # car queue, 4-stage wash workflow, bays/equipment pads, helpers, win/save, practice, menu
 
 # visual QA preview
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game farm --date 2026-12-28 --out /tmp/opencode/farm.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game pizzeria --date 2026-12-28 --out /tmp/opencode/pizzeria.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game cafeteria --date 2026-12-28 --out /tmp/opencode/cafeteria.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game hotel --date 2026-12-28 --out /tmp/opencode/hotel.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game carwash --date 2026-12-28 --out /tmp/opencode/carwash.png
 ```
 
 ## Layout
@@ -146,10 +169,14 @@ games/cafeteria/      cafeteria_*_view.gd (world, machine, cup, worker, customer
                       level economy: cafeteria_rules / cafeteria_policy / cafeteria_generator / cafeteria_validator
 games/hotel/          hotel_world_view.gd, hotel_game.gd, hotel_worker_view.gd, hotel_customer_view.gd,
                       level economy: hotel_rules / hotel_policy / hotel_generator / hotel_validator
+games/carwash/        carwash_world_view.gd, carwash_game.gd, carwash_car_view.gd,
+                      carwash_customer_view.gd, carwash_worker_view.gd,
+                      level economy: carwash_rules / carwash_policy / carwash_generator / carwash_validator
 data/farm/            difficulty.json (6 levels; daily default 4, practice default 3)
 data/pizzeria/        difficulty.json (6 levels; daily default 4, practice default 3)
 data/cafeteria/       difficulty.json (6 levels; daily default 4, practice default 3)
 data/hotel/           difficulty.json (6 levels; daily default 4, practice default 3)
+data/carwash/         difficulty.json (6 levels; daily default 4, practice default 3)
 scripts/world/        shared joystick_view, queue_flow, pad_zone
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
@@ -157,7 +184,7 @@ scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
 scripts/fx/           juice.gd
 tests/                headless + scene smoke suites
 tools/                capture_preview, build_android_release.sh, publish_release.sh
-docs/                 design/farm.md, design/pizzeria.md, design/cafeteria.md, design/hotel.md, release-android.md
+docs/                 design/farm.md, design/pizzeria.md, design/cafeteria.md, design/hotel.md, design/carwash.md, release-android.md
 ```
 
 ## Android release

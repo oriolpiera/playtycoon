@@ -1,9 +1,10 @@
 {
-  "rotation": ["farm", "pizzeria", "cafeteria", "hotel"],
+  "rotation": ["farm", "pizzeria", "cafeteria", "hotel", "carwash"],
   "rotations": [
     { "from": "1970-01-01", "games": ["farm", "pizzeria"] },
     { "from": "2026-12-30", "games": ["farm", "pizzeria", "cafeteria"] },
-    { "from": "2026-12-31", "games": ["farm", "pizzeria", "cafeteria", "hotel"] }
+    { "from": "2026-12-31", "games": ["farm", "pizzeria", "cafeteria", "hotel"] },
+    { "from": "2027-01-01", "games": ["farm", "pizzeria", "cafeteria", "hotel", "carwash"] }
   ],
   "overrides": {}
 }
