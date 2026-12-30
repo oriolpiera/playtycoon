@@ -44,7 +44,7 @@ pizzeria_customer_b_back | 512 | a cute chubby village customer seen from behind
 pizzeria_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
 pizzeria_oven | 512 | a rounded brick pizza oven with a glowing arched mouth, small fire inside and short chimney, cute miniature kitchen appliance
 pizzeria_pizza | 512 | a top-down round cooked pizza with golden crust, melted cheese and red pepperoni slices, cute miniature food prop
-pizzeria_prep_table | 512 | a chunky wooden kitchen prep table with a cutting board and a bowl of red tomato sauce, cute miniature furniture
+pizzeria_prep_table | 512 | a chunky wooden kitchen prep table with a cutting board, empty tabletop space for a separately drawn sauce bowl, cute miniature furniture
 pizzeria_counter | 768 | a small pizzeria service counter with a green white and red striped awning, glass display case with pizzas and warm wooden base, cute miniature shop fixture
 pizzeria_tomato_ripe | 512 | a leafy tomato plant cluster with ripe bright red tomatoes, cute miniature garden crop
 pizzeria_tomato_grow | 512 | a cluster of young green tomato sprouts with small leaves, cute miniature garden crop
