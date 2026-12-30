@@ -629,7 +629,7 @@ func _process(delta: float) -> void:
 	_update_customers(delta)
 	_interact()
 	_animate_player(delta)
-	carry_label.position = player_root.position + Vector2(-90.0, -118.0)
+	carry_label.position = _clamped_carry_label_pos()
 	tick_accum_ms += delta * 1000.0
 	var tick_ms := float(int(level["tick_ms"]))
 	var guard := 0
@@ -668,6 +668,22 @@ func _animate_player(delta: float) -> void:
 		player_view.position = player_view.position.lerp(Vector2.ZERO, k)
 		player_view.rotation = lerpf(player_view.rotation, 0.0, k)
 		player_view.scale = player_view.scale.lerp(Vector2.ONE, k)
+
+
+## Keep the carry badge attached to the player but inside the visible camera rect.
+func _clamped_carry_label_pos() -> Vector2:
+	var target := player_root.position + Vector2(-90.0, -118.0)
+	if world_camera == null or world_viewport == null or carry_label == null:
+		return target
+	var zoom := maxf(0.001, world_camera.zoom.x)
+	var half_view := Vector2(world_viewport.size) * 0.5 / zoom
+	var center := world_camera.get_screen_center_position()
+	var view := Rect2(center - half_view, half_view * 2.0)
+	var margin := 6.0
+	var size := carry_label.size
+	target.x = clampf(target.x, view.position.x + margin, maxf(view.position.x + margin, view.end.x - size.x - margin))
+	target.y = clampf(target.y, view.position.y + margin, maxf(view.position.y + margin, view.end.y - size.y - margin))
+	return target
 
 
 # --- joystick input --------------------------------------------------------

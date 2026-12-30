@@ -223,17 +223,38 @@ func _test_camera_follow() -> void:
 	g._move_to(Vector2(112.0, 440.0))
 	g._process(0.016)
 	await get_tree().process_frame
+	g._process(0.016)
 	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_tl != start_center, "camera follows the player when walking")
 	_check_carpenter_in_view(g, center_tl, bounds, zoom, "top-left")
+	g.carry_logs = 1
+	g._sync_labels()
+	g._process(0.016)
+	_check_carry_label_in_view(g, center_tl, zoom, "top-left")
 	g._move_to(Vector2(968.0, 1530.0))
 	g._process(0.016)
 	await get_tree().process_frame
+	g._process(0.016)
 	var center_br: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the workshop")
 	_check_carpenter_in_view(g, center_br, bounds, zoom, "bottom-right")
+	_check_carry_label_in_view(g, center_br, zoom, "bottom-right")
+	g._move_to(Vector2(968.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	g._process(0.016)
+	var center_tr: Vector2 = g.world_camera.get_screen_center_position()
+	_check_carry_label_in_view(g, center_tr, zoom, "top-right")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _check_carry_label_in_view(g: Node, center: Vector2, zoom: float, edge: String) -> void:
+	var half_view := Vector2(g.world_viewport.size) * 0.5 / zoom
+	var view := Rect2(center - half_view, half_view * 2.0)
+	var label_rect := Rect2(g.carry_label.position, g.carry_label.size)
+	check(g.carry_label.visible and view.encloses(label_rect),
+		"carry badge stays inside camera view at %s edge (label=%s view=%s)" % [edge, str(label_rect), str(view)])
 
 
 func _check_carpenter_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
