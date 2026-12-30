@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/pizzeria/pizzeria_generator.gd")
 const WorldView := preload("res://games/pizzeria/pizzeria_world_view.gd")
+const Art := preload("res://games/pizzeria/pizzeria_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -19,8 +20,10 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
 	await _test_tomatoes_to_sauce()
 	await _test_pizzas_and_customer_queue()
+	await _test_customer_advance_walk_reset()
 	await _test_signposts()
 	await _test_carry_bonus()
 	await _test_hire_helpers()
@@ -109,6 +112,15 @@ func _test_daily_and_joystick() -> void:
 	check(g.ovens == 1 and g.money == 30 and g.sauce == 10, "initial resources")
 	check(g.carry_tomatoes == 0 and g.carry_pizzas == 0, "nothing carried at start")
 	check(g.player_pos == Vector2(430.0, 740.0), "player starts in the yard")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the world while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1180), "playfield renders through a viewport camera")
+	check(g.world_view.get_parent() == g.world_viewport and g.player_root.get_parent() == g.world_viewport, "world and player live inside the viewport")
+	check(g.counter_label.get_parent() == g.world_ui and g.world_ui.get_parent() == g.world_viewport, "world labels move with the viewport camera")
+	check(g.joystick_view.get_parent() == g and g.viewport_rect.get_parent() == g, "joystick and playfield frame stay fixed outside the viewport")
+	check(g.hud_view != null and g.hud_view.get_parent() == g.ui_layer, "HUD pills draw on the fixed UI canvas layer")
+	check(g.screen_fx_layer != null and g.screen_fx_layer.get_parent() == g, "screen-space FX layer is outside the viewport")
+	check(g.world_view.max_kitchen_levels == g.kitchen_upgrade_count(), "future kitchen bay slots are tracked for reserved outlines")
+	check(g.world_view.reserved_kitchen_bay_count() == 2, "unbuilt kitchen bays draw reserved footprints")
 	check(g.oven_views.size() == 1, "one oven view")
 	check(g.pizza_views.is_empty() and g.ready_pizzas.is_empty(), "no ready_pizzas at start")
 	check(g.plot_timers.size() == 9, "nine tomato plots")
@@ -156,10 +168,69 @@ func _test_daily_and_joystick() -> void:
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
 	check(g.player_pos == Vector2(112.0, 440.0), "player clamped to playfield bounds")
+	# Facing: moving up shows the back, moving down shows the front, horizontal keeps facing.
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "front", "walking down faces the camera")
+	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "back", "walking up shows the back")
+	g._joystick_drag(Vector2(540.0 + 110.0, 1300.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "back", "horizontal movement keeps the current facing")
+	check(g.player_view.has_method("set_facing"), "player view exposes directional facing")
+	# Art loader: sprite flag falls back to the vector pass while no PNGs exist.
+	var prev_use_art: bool = Art.use_art
+	Art.clear_cache()
+	Art.use_art = false
+	check(Art.texture("pizzeria_chef") == null, "art loader forces vector fallback when use_art is off")
+	Art.use_art = prev_use_art
+	var assets_list := FileAccess.get_file_as_string("res://tools/art/assets.txt")
+	check(assets_list.contains("pizzeria_chef_front") and assets_list.contains("pizzeria_customer_a_back"), "pizzeria sprite prompts are listed in tools/art/assets.txt")
+	check(ResourceLoader.exists("res://games/pizzeria/pizzeria_art.gd") and ResourceLoader.exists("res://games/pizzeria/pizzeria_hud_view.gd"), "sprite loader and HUD view scripts exist")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== pizzeria smoke: camera follows player at playfield edges ==")
+	_practice_session(55555)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(Vector2(112.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_pizzaiolo_in_view(g, center_tl, bounds, zoom, "top-left")
+	g._move_to(Vector2(968.0, 1530.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the kitchen")
+	_check_pizzaiolo_in_view(g, center_br, bounds, zoom, "bottom-right")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_pizzaiolo_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	# Conservative drawing bounds of the 114 px chef vector sprite around player_root.
+	var half_w := 114.0 * 0.38
+	var top_off := -114.0 * 0.86
+	var bottom_off := 114.0 * 0.52
+	var root_screen: Vector2 = (g.player_pos - center) * zoom + bounds * 0.5
+	var left := root_screen.x - half_w * zoom
+	var right := root_screen.x + half_w * zoom
+	var top := root_screen.y + top_off * zoom
+	var bottom := root_screen.y + bottom_off * zoom
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"pizzaiolo fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
 
 
 func _test_tomatoes_to_sauce() -> void:
@@ -258,6 +329,36 @@ func _test_pizzas_and_customer_queue() -> void:
 	await get_tree().process_frame
 
 
+func _test_customer_advance_walk_reset() -> void:
+	print("== pizzeria smoke: customer walk pose resets after advancing ==")
+	_practice_session(22225)
+	var g: Node = await _spawn(_tiny_level())
+	g._move_to(Vector2(560.0, 760.0))
+	g.counter_stock = 1
+	for _i in 4:
+		g._spawn_customer()
+	for _i in 40:
+		g._update_customers(0.1)
+	check(bool((g.queue[0] as Dictionary)["arrived"]), "front customer reaches slot 0")
+	var second: Dictionary = g.queue[1]
+	var second_view = second["view"]
+	check(second_view.has_method("set_facing"), "customer view supports directional facing")
+	g._serve_customer()
+	var saw_moving := false
+	for _i in 20:
+		g._update_customers(0.1)
+		if not bool(second["arrived"]):
+			saw_moving = true
+		if bool(second["arrived"]):
+			break
+	check(saw_moving, "second customer walks to the front slot")
+	check(bool(second["arrived"]) and (second["pos"] as Vector2) == Vector2(840.0, 1425.0), "second customer reaches slot 0")
+	check(absf(second_view.rotation) < 0.001, "advancing customer rotation resets on arrival")
+	check(second_view.scale.is_equal_approx(Vector2(0.95, 0.95)), "advancing customer scale resets on arrival")
+	g.queue_free()
+	await get_tree().process_frame
+
+
 func _test_signposts() -> void:
 	print("== pizzeria smoke: signposts (buy oven, upgrade kitchen) ==")
 	_practice_session(33333)
@@ -289,6 +390,7 @@ func _test_signposts() -> void:
 	g._interact()
 	check(g.kitchen_level == 1 and g.money == 108, "first kitchen upgrade bought")
 	check(g.pass_slot_count() == 2 and g.max_ovens_cap() == 4, "kitchen upgrade raises pass slots and oven cap")
+	check(g.world_view.reserved_kitchen_bay_count() == 1, "built kitchen bay disappears from reserved slots")
 	check(g.pad_kitchen_pos() != kitchen_pad_before, "kitchen pad moves to the next wing spot")
 	check(g.oven_pad_label.visible, "oven pad reappears after the kitchen upgrade")
 	g._interact()
@@ -298,6 +400,7 @@ func _test_signposts() -> void:
 	g._move_to(g.pad_kitchen_pos())
 	g._interact()
 	check(g.kitchen_level == 2 and g.money == 78 and g.pass_slot_count() == 3 and g.max_ovens_cap() == 5, "second kitchen upgrade bought")
+	check(g.world_view.reserved_kitchen_bay_count() == 0, "all reserved kitchen bays built")
 	check(not g.kitchen_pad_label.visible, "kitchen pad hides when maxed out")
 
 	g._move_to(Vector2(560.0, 760.0))
@@ -359,6 +462,7 @@ func _test_hire_helpers() -> void:
 	check(bool(g.workers["gardener"]["hired"]), "gardener hired")
 	check(g.money == 470, "gardener cost paid")
 	check(g.workers["gardener"]["view"] != null, "gardener view spawned")
+	check(g.workers["gardener"]["view"].has_method("set_facing"), "gardener view supports directional facing")
 	check(not g.gardener_pad_label.visible, "gardener pad disappears once hired")
 	g._interact()
 	check(g.money == 470, "no repeat gardener hire while in zone")
@@ -444,6 +548,7 @@ func _test_win_and_daily_save() -> void:
 	check(g.finished, "win when a customer pays and earned reaches the goal")
 	check(g.ready_pizzas == [0], "second pizza laid but nothing sold after the winning tick")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
+	check(g.screen_fx_layer.get_child_count() > 0, "win confetti plays on the fixed screen-space FX layer")
 	var queue_before: int = g.queue.size()
 	g._world_tick()
 	check(g.queue.size() == queue_before, "world frozen after winning")
