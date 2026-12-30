@@ -8,9 +8,10 @@ puzzles.
 
 ## Games
 
-The daily rotation (`data/schedule.json`) includes **Farm Tycoon** (`farm`) and **Pizza
-Tycoon** (`pizzeria`), alternating by day. Both have daily + practice modes and reuse the
-shared shell.
+The daily rotation (`data/schedule.json`) includes **Farm Tycoon** (`farm`), **Pizza
+Tycoon** (`pizzeria`) and **Cafeteria Tycoon** (`cafeteria`), cycling by day. All have
+daily + practice modes and reuse the shared shell. Daily streaks follow each game's
+scheduled appearances.
 
 ## Farm Tycoon (first game, prototype)
 
@@ -57,6 +58,28 @@ Drive the pizzaiolo with the **virtual joystick**:
 Economy/level generation comes from `PizzeriaGenerator` (`data/pizzeria/difficulty.json`,
 same 6-level ladder and par contract as Farm). See `docs/design/pizzeria.md`.
 
+## Cafeteria Tycoon (third game, prototype)
+
+Drive the barista with the **virtual joystick**:
+
+- Harvest ripe **coffee beans** from the planter plots (they regrow) — the carry bag holds
+  4 items shared with cups (+1 per cafe upgrade).
+- Drop carried beans at the **grinder** to make **grounds**.
+- **Espresso machines** brew coffee from grounds on a timer (`brew_ticks`); brewed cups
+  wait on the **pickup bar**. Walk over a cup to pick it up.
+- Drop carried cups at the **service counter** for **takeaway customers** in the queue.
+- **Dine-in tables**: guests walk to free clean tables and show a coffee bubble. Carry a
+  cup to a waiting table to serve it (pays `coffee_value + 5` tip). When the guest leaves,
+  the table becomes **dirty** — stand near it for a second to wipe it clean, or hire the
+  cleaner; dirty tables cannot seat new guests.
+- **Purchase pads**: `MACHINE` buys the next espresso machine; `UPGRADE` expands the cafe
+  (machines capacity, pickup slots, carry capacity and a new table); `PICKER` harvests
+  beans, `BARISTA` moves cups to the counter and serves tables, `CASHIER` serves the
+  takeaway queue, `CLEANER` cleans dirty tables.
+
+Economy/level generation comes from `CafeteriaGenerator` (`data/cafeteria/difficulty.json`,
+same 6-level ladder and par contract). See `docs/design/cafeteria.md`.
+
 ## Run
 
 ```bash
@@ -71,15 +94,18 @@ Requires Godot 4.8 (binary at `~/.local/bin/godot` on this machine).
 # pure / headless
 godot --headless --path . -s tests/test_farm_generator.gd      # farm level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_pizzeria_generator.gd  # pizzeria level economy: rules, policy, generator, validator, 360 seeds
+godot --headless --path . -s tests/test_cafeteria_generator.gd # cafeteria level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd            # registry, rotation, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
 godot --headless --path . tests/smoke_farm_game.tscn        # joystick math, wheat->feed->eggs->sell, signposts, win/save, practice, menu
 godot --headless --path . tests/smoke_pizzeria_game.tscn    # tomatoes->sauce->pizza->serve, pads, workers, win/save, practice, menu
+godot --headless --path . tests/smoke_cafeteria_game.tscn   # beans->grounds->coffee, tables & cleaning, pads, helpers, win/save, practice, menu
 
 # visual QA preview
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game farm --date 2026-12-28 --out /tmp/opencode/farm.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game pizzeria --date 2026-12-28 --out /tmp/opencode/pizzeria.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game cafeteria --date 2026-12-28 --out /tmp/opencode/cafeteria.png
 ```
 
 ## Layout
@@ -91,8 +117,11 @@ games/farm/           farm_*_view.gd (world, chicken, egg, worker, customer), fa
                       level economy: farm_rules / farm_policy / farm_generator / farm_validator
 games/pizzeria/       pizzeria_*_view.gd (world, oven, pizza, worker, customer), pizzeria_game.gd,
                       level economy: pizzeria_rules / pizzeria_policy / pizzeria_generator / pizzeria_validator
+games/cafeteria/      cafeteria_*_view.gd (world, machine, cup, worker, customer), cafeteria_game.gd,
+                      level economy: cafeteria_rules / cafeteria_policy / cafeteria_generator / cafeteria_validator
 data/farm/            difficulty.json (6 levels; daily default 4, practice default 3)
 data/pizzeria/        difficulty.json (6 levels; daily default 4, practice default 3)
+data/cafeteria/       difficulty.json (6 levels; daily default 4, practice default 3)
 scripts/world/        shared joystick_view, queue_flow, pad_zone
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
@@ -100,7 +129,7 @@ scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
 scripts/fx/           juice.gd
 tests/                headless + scene smoke suites
 tools/                capture_preview, build_android_release.sh, publish_release.sh
-docs/                 design/farm.md, design/pizzeria.md, release-android.md
+docs/                 design/farm.md, design/pizzeria.md, design/cafeteria.md, release-android.md
 ```
 
 ## Android release
