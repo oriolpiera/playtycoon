@@ -52,11 +52,12 @@ baked loaves wait safely until moved.
     +2 display slots, +2 carry capacity and new storefront side-bay art;
   - `BAKER` at `(150, 930)` (`baker_cost`, beside the prep table) hires the
     baker: it walks between the flour sacks, prep table, proofing rack and ovens,
-    moving proofed trays into free ovens or prepping free proofing trays, and
-    restocks dough bags when low and affordable;
+    visibly carrying a proofing tray (shown in its hands) to a free oven or
+    prepping free proofing trays, and restocks dough bags when low and
+    affordable;
   - `PACKER` at `(942, 452)` (`round5(baker_cost * 1.4)`, above the ovens) hires
-    the packer: it walks from baked ovens to the counter to move loaves into the
-    display baskets, waiting when the display is full;
+    the packer: it walks from baked ovens to the counter visibly carrying a loaf
+    to move into the display baskets, waiting when the display is full;
   - `CASHIER` at `(628, 1345)` (`cashier_cost`, left of the counter) stands behind
     the counter and serves the customer queue from the display stock
     automatically.

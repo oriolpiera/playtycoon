@@ -349,8 +349,16 @@ func pad_cashier_pos() -> Vector2:
 func _new_worker_state() -> Dictionary:
 	return {
 		"hired": false, "view": null, "pos": Vector2.ZERO, "target": Vector2.ZERO,
-		"has_target": false, "state": "idle", "carry": 0, "slot": -1, "phase": 0.0,
+		"has_target": false, "state": "idle", "carry": 0, "carry_kind": "",
+		"slot": -1, "phase": 0.0,
 	}
+
+
+func _set_worker_carry(w: Dictionary, kind: String) -> void:
+	w["carry_kind"] = kind
+	var view = w.get("view")
+	if view != null and is_instance_valid(view) and view.has_method("set_carry"):
+		view.set_carry(kind)
 
 
 func _first_free_proof_slot() -> int:
@@ -730,6 +738,7 @@ func _baker_arrive(w: Dictionary) -> void:
 			proofed.erase(proof_slot)
 			proof_timers[proof_slot] = 0
 			w["carry"] = 1
+			_set_worker_carry(w, "dough")
 			w["slot"] = -1
 			_sync_proof_views()
 			baker_timer = int(level["baker_ticks"])
@@ -742,6 +751,7 @@ func _baker_arrive(w: Dictionary) -> void:
 			if use_oven < 0 or use_oven >= ovens or int(oven_timers[use_oven]) != 0 or baked.has(use_oven):
 				use_oven = free_oven2
 			w["carry"] = 0
+			_set_worker_carry(w, "")
 			w["slot"] = -1
 			oven_timers[use_oven] = int(level["bake_ticks"])
 			trays_moved += 1
@@ -796,6 +806,7 @@ func _packer_arrive(w: Dictionary) -> void:
 			baked.erase(oven_idx)
 			oven_timers[oven_idx] = 0
 			w["carry"] = int(w["carry"]) + 1
+			_set_worker_carry(w, "bread")
 			w["slot"] = -1
 			loaves_collected += 1
 			packer_timer = int(level["packer_ticks"])
@@ -806,6 +817,7 @@ func _packer_arrive(w: Dictionary) -> void:
 		if int(w["carry"]) > 0 and space > 0:
 			var moved := mini(int(w["carry"]), space)
 			w["carry"] = int(w["carry"]) - moved
+			_set_worker_carry(w, "bread" if int(w["carry"]) > 0 else "")
 			display_stock += moved
 			packer_timer = int(level["packer_ticks"])
 			_sync_bread_views()
@@ -1078,6 +1090,7 @@ func _try_hire_baker() -> void:
 	w["state"] = "idle"
 	w["has_target"] = false
 	w["carry"] = 0
+	w["carry_kind"] = ""
 	w["slot"] = -1
 	w["pos"] = pad_baker_pos() + BAKER_STATION_OFFSET
 	var wv = WorkerView.new()
@@ -1106,6 +1119,7 @@ func _try_hire_packer() -> void:
 	w["state"] = "idle"
 	w["has_target"] = false
 	w["carry"] = 0
+	w["carry_kind"] = ""
 	w["slot"] = -1
 	w["pos"] = pad_packer_pos() + PACKER_STATION_OFFSET
 	var wv = WorkerView.new()
