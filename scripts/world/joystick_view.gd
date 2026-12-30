@@ -1,4 +1,4 @@
-class_name FarmJoystickView
+class_name JoystickView
 extends Node2D
 ## Floating virtual joystick: rests faintly at the bottom-left, appears under
 ## the finger/mouse while dragging and draws a glossy knob at the drag offset.

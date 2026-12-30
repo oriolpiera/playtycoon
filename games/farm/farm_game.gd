@@ -8,7 +8,7 @@ extends Node2D
 const Gen := preload("res://games/farm/farm_generator.gd")
 const Daily := preload("res://core/daily_seed.gd")
 const WorldView := preload("res://games/farm/farm_world_view.gd")
-const JoystickView := preload("res://games/farm/farm_joystick_view.gd")
+const JoystickView := preload("res://scripts/world/joystick_view.gd")
 const ChickenView := preload("res://games/farm/farm_chicken_view.gd")
 const EggView := preload("res://games/farm/farm_egg_view.gd")
 const WorkerView := preload("res://games/farm/farm_worker_view.gd")
@@ -82,11 +82,12 @@ var plot_timers: Array = []
 var wheat_harvested := 0
 var eggs_sold := 0
 var feed_deposits := 0
-var in_chicken_zone := false
-var in_coop_zone := false
-var in_farmhand_zone := false
-var in_collector_zone := false
-var in_seller_zone := false
+var pad_chicken := PadZone.new()
+var pad_coop := PadZone.new()
+var pad_farmhand := PadZone.new()
+var pad_collector := PadZone.new()
+var pad_seller := PadZone.new()
+var queue_flow := QueueFlow.new()
 
 # Hired helpers and market-stall customer queue.
 var workers: Dictionary = {}
@@ -94,10 +95,8 @@ var seller_hired := false
 var stall_stock := 0
 var queue: Array = []
 var leavers: Array = []
-var customer_spawn_timer := FIRST_CUSTOMER_TICKS
 var customer_counter := 0
 var customer_served_count := 0
-var serve_cooldown := 0
 
 var start_ms := 0
 var elapsed_ms := 0
@@ -194,11 +193,11 @@ func _prepare_level() -> void:
 	wheat_harvested = 0
 	eggs_sold = 0
 	feed_deposits = 0
-	in_chicken_zone = false
-	in_coop_zone = false
-	in_farmhand_zone = false
-	in_collector_zone = false
-	in_seller_zone = false
+	pad_chicken.reset()
+	pad_coop.reset()
+	pad_farmhand.reset()
+	pad_collector.reset()
+	pad_seller.reset()
 	workers = {
 		"farmhand": {"hired": false, "pos": Vector2(930.0, 762.0), "target": Vector2.ZERO, "has_target": false, "state": "idle", "carry": 0, "plot": -1, "view": null, "phase": 0.0},
 		"collector": {"hired": false, "pos": Vector2(930.0, 886.0), "target": Vector2.ZERO, "has_target": false, "state": "idle", "carry": 0, "slot": -1, "view": null, "phase": 0.0},
@@ -207,10 +206,9 @@ func _prepare_level() -> void:
 	stall_stock = 0
 	queue = []
 	leavers = []
-	customer_spawn_timer = FIRST_CUSTOMER_TICKS
+	queue_flow.reset(FIRST_CUSTOMER_TICKS)
 	customer_counter = 0
 	customer_served_count = 0
-	serve_cooldown = 0
 	player_pos = START_POS
 	move_dir = Vector2.ZERO
 	joystick_active = false
@@ -613,26 +611,16 @@ func _interact() -> void:
 		Juice.dust(fx_layer, WorldView.STALL_CENTER + Vector2(0.0, -20.0), Color("#ffe08a"))
 		_float_text("+%d CRATE" % dropped_eggs, WorldView.STALL_CENTER + Vector2(0.0, -112.0), Color("#bfe8ff"))
 	# 5. Purchase pads: edge-triggered purchases while standing on a pad.
-	var in_chicken := player_pos.distance_to(pad_chicken_pos()) <= PAD_RADIUS
-	if in_chicken and not in_chicken_zone:
+	if pad_chicken.entered(player_pos, pad_chicken_pos(), PAD_RADIUS):
 		_try_buy_chicken()
-	in_chicken_zone = in_chicken
-	var in_coop := player_pos.distance_to(pad_coop_pos()) <= PAD_RADIUS
-	if in_coop and not in_coop_zone:
+	if pad_coop.entered(player_pos, pad_coop_pos(), PAD_RADIUS):
 		_try_upgrade_coop()
-	in_coop_zone = in_coop
-	var in_fh := player_pos.distance_to(pad_farmhand_pos()) <= PAD_RADIUS
-	if in_fh and not in_farmhand_zone:
+	if pad_farmhand.entered(player_pos, pad_farmhand_pos(), PAD_RADIUS):
 		_try_hire_farmhand()
-	in_farmhand_zone = in_fh
-	var in_col := player_pos.distance_to(pad_collector_pos()) <= PAD_RADIUS
-	if in_col and not in_collector_zone:
+	if pad_collector.entered(player_pos, pad_collector_pos(), PAD_RADIUS):
 		_try_hire_collector()
-	in_collector_zone = in_col
-	var in_sell := player_pos.distance_to(pad_seller_pos()) <= PAD_RADIUS
-	if in_sell and not in_seller_zone:
+	if pad_seller.entered(player_pos, pad_seller_pos(), PAD_RADIUS):
 		_try_hire_seller()
-	in_seller_zone = in_sell
 
 	_sync_labels()
 	if not finished and earned >= int(level["goal_coins"]):
@@ -718,22 +706,19 @@ func _world_tick() -> void:
 		world_view.set_feed(feed)
 
 	# Customers arrive at the stall until the queue is full.
-	customer_spawn_timer -= 1
-	if customer_spawn_timer <= 0:
+	if queue_flow.tick_spawn(CUSTOMER_INTERVAL_TICKS):
 		if queue.size() < MAX_QUEUE:
 			_spawn_customer()
-		customer_spawn_timer = CUSTOMER_INTERVAL_TICKS
 
 	# Serving: the seller (or the player standing at the stall) serves the
 	# front customer from the egg crate.
-	if serve_cooldown > 0:
-		serve_cooldown -= 1
+	queue_flow.tick_serve()
 	var player_at_stall := player_pos.distance_to(WorldView.STALL_CENTER) <= STALL_RADIUS
 	var can_serve := seller_hired or player_at_stall
-	if serve_cooldown == 0 and can_serve and stall_stock > 0 and not queue.is_empty() \
+	if queue_flow.serve_ready() and can_serve and stall_stock > 0 and not queue.is_empty() \
 			and bool((queue[0] as Dictionary)["arrived"]):
 		_serve_customer()
-		serve_cooldown = PLAYER_SERVE_TICKS if player_at_stall else SELLER_SERVE_TICKS
+		queue_flow.start_serve(PLAYER_SERVE_TICKS if player_at_stall else SELLER_SERVE_TICKS)
 
 	_sync_labels()
 	if not finished and earned >= int(level["goal_coins"]):
