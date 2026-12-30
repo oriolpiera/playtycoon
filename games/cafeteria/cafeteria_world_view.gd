@@ -3,15 +3,14 @@ extends Node2D
 ## Painted cafe world for the movement prototype: 2.5D cartoon pass with tiled
 ## floor, storefront wall (grows with cafe level), coffee planter beds with
 ## per-plot ripeness, grinder table, pickup boards, service counter, cafe tables
-## with clean/dirty states, in-world purchase pads and HUD stat pills.
+## with clean/dirty states and in-world purchase pads. HUD stat pills live in
+## cafeteria_hud_view.gd on the fixed UI layer.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/cafeteria/cafeteria_art.gd")
 
 # Playfield bounds and station positions (root coordinates, 1080x1920).
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const GROUNDS_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const CAFE_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const PREP_CENTER := Vector2(640.0, 540.0)
 const COUNTER_CENTER := Vector2(840.0, 1395.0)
 const FIELD_RECT := Rect2(74.0, 1002.0, 440.0, 520.0)
@@ -26,6 +25,7 @@ const TABLE_POSITIONS := [
 ]
 
 var cafe_level := 0
+var max_cafe_levels := 0
 var pass_count := 5
 var plot_timers: Array = []
 var bean_regrow_ticks := 20
@@ -37,8 +37,9 @@ var tables: Array = []
 var _tables_sig := ""
 
 
-func configure(p_cafe_level: int, p_pass_count: int, p_plot_timers: Array, p_grounds: int, p_regrow_ticks: int) -> void:
+func configure(p_cafe_level: int, p_pass_count: int, p_plot_timers: Array, p_grounds: int, p_regrow_ticks: int, p_max_cafe_levels: int = 0) -> void:
 	cafe_level = p_cafe_level
+	max_cafe_levels = maxi(p_max_cafe_levels, p_cafe_level)
 	pass_count = maxi(1, p_pass_count)
 	plot_timers = p_plot_timers.duplicate()
 	bean_regrow_ticks = maxi(1, p_regrow_ticks)
@@ -58,8 +59,9 @@ func set_grounds(p_grounds: int) -> void:
 	queue_redraw()
 
 
-func set_cafe(p_cafe_level: int, p_pass_count: int, p_regrow_ticks: int) -> void:
+func set_cafe(p_cafe_level: int, p_pass_count: int, p_regrow_ticks: int, p_max_cafe_levels: int = 0) -> void:
 	cafe_level = p_cafe_level
+	max_cafe_levels = maxi(p_max_cafe_levels, p_cafe_level)
 	pass_count = maxi(1, p_pass_count)
 	bean_regrow_ticks = maxi(1, p_regrow_ticks)
 	queue_redraw()
@@ -128,6 +130,16 @@ func table_center(i: int) -> Vector2:
 	return TABLE_POSITIONS[TABLE_POSITIONS.size() - 1]
 
 
+## Number of unbuilt cafe side bays still drawn as reserved footprints.
+func reserved_bay_count() -> int:
+	return maxi(0, max_cafe_levels - cafe_level)
+
+
+## Number of table positions not yet unlocked by the cafe level.
+func reserved_table_count() -> int:
+	return maxi(0, TABLE_POSITIONS.size() - tables.size())
+
+
 func _outlined_ellipse(center: Vector2, radii: Vector2, fill: Color, line: float) -> void:
 	Style.fill_ellipse(self, center, radii + Vector2(line, line), Style.OUTLINE_DEEP)
 	Style.fill_ellipse(self, center, radii, fill)
@@ -144,35 +156,30 @@ func _draw() -> void:
 	_draw_counter()
 	_draw_tables()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
 
 func _draw_playfield() -> void:
-	var rect := PLAY_RECT
-	var radius := 40.0
-	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
-	Style.gradient_round_rect(self, rect, radius, Color("#f0ddbc"), Color("#cfa878"), 8)
-	# Warm checker tiles inset from the rounded border.
+	# Overscan the floor past the playfield so the camera can include the
+	# barista's full sprite near the edges without showing empty space.
+	var lawn := PLAY_RECT.grow(80.0)
+	Style.gradient_round_rect(self, lawn, 56.0, Color("#f0ddbc"), Color("#cfa878"), 8)
+	# Warm checker tiles across the floor.
 	var tile := 76.0
-	var cols := 12
-	var rows := 15
+	var cols := int(ceil(lawn.size.x / tile))
+	var rows := int(ceil(lawn.size.y / tile))
 	for row in rows:
 		for col in cols:
 			if (row + col) % 2 == 0:
 				continue
-			var tx := rect.position.x + 20.0 + float(col) * tile
-			var ty := rect.position.y + 20.0 + float(row) * tile
-			if tx + tile > rect.end.x - 20.0 or ty + tile > rect.end.y - 20.0:
-				continue
+			var tx := lawn.position.x + float(col) * tile
+			var ty := lawn.position.y + float(row) * tile
 			draw_rect(Rect2(tx, ty, tile, tile), Color(0.32, 0.42, 0.28, 0.10))
 	Style.fill_ellipse(self, Vector2(280.0, 640.0), Vector2(240.0, 150.0), Color(1.0, 0.97, 0.72, 0.08), 36)
 	Style.fill_ellipse(self, Vector2(800.0, 860.0), Vector2(220.0, 150.0), Color(1.0, 0.97, 0.72, 0.07), 36)
 	Style.fill_ellipse(self, Vector2(320.0, 1300.0), Vector2(230.0, 160.0), Color(0.20, 0.10, 0.04, 0.09), 36)
 	Style.fill_ellipse(self, Vector2(840.0, 1500.0), Vector2(190.0, 110.0), Color(0.20, 0.10, 0.04, 0.09), 36)
-	Style.outline_round_rect(self, rect, radius, Style.OUTLINE_DEEP, 6.0, 8)
-	Style.outline_round_rect(self, rect.grow(-8.0), radius - 7.0, Color(1, 1, 1, 0.20), 3.0, 8)
 	# Little plant tufts along the edges.
 	var tufts := [
 		Vector2(120.0, 620.0), Vector2(330.0, 720.0), Vector2(690.0, 640.0), Vector2(760.0, 760.0),
@@ -229,6 +236,10 @@ func _draw_chalkboard(center: Vector2) -> void:
 
 func _draw_planter(center: Vector2, scale_f: float) -> void:
 	var s := scale_f
+	var planter_art := Art.texture("planter")
+	if planter_art != null:
+		Art.draw_centered(self, planter_art, center + Vector2(0.0, -14.0 * s), 96.0 * s)
+		return
 	var outline := Style.OUTLINE_DEEP
 	var box := Rect2(center.x - 64.0 * s, center.y - 14.0 * s, 128.0 * s, 40.0 * s)
 	Style.gradient_round_rect(self, box.grow(3.5), 8.0, outline, outline, 4)
@@ -291,6 +302,21 @@ func _draw_pot(center: Vector2, scale_f: float) -> void:
 func _draw_cafe_wall() -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(214.0, 678.0), Vector2(186.0, 20.0), Color(0.02, 0.02, 0.10, 0.30))
+	# Reserved footprints for cafe tiers that have not been built yet.
+	for k in range(cafe_level + 1, max_cafe_levels + 1):
+		_draw_cafe_bay_slot(k)
+
+	var facade_art := Art.texture("cafe_facade")
+	if facade_art != null:
+		var bay_art := Art.texture("cafe_bay")
+		for k in range(1, cafe_level + 1):
+			var wx := 368.0 + float(k - 1) * 88.0
+			if bay_art != null:
+				Art.draw_bottom_centered(self, bay_art, Vector2(wx + 46.0, 677.0), 205.0)
+			else:
+				_draw_cafe_bay(wx, k)
+		Art.draw_bottom_centered(self, facade_art, Vector2(224.0, 678.0), 302.0)
+		return
 
 	# Side bays added by each cafe level (drawn first, attached to the right).
 	for k in range(1, cafe_level + 1):
@@ -367,6 +393,31 @@ func _draw_cafe_wall() -> void:
 	draw_line(Vector2(242.0, 616.0), Vector2(296.0, 616.0), outline, 3.0, true)
 
 
+## Reserved footprint for a cafe side bay that has not been built yet.
+func _draw_cafe_bay_slot(k: int) -> void:
+	var wx := 368.0 + float(k - 1) * 88.0
+	var slot := Rect2(wx + 2.0, 496.0, 96.0, 180.0)
+	Style.gradient_round_rect(self, slot, 18.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, slot, 18.0, Color(0.85, 0.92, 1.0, 0.42), 3.5, 8)
+	var cx := slot.position.x + slot.size.x * 0.5
+	var plus_c := Vector2(cx, slot.position.y + 26.0)
+	draw_circle(plus_c, 19.0, Color(0.10, 0.16, 0.22, 0.26))
+	draw_circle(plus_c, 16.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-8.0, 0.0), plus_c + Vector2(8.0, 0.0), Color(1, 1, 1, 0.55), 3.5, true)
+	draw_line(plus_c + Vector2(0.0, -8.0), plus_c + Vector2(0.0, 8.0), Color(1, 1, 1, 0.55), 3.5, true)
+	_text_centered("CAFE %d" % k, Vector2(cx, slot.position.y + slot.size.y - 10.0), 18, Color(0.90, 0.96, 1.0, 0.62))
+
+
+func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(baseline_center.x - width * 0.5, baseline_center.y)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.03, 0.05, 0.14, 0.75))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
 func _draw_cafe_bay(wx: float, k: int) -> void:
 	var outline := Style.OUTLINE_DEEP
 	var side := PackedVector2Array([
@@ -411,6 +462,11 @@ func _draw_grinder_table() -> void:
 	var c := PREP_CENTER
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(c.x, c.y + 58.0), Vector2(112.0, 18.0), Color(0.02, 0.02, 0.10, 0.28))
+	var grinder_art := Art.texture("grinder_table")
+	if grinder_art != null:
+		Art.draw_bottom_centered(self, grinder_art, Vector2(c.x, c.y + 58.0), 180.0)
+		_draw_grounds_heap(Vector2(c.x + 44.0, c.y - 2.0))
+		return
 	for lx in [-76.0, 66.0]:
 		var leg := Rect2(c.x + lx, c.y + 28.0, 16.0, 28.0)
 		Style.gradient_round_rect(self, leg.grow(3.0), 6.0, outline, outline, 4)
@@ -435,26 +491,34 @@ func _draw_grinder_table() -> void:
 	var bowl_c := Vector2(c.x + 44.0, c.y - 2.0)
 	draw_circle(bowl_c, 40.0, outline)
 	Style.gradient_circle(self, bowl_c, 35.0, Color("#fff0d8"), Color("#d9b98a"))
+	_draw_grounds_heap(bowl_c)
+	draw_line(Vector2(c.x - 88.0, c.y - 30.0), Vector2(c.x + 82.0, c.y - 30.0), Color(1, 1, 1, 0.28), 4.0, true)
+
+
+func _draw_grounds_heap(bowl_c: Vector2) -> void:
 	if grounds_shown > 0:
 		var frac := clampf(float(grounds_shown) / 20.0, 0.0, 1.0)
 		var rx := 14.0 + 16.0 * frac
 		var ry := 8.0 + 9.0 * frac
-		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0), Vector2(rx + 3.0, ry + 3.0), outline)
+		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0), Vector2(rx + 3.0, ry + 3.0), Style.OUTLINE_DEEP)
 		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0), Vector2(rx, ry), Color("#8a4b26"))
 		Style.fill_ellipse(self, bowl_c + Vector2(-4.0, 0.0), Vector2(rx * 0.55, ry * 0.45), Color("#b97645"))
 		for g in 3:
 			draw_circle(bowl_c + Vector2(-6.0 + float(g) * 6.0, -1.0), 2.2, Color("#5f3016"))
-	else:
+	elif Art.texture("grinder_table") == null:
 		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0), Vector2(16.0, 10.0), Color("#a88660"))
-	draw_line(Vector2(c.x - 88.0, c.y - 30.0), Vector2(c.x + 82.0, c.y - 30.0), Color(1, 1, 1, 0.28), 4.0, true)
 
 
 # --- pickup boards ---------------------------------------------------------
 
 func _draw_pass_boards() -> void:
+	var pass_art := Art.texture("pass_board")
 	for slot in pass_count:
 		var c := pass_center(slot)
 		Style.fill_ellipse(self, c + Vector2(0.0, 16.0), Vector2(58.0, 16.0), Color(0.20, 0.10, 0.04, 0.26))
+		if pass_art != null:
+			Art.draw_centered(self, pass_art, c + Vector2(0.0, 4.0), 72.0)
+			continue
 		_outlined_ellipse(c, Vector2(52.0, 28.0), Color("#b9853c"), 4.0)
 		Style.fill_ellipse(self, c + Vector2(0.0, -2.0), Vector2(47.0, 23.0), Color("#dcae63"))
 		Style.fill_ellipse(self, c + Vector2(0.0, -3.0), Vector2(38.0, 17.0), Color("#f6ecd6"))
@@ -484,6 +548,15 @@ func _draw_coffee_garden() -> void:
 		for fy in [-26.0, 0.0, 26.0]:
 			draw_line(Vector2(c.x - 42.0, c.y + fy), Vector2(c.x + 42.0, c.y + fy), Color(0.22, 0.12, 0.05, 0.35), 4.0, true)
 		var timer := int(plot_timers[i]) if i < plot_timers.size() else 0
+		var ripe_art := Art.texture("coffee_ripe")
+		var grow_art := Art.texture("coffee_grow")
+		if ripe_art != null and timer <= 0:
+			Art.draw_bottom_centered(self, ripe_art, Vector2(c.x, c.y + 46.0), 104.0)
+			continue
+		if grow_art != null and timer > 0:
+			var grow_f := clampf(1.0 - float(timer) / float(maxi(1, bean_regrow_ticks)), 0.25, 1.0)
+			Art.draw_bottom_centered(self, grow_art, Vector2(c.x, c.y + 46.0), 92.0 * grow_f)
+			continue
 		if timer <= 0:
 			# Ripe coffee bushes: glossy leaves and red coffee cherries.
 			for sx in [-30.0, 0.0, 30.0]:
@@ -515,6 +588,16 @@ func _draw_counter() -> void:
 	var cx := COUNTER_CENTER.x
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(cx, 1380.0), Vector2(158.0, 24.0), Color(0.05, 0.15, 0.08, 0.30))
+	var counter_art := Art.texture("counter")
+	if counter_art != null:
+		Art.draw_bottom_centered(self, counter_art, Vector2(cx, 1430.0), 292.0)
+		if cashier_hired:
+			var cashier_art := Art.texture("cashier")
+			if cashier_art != null:
+				Art.draw_bottom_centered(self, cashier_art, Vector2(cx, 1372.0), 150.0)
+			else:
+				_draw_counter_cashier(cx)
+		return
 	for px in [cx - 120.0, cx + 106.0]:
 		var post := Rect2(px, 1206.0, 15.0, 168.0)
 		Style.gradient_round_rect(self, post.grow(3.0), 6.0, outline, outline, 4)
@@ -549,19 +632,7 @@ func _draw_counter() -> void:
 		Style.gradient_circle(self, pc + Vector2(11.0, 6.0), 10.0, Color("#f2c26d"), Color("#c88a3a"))
 	# Cashier behind the counter once hired.
 	if cashier_hired:
-		var hc := Vector2(cx, 1266.0)
-		Style.gradient_round_rect(self, Rect2(cx - 27.0, 1278.0, 54.0, 18.0), 8.0, outline, outline, 4)
-		Style.gradient_round_rect(self, Rect2(cx - 23.0, 1280.0, 46.0, 16.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
-		draw_circle(hc, 22.0, outline)
-		Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
-		# Cafe cap.
-		var cap := Rect2(hc.x - 17.0, hc.y - 26.0, 34.0, 13.0)
-		Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
-		Style.gradient_round_rect(self, cap, 5.0, Color("#f29b52"), Color("#c2672c"), 4)
-		draw_line(hc + Vector2(-6.0, -1.0), hc + Vector2(-6.0, -1.0), outline, 3.0, true)
-		draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
-		draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
-		draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+		_draw_counter_cashier(cx)
 	# Counter drawn last so the cashier sits behind it.
 	var counter := Rect2(cx - 128.0, 1272.0, 256.0, 86.0)
 	Style.gradient_round_rect(self, Rect2(counter.position + Vector2(0.0, 8.0), counter.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.2), 6)
@@ -572,6 +643,22 @@ func _draw_counter() -> void:
 	for i in 4:
 		var lx := cx - 84.0 + float(i) * 56.0
 		draw_line(Vector2(lx, 1308.0), Vector2(lx, 1352.0), Color(0.40, 0.20, 0.08, 0.45), 4.0, true)
+
+
+func _draw_counter_cashier(cx: float) -> void:
+	var outline := Style.OUTLINE_DEEP
+	var hc := Vector2(cx, 1266.0)
+	Style.gradient_round_rect(self, Rect2(cx - 27.0, 1278.0, 54.0, 18.0), 8.0, outline, outline, 4)
+	Style.gradient_round_rect(self, Rect2(cx - 23.0, 1280.0, 46.0, 16.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
+	draw_circle(hc, 22.0, outline)
+	Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
+	# Cafe cap.
+	var cap := Rect2(hc.x - 17.0, hc.y - 26.0, 34.0, 13.0)
+	Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
+	Style.gradient_round_rect(self, cap, 5.0, Color("#f29b52"), Color("#c2672c"), 4)
+	draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
+	draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
+	draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
 
 
 # --- cafe tables -----------------------------------------------------------
@@ -625,6 +712,23 @@ func _draw_tables() -> void:
 			var fill := Rect2(bar.position.x + 2.0, bar.position.y + 2.0, (bar.size.x - 4.0) * clampf(progress, 0.0, 1.0), bar.size.y - 4.0)
 			if fill.size.x > 1.0:
 				Style.gradient_round_rect(self, fill, 3.0, Color("#8fe08f"), Color("#3fae5a"), 4)
+	# Reserved footprints for table positions unlocked by later cafe upgrades.
+	for i in range(tables.size(), TABLE_POSITIONS.size()):
+		_draw_table_slot(i)
+
+
+## Reserved footprint for a dining table that has not been unlocked yet.
+func _draw_table_slot(i: int) -> void:
+	var c := table_center(i)
+	var slot := Rect2(c.x - 58.0, c.y - 46.0, 116.0, 82.0)
+	Style.gradient_round_rect(self, slot, 18.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, slot, 18.0, Color(0.85, 0.92, 1.0, 0.42), 3.5, 8)
+	var plus_c := Vector2(c.x, slot.position.y + 26.0)
+	draw_circle(plus_c, 17.0, Color(0.10, 0.16, 0.22, 0.26))
+	draw_circle(plus_c, 14.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-7.0, 0.0), plus_c + Vector2(7.0, 0.0), Color(1, 1, 1, 0.55), 3.0, true)
+	draw_line(plus_c + Vector2(0.0, -7.0), plus_c + Vector2(0.0, 7.0), Color(1, 1, 1, 0.55), 3.0, true)
+	_text_centered("TABLE %d" % (i + 1), Vector2(c.x, slot.position.y + slot.size.y - 8.0), 15, Color(0.90, 0.96, 1.0, 0.62))
 
 
 # --- purchase pads ---------------------------------------------------------
@@ -661,44 +765,3 @@ func _draw_pads() -> void:
 		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
-
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, GROUNDS_PILL, CAFE_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-
-	# Grounds bag icon.
-	var gc := Vector2(GROUNDS_PILL.position.x + 48.0, GROUNDS_PILL.position.y + 44.0)
-	var sack := Rect2(gc.x - 19.0, gc.y - 16.0, 38.0, 40.0)
-	Style.gradient_round_rect(self, sack.grow(4.0), 10.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, sack, 10.0, Color("#c99a68"), Color("#8a5a34"), 4)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(gc.x - 13.0, gc.y - 14.0), Vector2(gc.x - 7.0, gc.y - 24.0), Vector2(gc.x - 2.0, gc.y - 14.0),
-	]), Style.OUTLINE_DEEP)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(gc.x + 13.0, gc.y - 14.0), Vector2(gc.x + 7.0, gc.y - 24.0), Vector2(gc.x + 2.0, gc.y - 14.0),
-	]), Style.OUTLINE_DEEP)
-	draw_line(Vector2(gc.x - 15.0, gc.y - 12.0), Vector2(gc.x + 15.0, gc.y - 12.0), Color("#5f3016"), 5.0, true)
-	for gp in [Vector2(-7.0, 4.0), Vector2(2.0, 8.0), Vector2(8.0, 0.0), Vector2(-1.0, -2.0)]:
-		draw_circle(gc + gp, 3.8, Color("#5f3016"))
-
-	# Little coffee cup icon.
-	var bc := Vector2(CAFE_PILL.position.x + 48.0, CAFE_PILL.position.y + 44.0)
-	var cup := Rect2(bc.x - 18.0, bc.y - 6.0, 34.0, 26.0)
-	Style.gradient_round_rect(self, cup.grow(3.5), 7.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, cup, 7.0, Color("#fffdf6"), Color("#e0d5c0"), 4)
-	draw_arc(Vector2(bc.x + 17.0, bc.y + 6.0), 8.0, -PI * 0.5, PI * 0.5, 10, Style.OUTLINE_DEEP, 4.0, true)
-	draw_arc(Vector2(bc.x + 17.0, bc.y + 6.0), 8.0, -PI * 0.5, PI * 0.5, 10, Color("#fffdf6"), 2.2, true)
-	Style.fill_ellipse(self, Vector2(bc.x - 1.0, bc.y - 6.0), Vector2(14.0, 5.0), Color("#8a4b26"))
-	draw_line(Vector2(bc.x - 5.0, bc.y - 15.0), Vector2(bc.x - 8.0, bc.y - 24.0), Color(1, 1, 1, 0.75), 3.0, true)
-	draw_line(Vector2(bc.x + 5.0, bc.y - 15.0), Vector2(bc.x + 2.0, bc.y - 24.0), Color(1, 1, 1, 0.75), 3.0, true)
