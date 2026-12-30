@@ -3,6 +3,7 @@ extends Node2D
 ## Vector-drawn brick pizza oven: idle breathing bob, bake hop, low-sauce badge.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/pizzeria/pizzeria_art.gd")
 
 var size := 94.0
 var low_sauce := false
@@ -67,6 +68,12 @@ func _draw() -> void:
 	var line := maxf(3.5, s * 0.05)
 	# Ground shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.42), Vector2(s * 0.34, s * 0.09), Color(0.02, 0.02, 0.10, 0.26))
+	var art := Art.texture("pizzeria_oven")
+	if art != null:
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.42), s * 1.16)
+		if low_sauce:
+			_draw_low_sauce_badge(s)
+		return
 	# Brick base.
 	var base := Rect2(-s * 0.30, s * 0.02, s * 0.60, s * 0.36)
 	Style.gradient_round_rect(self, base.grow(line * 0.5), s * 0.07, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
@@ -92,9 +99,13 @@ func _draw() -> void:
 	# Highlight.
 	Style.fill_ellipse(self, Vector2(-s * 0.12, -s * 0.16), Vector2(s * 0.10, s * 0.06), Color(1, 1, 1, 0.22))
 	if low_sauce:
-		# Red low-sauce badge with an exclamation mark.
-		var bc := Vector2(s * 0.20, -s * 0.52)
-		draw_circle(bc, s * 0.135, Style.OUTLINE_DEEP)
-		draw_circle(bc, s * 0.108, Color("#ff4d5e"))
-		Style.gradient_round_rect(self, Rect2(bc.x - s * 0.022, bc.y - s * 0.072, s * 0.044, s * 0.095), s * 0.022, Color.WHITE, Color("#ffe6e6"), 4)
-		draw_circle(Vector2(bc.x, bc.y + s * 0.056), s * 0.026, Color.WHITE)
+		_draw_low_sauce_badge(s)
+
+
+## Red low-sauce badge with an exclamation mark.
+func _draw_low_sauce_badge(s: float) -> void:
+	var bc := Vector2(s * 0.20, -s * 0.52)
+	draw_circle(bc, s * 0.135, Style.OUTLINE_DEEP)
+	draw_circle(bc, s * 0.108, Color("#ff4d5e"))
+	Style.gradient_round_rect(self, Rect2(bc.x - s * 0.022, bc.y - s * 0.072, s * 0.044, s * 0.095), s * 0.022, Color.WHITE, Color("#ffe6e6"), 4)
+	draw_circle(Vector2(bc.x, bc.y + s * 0.056), s * 0.026, Color.WHITE)

@@ -121,6 +121,31 @@ corners alpha 0; contact sheet at `output_godot/contact_sheet.png`): `chicken`
 | `seller` | 110 px | vendor bust behind the counter |
 | `pad` | 150x90 | blue purchase pad base (arrow/label stay vector) |
 
+## Pizza Tycoon batch (prompts listed, generation pending)
+
+`games/pizzeria/pizzeria_art.gd` mirrors `farm_art.gd` (the `use_art` flag, texture
+cache and `draw_centered` / `draw_bottom_centered` helpers) and every pizzeria view
+keeps its vector pass as fallback. The 20 prompts are appended to
+`tools/art/assets.txt` with a `pizzeria_` prefix so they do not collide with the farm
+batch in `output_godot/`. They have not been generated yet: the local CPU pipeline
+needs roughly 7 minutes per 1024 px asset, so the full batch is impractical for this
+change. Drop generated PNGs into `games/pizzeria/assets/` (names in
+`games/pizzeria/assets/README.md`) and run Godot once to create `.import` sidecars.
+
+| Asset | Size target | Notes |
+|---|---:|---|
+| `pizzeria_chef` / `pizzeria_chef_front` | 130 px | player pizzaiolo, white toque + white jacket + red apron, back/front |
+| `pizzeria_chef_gardener` / `pizzeria_chef_gardener_front` | 110 px | helper variant, green apron, back/front |
+| `pizzeria_chef_runner` / `pizzeria_chef_runner_front` | 110 px | helper variant, orange apron, back/front |
+| `pizzeria_cashier` | 110 px | vendor bust behind the counter |
+| `pizzeria_customer_a/b/c` (+ `_back`) | 102 px | three queue villager variants, front/back |
+| `pizzeria_oven` | 104 px | rounded brick oven with glowing mouth |
+| `pizzeria_pizza` | 46 px | cooked pizza disc |
+| `pizzeria_prep_table` | 160 px | prep table; sauce bowl stays vector |
+| `pizzeria_counter` | 292 px | tricolore counter; cashier stays a separate layer |
+| `pizzeria_tomato_ripe` / `pizzeria_tomato_grow` | 78 px | garden plot crops |
+| `pizzeria_pad` | 92 px | blue purchase pad base (arrow/label stay vector) |
+
 ## Ground and decor
 
 - Grass: generated tileable grass texture (or improved procedural gradient +
