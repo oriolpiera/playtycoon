@@ -130,17 +130,15 @@ func _draw() -> void:
 # --- ground ----------------------------------------------------------------
 
 func _draw_playfield() -> void:
-	var rect := PLAY_RECT
-	var radius := 40.0
-	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
-	Style.gradient_round_rect(self, rect, radius, Color("#63b56c"), Color("#357e4d"), 8)
+	# Overscan the lawn past the playfield so the camera can include the
+	# farmer's full sprite near the edges without showing empty space.
+	var lawn := PLAY_RECT.grow(80.0)
+	Style.gradient_round_rect(self, lawn, 56.0, Color("#63b56c"), Color("#357e4d"), 8)
 	# Soft light and shade patches for a painted lawn.
 	Style.fill_ellipse(self, Vector2(280.0, 640.0), Vector2(240.0, 150.0), Color(1.0, 0.97, 0.72, 0.07), 36)
 	Style.fill_ellipse(self, Vector2(800.0, 860.0), Vector2(220.0, 150.0), Color(1.0, 0.97, 0.72, 0.06), 36)
 	Style.fill_ellipse(self, Vector2(320.0, 1300.0), Vector2(230.0, 160.0), Color(0.05, 0.25, 0.12, 0.09), 36)
 	Style.fill_ellipse(self, Vector2(840.0, 1500.0), Vector2(190.0, 110.0), Color(0.05, 0.25, 0.12, 0.09), 36)
-	Style.outline_round_rect(self, rect, radius, Style.OUTLINE_DEEP, 6.0, 8)
-	Style.outline_round_rect(self, rect.grow(-8.0), radius - 7.0, Color(1, 1, 1, 0.16), 3.0, 8)
 	# Grass tufts (deterministic scatter, avoiding pads/field).
 	var tufts := [
 		Vector2(120.0, 620.0), Vector2(330.0, 720.0), Vector2(690.0, 640.0), Vector2(760.0, 760.0),

@@ -316,10 +316,11 @@ func _build_scene() -> void:
 	world_camera = Camera2D.new()
 	world_camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
 	world_camera.position = player_pos
-	world_camera.limit_left = WorldView.PLAY_RECT.position.x + 40.0
-	world_camera.limit_right = WorldView.PLAY_RECT.end.x - 40.0
-	world_camera.limit_top = WorldView.PLAY_RECT.position.y + 40.0
-	world_camera.limit_bottom = WorldView.PLAY_RECT.end.y
+	# Include the farmer's full drawing bounds at every edge of the playfield.
+	world_camera.limit_left = WorldView.PLAY_RECT.position.x
+	world_camera.limit_right = WorldView.PLAY_RECT.end.x
+	world_camera.limit_top = WorldView.PLAY_RECT.position.y - 30.0
+	world_camera.limit_bottom = WorldView.PLAY_RECT.end.y + 24.0
 	world_camera.position_smoothing_enabled = true
 	world_camera.position_smoothing_speed = 7.0
 	world_viewport.add_child(world_camera)
