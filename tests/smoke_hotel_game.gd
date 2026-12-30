@@ -179,6 +179,7 @@ func _test_rooms_cleaning_and_tp() -> void:
 		g._update_customers(10.0)
 	check(str((g.room_states[0] as Dictionary)["state"]) == "dirty", "room dirty after check-out")
 	check(g.guests_checked_out == 1, "guest checked out")
+	check(g.hint_label.text.contains("dirty room needs cleaning"), "hint explains the first cleaning step")
 	check(int((g.room_states[0] as Dictionary)["clean_progress"]) == 0, "dirty room starts with no progress")
 
 	# A dirty room cannot be rented: make the other room unavailable too so a
@@ -210,6 +211,7 @@ func _test_rooms_cleaning_and_tp() -> void:
 	check(int((g.room_states[0] as Dictionary)["clean_progress"]) == g.CLEAN_TICKS - 1, "cleaning progress accumulates near the room")
 	g._world_tick()
 	check(str((g.room_states[0] as Dictionary)["state"]) == "needs_tp", "cleaned room needs toilet paper")
+	check(g.hint_label.text.contains("TOILET PAPER cart"), "hint explains where to get toilet paper")
 	check(g.rooms_cleaned == 1, "rooms_cleaned stat")
 	check(int((g.room_states[0] as Dictionary)["clean_progress"]) == 0, "clean progress resets after cleaning")
 
@@ -223,6 +225,7 @@ func _test_rooms_cleaning_and_tp() -> void:
 	g._move_to(g.TP_STOCK_POINT)
 	g._interact()
 	check(g.carry_tp == 2 and g.tp_label.text == "2/2", "cart fills toilet paper carry to cap")
+	check(g.hint_label.text.contains("bathroom"), "hint explains placing toilet paper")
 	g._interact()
 	check(g.carry_tp == 2, "lingering at the cart does not add more")
 	# Place a roll at the bathroom.

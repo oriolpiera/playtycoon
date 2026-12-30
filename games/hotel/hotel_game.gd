@@ -1080,11 +1080,22 @@ func _sync_pad(label: Label, center: Vector2, visible: bool, title: String, cost
 
 func _update_hint() -> void:
 	var text := "Drag to walk - rent a clean room to guests at RECEPTION"
-	if rooms_cleaned > 0 and toilet_papers_placed == 0 and carry_tp == 0:
-		text = "Rooms need toilet paper after cleaning - pick rolls up at the TOILET PAPER cart"
-	if carry_tp > 0:
-		text = "Carry toilet paper to a room bathroom that needs it"
-	if toilet_papers_placed > 0:
+	var dirty_rooms := 0
+	var needs_tp_rooms := 0
+	for rs in room_states:
+		var state := str((rs as Dictionary)["state"])
+		if state == "dirty":
+			dirty_rooms += 1
+		elif state == "needs_tp":
+			needs_tp_rooms += 1
+	if dirty_rooms > 0:
+		text = "A dirty room needs cleaning - walk to the room and stay near it to wipe it clean"
+	elif needs_tp_rooms > 0:
+		if carry_tp > 0:
+			text = "Carry toilet paper to the room bathroom that needs it"
+		else:
+			text = "Pick up toilet paper rolls at the TOILET PAPER cart, then place one in the room bathroom"
+	elif rooms_rented > 0:
 		text = "Clean dirty rooms and add toilet paper to rent them again - hire helpers at the pads"
 	if hotel_level >= hotel_upgrade_count() and hotel_upgrade_count() > 0:
 		text = "Hotel fully expanded - reach the coin goal as fast as you can"
