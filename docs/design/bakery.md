@@ -44,19 +44,22 @@ baked loaves wait safely until moved.
 - **In-world purchase pads** (6 pads, edge-triggered through `PadZone`, one
   purchase per entry, hidden at caps / maxed / hired):
   - `OVEN` at `(750, 468)` buys the next oven for `oven_costs[ovens]`;
-  - `PROOF` at `(320, 1350)` buys the next proofing tray for
+  - `PROOF` sits directly under the proofing rack (around `(527, 904)` at the
+    base size) and follows the rack down as it expands; it buys the next proofing tray for
     `proof_costs[proof_slots]`;
   - `UPGRADE` at `(410 + bakery_level * 84, 628)` buys the next bakery tier
     for `bakery_upgrade_costs[bakery_level]`: +2 oven cap, +2 proofing cap,
     +2 display slots, +2 carry capacity and new storefront side-bay art;
-  - `BAKER` at `(150, 1030)` (`baker_cost`) hires the baker: every
-    `baker_ticks` (2) it moves a proofed tray into a free oven or preps a free
-    proofing tray, and it restocks dough bags when low and affordable;
-  - `PACKER` at `(150, 1200)` (`round5(baker_cost * 1.4)`) moves baked loaves
-    from ovens into the display baskets every `packer_ticks` (2), waiting when
-    the display is full;
-  - `CASHIER` at `(560, 1270)` (`cashier_cost`) stands behind the counter and
-    serves the customer queue from the display stock automatically.
+  - `BAKER` at `(150, 930)` (`baker_cost`, beside the prep table) hires the
+    baker: it walks between the flour sacks, prep table, proofing rack and ovens,
+    moving proofed trays into free ovens or prepping free proofing trays, and
+    restocks dough bags when low and affordable;
+  - `PACKER` at `(942, 452)` (`round5(baker_cost * 1.4)`, above the ovens) hires
+    the packer: it walks from baked ovens to the counter to move loaves into the
+    display baskets, waiting when the display is full;
+  - `CASHIER` at `(628, 1345)` (`cashier_cost`, left of the counter) stands behind
+    the counter and serves the customer queue from the display stock
+    automatically.
 - **Layout constants**: 1080x1920 portrait, playfield `(64, 388)-(1016, 1568)`
   (movement clamp `(112, 440)-(968, 1530)`), start `(300, 940)`, player speed
   430 px/s, fixed 100 ms tick, queue cap 4, first customer after 4 ticks then

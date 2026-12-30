@@ -143,7 +143,7 @@ func _draw_playfield() -> void:
 
 
 func _draw_decor() -> void:
-	_draw_chalkboard(Vector2(948.0, 452.0))
+	_draw_chalkboard(Vector2(255.0, 1450.0))
 	_draw_plant(Vector2(740.0, 570.0), 0.8)
 	_draw_plant(Vector2(115.0, 1525.0), 0.8)
 	_draw_crate(Vector2(955.0, 1040.0))
