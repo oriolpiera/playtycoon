@@ -15,6 +15,7 @@ var hair := Color("#3b2a20")
 var skin := Color("#ffe2c4")
 var art_key := "supermarket_customer_a"
 var facing := "front"  # "front" walking down/idle, "back" walking up
+var last_drawn_facing := ""
 var has_item := false
 var waiting := false
 
@@ -49,6 +50,7 @@ func set_has_item(value: bool) -> void:
 
 
 func _draw() -> void:
+	last_drawn_facing = facing
 	var line := 3.0
 	# Shadow under the feet.
 	Style.fill_ellipse(self, Vector2(0.0, 38.0), Vector2(23.0, 7.0), Color(0.02, 0.02, 0.10, 0.26))
@@ -79,6 +81,19 @@ func _draw() -> void:
 		draw_circle(Vector2(22.0 * side, 3.0), 5.5, skin)
 	# Head.
 	var hc := Vector2(0.0, -34.0)
+	if facing == "back":
+		_draw_head_back(hc, line)
+	else:
+		_draw_head_front(hc, line)
+	# Shopping basket/carton in hands once the shopper picked an item.
+	if has_item:
+		_draw_item_basket()
+	# Waiting bubble at the checkout: white card with a grocery bag icon.
+	if waiting and has_item:
+		_draw_waiting_bubble()
+
+
+func _draw_head_front(hc: Vector2, line: float) -> void:
 	draw_circle(hc, 18.0 + line * 1.2, Style.OUTLINE_DEEP)
 	Style.gradient_circle(self, hc, 18.0, skin.lightened(0.10), skin.darkened(0.10))
 	# Hair cap.
@@ -89,12 +104,17 @@ func _draw() -> void:
 	draw_arc(hc + Vector2(0.0, 4.0), 6.0, 0.25, PI - 0.25, 10, Style.OUTLINE_DEEP, 2.6, true)
 	draw_circle(hc + Vector2(-11.0, 5.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
 	draw_circle(hc + Vector2(11.0, 5.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
-	# Shopping basket/carton in hands once the shopper picked an item.
-	if has_item:
-		_draw_item_basket()
-	# Waiting bubble at the checkout: white card with a grocery bag icon.
-	if waiting and has_item:
-		_draw_waiting_bubble()
+
+
+func _draw_head_back(hc: Vector2, line: float) -> void:
+	# Back of the head: ears at the sides, full hair cap, no face.
+	for side in [-1.0, 1.0]:
+		draw_circle(hc + Vector2(17.5 * side, 1.0), 5.0, Style.OUTLINE_DEEP)
+		draw_circle(hc + Vector2(17.5 * side, 1.0), 3.6, skin.darkened(0.08))
+	draw_circle(hc, 18.0 + line * 1.2, Style.OUTLINE_DEEP)
+	Style.gradient_circle(self, hc, 18.0, skin.lightened(0.10), skin.darkened(0.10))
+	Style.fill_ellipse(self, hc + Vector2(0.0, -2.0), Vector2(16.8, 17.2), hair)
+	Style.fill_ellipse(self, hc + Vector2(0.0, 13.0), Vector2(7.0, 4.0), skin.darkened(0.08))
 
 
 func _draw_item_basket() -> void:

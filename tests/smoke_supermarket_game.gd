@@ -168,13 +168,19 @@ func _test_daily_and_joystick() -> void:
 	# Facing: walking down shows the front, walking up shows the back.
 	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
 	g._move_player(0.1)
+	await get_tree().process_frame
 	check(g.player_view.facing == "front", "walking down faces the camera")
+	check(g.player_view.last_drawn_facing == "front", "front vector pose is actually drawn")
 	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
 	g._move_player(0.1)
+	await get_tree().process_frame
 	check(g.player_view.facing == "back", "walking up shows the back")
+	check(g.player_view.last_drawn_facing == "back", "back vector pose is actually drawn")
 	g._joystick_drag(Vector2(540.0 + 110.0, 1300.0))
 	g._move_player(0.1)
+	await get_tree().process_frame
 	check(g.player_view.facing == "back", "horizontal movement keeps current facing")
+	check(g.player_view.last_drawn_facing == "back", "horizontal movement keeps the back vector pose")
 	# Sprite loader toggles cleanly and missing sprites keep the vector fallback.
 	check(Art.use_art, "supermarket art loader enabled by default")
 	Art.use_art = false
@@ -326,12 +332,16 @@ func _test_shoppers_and_checkout() -> void:
 	check(g.shoppers.size() == 1, "shopper spawned when shelves have stock")
 	check(g.shoppers[0]["target_shelf"] >= 0, "shopper picked a stocked shelf")
 	g._update_customers(0.1)
+	await get_tree().process_frame
 	check(g.shoppers[0]["view"].facing == "back", "shopper walking up an aisle shows the back")
+	check(g.shoppers[0]["view"].last_drawn_facing == "back", "shopper back vector pose is actually drawn")
 	g._update_customers(10.0)
+	await get_tree().process_frame
 	check(g.shoppers.is_empty() and g.queue.size() == 1, "shopper took an item and joined the queue")
 	check(g._total_shelf_stock() == total_stock - 1 and g.items_shopped == 1, "shelf stock decremented into queue")
 	check(g.queue[0]["view"].has_item, "shopper view carries the item")
 	check(g.queue[0]["view"].facing == "front", "shopper walking down to checkout faces the camera")
+	check(g.queue[0]["view"].last_drawn_facing == "front", "shopper front vector pose is actually drawn")
 	check(g.checkout_label.text == "QUEUE 1  SOLD 0", "queue label updates")
 	g._update_customers(10.0)
 	check(bool(g.queue[0]["arrived"]), "front shopper reached queue slot")
@@ -561,11 +571,15 @@ func _test_helpers() -> void:
 	g2._interact()
 	var st_view = g2.workers["stocker"]["view"]
 	g2._update_workers(0.1)
+	await get_tree().process_frame
 	check(st_view.facing == "back", "stocker walking up to warehouse shows the back")
+	check(st_view.last_drawn_facing == "back", "stocker back vector pose is actually drawn")
 	g2._update_workers(5.0)
 	check(absf(st_view.rotation) < 0.001 and st_view.scale.is_equal_approx(Vector2.ONE), "stocker pose resets on arrival")
 	g2._update_workers(0.1)
+	await get_tree().process_frame
 	check(st_view.facing == "front", "stocker walking down to a shelf faces the camera")
+	check(st_view.last_drawn_facing == "front", "stocker front vector pose is actually drawn")
 	var shelved_before: int = g2.items_shelved
 	for _i in 80:
 		g2._update_workers(5.0)
