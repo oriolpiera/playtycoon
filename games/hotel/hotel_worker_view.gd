@@ -53,6 +53,25 @@ func _art_key() -> String:
 	return key
 
 
+## Local drawing bounds used for camera edge-visibility checks: actual texture
+## dimensions when a sprite exists, otherwise the full vector pass extents
+## (hat/toque top, arms and ground shadow).
+func visual_bounds() -> Rect2:
+	var s := size
+	var art := Art.texture(_art_key())
+	if art != null:
+		var h := s * 1.14
+		var w := h * float(art.get_width()) / float(art.get_height())
+		return Rect2(-w * 0.5, s * 0.46 - h, w, h)
+	var line := maxf(4.0, s * 0.045)
+	var top := -s * 0.48 - line * 0.4
+	if variant == 0:
+		top = -s * 0.64 - (s * 0.10 + line * 0.5)
+	var bottom := s * 0.53
+	var half_w := s * 0.255 + line * 0.5
+	return Rect2(-half_w, top, half_w * 2.0, bottom - top)
+
+
 func _draw() -> void:
 	var s := size
 	var line := maxf(4.0, s * 0.045)

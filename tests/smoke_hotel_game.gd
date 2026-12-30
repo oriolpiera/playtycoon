@@ -212,14 +212,13 @@ func _test_camera_follow() -> void:
 
 
 func _check_manager_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
-	var sprite_h := 114.0 * 1.14
-	var sprite_w := sprite_h * (295.0 / 452.0)
-	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
-	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
-	var left := feet_screen.x - sprite_w * 0.5 * zoom
-	var right := feet_screen.x + sprite_w * 0.5 * zoom
-	var top := feet_screen.y - sprite_h * zoom
-	var bottom := feet_screen.y
+	var local: Rect2 = g.player_view.visual_bounds()
+	var top_left: Vector2 = (g.player_pos + local.position - center) * zoom + bounds * 0.5
+	var bottom_right: Vector2 = top_left + local.size * zoom
+	var left := top_left.x
+	var right := bottom_right.x
+	var top := top_left.y
+	var bottom := bottom_right.y
 	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
 		"manager fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
 
