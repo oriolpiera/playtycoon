@@ -156,7 +156,10 @@ func _test_daily_and_joystick() -> void:
 	check(g.cashier_pad_label.visible and g.cashier_pad_label.text == "CASHIER\n%d" % g.cashier_cost(), "cashier pad label")
 	check(g.world_view.pads.size() == 6, "six purchase pads drawn in the world")
 	check(g.pad_oven_pos() != g.pad_proof_pos() and g.pad_baker_pos() != g.pad_packer_pos(), "pads sit at different spots")
+	var proof_rows := maxi(1, int(ceil(float(maxi(g.proof_slots, g.max_proof_cap())) / float(WorldView.PROOF_COLS))))
+	var proof_rack_bottom := WorldView.PROOF_ORIGIN.y - 48.0 + float(proof_rows) * WorldView.PROOF_STEP.y + 22.0
 	check(g.pad_proof_pos().y > WorldView.PROOF_ORIGIN.y and g.pad_proof_pos().y < WorldView.PROOF_ORIGIN.y + 260.0, "PROOF pad sits just under the proofing rack")
+	check(g.pad_proof_pos().y - 37.0 > proof_rack_bottom, "PROOF pad sits below the full reserved proof rack")
 	check(g.coins_label.text == "30" and g.dough_label.text == str(g.dough), "HUD labels")
 	check(g.proof_label.text == "PROOF 0/%d" % g.proof_slots, "proof HUD label")
 	check(g.counter_label.text == "BASKETS 0  QUEUE 0", "counter label")
@@ -429,6 +432,7 @@ func _test_pads() -> void:
 	check(g.world_view.max_bakery_levels == 2 and g.world_view.reserved_bay_count() == 2, "two unbuilt bakery bay footprints")
 	check(g.world_view.max_ovens == g.max_ovens_cap() and g.world_view.reserved_oven_count() == g.max_ovens_cap() - g.ovens, "unbuilt oven footprints")
 	check(g.world_view.max_proof_slots == g.max_proof_cap() and g.world_view.reserved_proof_count() == g.max_proof_cap() - g.proof_slots, "unbuilt proof tray footprints")
+	var proof_pad_base: Vector2 = g.pad_proof_pos()
 	# OVEN pad.
 	g._move_to(g.pad_oven_pos())
 	g._interact()
@@ -473,6 +477,7 @@ func _test_pads() -> void:
 	check(g.world_view.reserved_bay_count() == 1, "first bakery bay footprint disappears after upgrade")
 	check(g.world_view.max_ovens == g.max_ovens_cap() and g.world_view.max_proof_slots == g.max_proof_cap(), "upgrade reveals expanded future slots")
 	check(g.world_view.reserved_oven_count() == g.max_ovens_cap() - g.ovens and g.world_view.reserved_proof_count() == g.max_proof_cap() - g.proof_slots, "reserved oven/proof slots follow raised caps")
+	check(g.pad_proof_pos().y > proof_pad_base.y, "PROOF pad follows the expanded reserved rack after upgrade")
 	check(g.pad_upgrade_pos() != upgrade_before, "upgrade pad moves to next bay footprint")
 	check(g.oven_pad_label.visible and g.proof_pad_label.visible, "oven/proof pads return after expansion")
 	check(g.world_view.pads.size() == 6, "six pads after upgrade")
@@ -501,7 +506,7 @@ func _test_pads() -> void:
 	g._interact()
 	check(g.proof_slots == 5 and g.money == 338 - 49 - 49 and g.proof_views.size() == 5, "fifth proof tray bought after upgrade")
 	check(g.world_view.reserved_proof_count() == g.max_proof_cap() - g.proof_slots, "reserved proof footprints track raised caps")
-	check(g.pad_proof_pos().y > proof_pad_before.y, "PROOF pad moves down with the expanded rack")
+	check(g.pad_proof_pos() == proof_pad_before, "PROOF pad stays below the full rack when a tray is added")
 	g.queue_free()
 	await get_tree().process_frame
 

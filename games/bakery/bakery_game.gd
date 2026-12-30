@@ -326,10 +326,11 @@ func pad_oven_pos() -> Vector2:
 	return Vector2(750.0, 468.0)
 
 
-## Proofing pad sits directly under the proofing rack and follows it down as the
-## rack expands with more proofing trays.
+## Proofing pad sits directly under the proofing rack and follows its full
+## reserved footprint (bought trays plus future slots) down as it expands.
 func pad_proof_pos() -> Vector2:
-	var rows := maxi(1, int(ceil(float(proof_slots) / float(WorldView.PROOF_COLS))))
+	var slots := maxi(proof_slots, max_proof_cap())
+	var rows := maxi(1, int(ceil(float(slots) / float(WorldView.PROOF_COLS))))
 	var rack_bottom := WorldView.PROOF_ORIGIN.y - 48.0 + float(rows) * WorldView.PROOF_STEP.y + 22.0
 	var rack_center_x := WorldView.PROOF_ORIGIN.x + float(WorldView.PROOF_COLS - 1) * WorldView.PROOF_STEP.x * 0.5
 	return Vector2(rack_center_x, rack_bottom + 70.0)
