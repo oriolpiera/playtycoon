@@ -19,6 +19,7 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
 	await _test_wheat_to_feed()
 	await _test_eggs_and_customer_queue()
 	await _test_customer_advance_walk_reset()
@@ -171,6 +172,44 @@ func _test_daily_and_joystick() -> void:
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== farm smoke: camera follows player at farm edges ==")
+	_practice_session(55555)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(Vector2(112.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_farmer_in_view(g, center_tl, bounds, zoom, "top-left")
+	g._move_to(Vector2(968.0, 1530.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the farm")
+	_check_farmer_in_view(g, center_br, bounds, zoom, "bottom-right")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_farmer_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	var sprite_h := 114.0 * 1.14
+	var sprite_w := sprite_h * (295.0 / 452.0)
+	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
+	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
+	var left := feet_screen.x - sprite_w * 0.5 * zoom
+	var right := feet_screen.x + sprite_w * 0.5 * zoom
+	var top := feet_screen.y - sprite_h * zoom
+	var bottom := feet_screen.y
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"farmer fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
 
 
 func _test_wheat_to_feed() -> void:
