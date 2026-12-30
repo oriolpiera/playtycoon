@@ -555,6 +555,8 @@ func _draw_stall() -> void:
 			var seller_art := Art.texture("seller")
 			if seller_art != null:
 				Art.draw_bottom_centered(self, seller_art, Vector2(cx, 1338.0), 150.0)
+			else:
+				_draw_stall_vendor(cx)
 		return
 	for px in [cx - 120.0, cx + 106.0]:
 		var post := Rect2(px, 1206.0, 15.0, 168.0)
@@ -590,17 +592,7 @@ func _draw_stall() -> void:
 		draw_line(Vector2(crate.position.x + 6.0, crate.position.y + 13.0), Vector2(crate.position.x + 40.0, crate.position.y + 13.0), Color(0.35, 0.20, 0.08, 0.55), 3.0, true)
 	# Vendor behind the counter once the seller is hired.
 	if seller_hired:
-		var hc := Vector2(cx, 1251.0)
-		Style.gradient_round_rect(self, Rect2(cx - 27.0, 1263.0, 54.0, 20.0), 8.0, outline, outline, 4)
-		Style.gradient_round_rect(self, Rect2(cx - 23.0, 1265.0, 46.0, 18.0), 7.0, Color("#fff6ea"), Color("#d8c6a8"), 4)
-		draw_circle(hc, 23.0, outline)
-		Style.gradient_circle(self, hc, 19.0, Color("#ffe2c4"), Color("#f2bd91"))
-		Style.fill_ellipse(self, hc + Vector2(0.0, -12.0), Vector2(19.0, 10.0), Color("#3b2a20"))
-		draw_circle(hc + Vector2(-6.0, -1.0), 2.6, outline)
-		draw_circle(hc + Vector2(6.0, -1.0), 2.6, outline)
-		draw_arc(hc + Vector2(0.0, 4.0), 6.0, 0.25, PI - 0.25, 10, outline, 2.6, true)
-		draw_circle(hc + Vector2(-13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
-		draw_circle(hc + Vector2(13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
+		_draw_stall_vendor(cx)
 	# Counter drawn last so the vendor sits behind it.
 	var counter := Rect2(cx - 128.0, 1272.0, 256.0, 86.0)
 	Style.gradient_round_rect(self, Rect2(counter.position + Vector2(0.0, 8.0), counter.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.2), 6)
@@ -611,6 +603,21 @@ func _draw_stall() -> void:
 	for i in 4:
 		var lx := cx - 84.0 + float(i) * 56.0
 		draw_line(Vector2(lx, 1308.0), Vector2(lx, 1352.0), Color(0.25, 0.13, 0.05, 0.45), 4.0, true)
+
+
+func _draw_stall_vendor(cx: float) -> void:
+	var outline := Style.OUTLINE_DEEP
+	var hc := Vector2(cx, 1251.0)
+	Style.gradient_round_rect(self, Rect2(cx - 27.0, 1263.0, 54.0, 20.0), 8.0, outline, outline, 4)
+	Style.gradient_round_rect(self, Rect2(cx - 23.0, 1265.0, 46.0, 18.0), 7.0, Color("#fff6ea"), Color("#d8c6a8"), 4)
+	draw_circle(hc, 23.0, outline)
+	Style.gradient_circle(self, hc, 19.0, Color("#ffe2c4"), Color("#f2bd91"))
+	Style.fill_ellipse(self, hc + Vector2(0.0, -12.0), Vector2(19.0, 10.0), Color("#3b2a20"))
+	draw_circle(hc + Vector2(-6.0, -1.0), 2.6, outline)
+	draw_circle(hc + Vector2(6.0, -1.0), 2.6, outline)
+	draw_arc(hc + Vector2(0.0, 4.0), 6.0, 0.25, PI - 0.25, 10, outline, 2.6, true)
+	draw_circle(hc + Vector2(-13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
+	draw_circle(hc + Vector2(13.0, 6.0), 2.6, Color(1.0, 0.45, 0.45, 0.35))
 
 
 # --- purchase pads ---------------------------------------------------------
