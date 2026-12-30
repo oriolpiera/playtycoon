@@ -23,6 +23,7 @@ func _ready() -> void:
 	await _test_tables_and_cleaning()
 	await _test_signposts()
 	await _test_carry_bonus()
+	await _test_barista_table_priority()
 	await _test_hire_helpers()
 	await _test_win_and_daily_save()
 	await _test_practice_and_menu()
@@ -404,6 +405,36 @@ func _test_carry_bonus() -> void:
 		g._move_to(g.world_view.pass_center(slot))
 		g._interact()
 	check(g.carry_coffees == 5, "cup pickup fills the upgraded carry cap")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_barista_table_priority() -> void:
+	print("== cafeteria smoke: barista serves tables before restocking ==")
+	_practice_session(44445)
+	var g: Node = await _spawn(_tiny_level({
+		"starting_money": 500, "brew_ticks": 1, "pickup_capacity": 5,
+		"starting_grounds": 50, "goal_coins": 100000,
+	}))
+	g._move_to(g.pad_barista_pos())
+	g._interact()
+	check(bool(g.workers["barista"]["hired"]), "barista hired for priority test")
+	g.counter_stock = 3
+	g.ready_coffees = [0, 1, 2, 3, 4]
+	g._spawn_dine_in(0)
+	g._update_customers(10.0)
+	g._update_customers(10.0)
+	check(str((g.tables[0] as Dictionary)["state"]) == "waiting" and bool((g.tables[0] as Dictionary)["arrived"]), "guest waiting at table 0")
+	check(not g.ready_coffees.is_empty(), "pickup bar is stocked")
+	var served_before: int = g.tables_served
+	for _i in 40:
+		g._world_tick()
+		g._update_customers(10.0)
+		g._update_workers(5.0)
+		if g.tables_served > served_before:
+			break
+	check(g.tables_served > served_before, "barista serves a waiting table even while the pickup bar stays stocked")
+	check(not g.ready_coffees.is_empty(), "pickup bar was still stocked when the table got served")
 	g.queue_free()
 	await get_tree().process_frame
 

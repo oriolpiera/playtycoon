@@ -1112,19 +1112,23 @@ func _update_barista(delta: float) -> void:
 
 
 func _plan_barista(w: Dictionary) -> void:
+	# Deliver any carried cups to the counter first.
+	if int(w["carry"]) > 0:
+		w["state"] = "to_counter"
+		w["target"] = BARISTA_DROP_POINT
+		w["has_target"] = true
+		return
+	# Waiting tables have priority over restocking from a busy pickup bar.
+	if counter_stock > 0 and _nearest_waiting_table(w["pos"]) >= 0:
+		w["state"] = "to_table_pickup"
+		w["target"] = BARISTA_DROP_POINT
+		w["has_target"] = true
+		return
 	var slot := _nearest_ready_cup(w["pos"])
 	if slot >= 0 and int(w["carry"]) < BARISTA_CARRY_CAP:
 		w["state"] = "to_pass"
 		w["slot"] = slot
 		w["target"] = world_view.pass_center(slot)
-		w["has_target"] = true
-	elif int(w["carry"]) > 0:
-		w["state"] = "to_counter"
-		w["target"] = BARISTA_DROP_POINT
-		w["has_target"] = true
-	elif counter_stock > 0 and _nearest_waiting_table(w["pos"]) >= 0:
-		w["state"] = "to_table_pickup"
-		w["target"] = BARISTA_DROP_POINT
 		w["has_target"] = true
 
 
