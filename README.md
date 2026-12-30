@@ -10,12 +10,12 @@ puzzles.
 
 The daily rotation (`data/schedule.json`) includes **Farm Tycoon** (`farm`), **Pizza
 Tycoon** (`pizzeria`), **Cafeteria Tycoon** (`cafeteria`), **Hotel Tycoon** (`hotel`),
-**Car Wash Tycoon** (`carwash`) and **Bakery Tycoon** (`bakery`), cycling by day. All have
-daily + practice modes and reuse the shared shell. Daily streaks follow each game's
-scheduled appearances. Rotation changes are date-stamped in `data/schedule.json`
-(`rotations` segments), so past daily assignments and saved streaks stay continuous across
-the switch (the 3-game cycle starts on 2026-12-30, the 4-game cycle on 2026-12-31 and the
-6-game cycle on 2027-01-01).
+**Car Wash Tycoon** (`carwash`), **Bakery Tycoon** (`bakery`) and **Supermarket Tycoon**
+(`supermarket`), cycling by day. All have daily + practice modes and reuse the shared
+shell. Daily streaks follow each game's scheduled appearances. Rotation changes are
+date-stamped in `data/schedule.json` (`rotations` segments), so past daily assignments and
+saved streaks stay continuous across the switch (the 3-game cycle starts on 2026-12-30,
+the 4-game cycle on 2026-12-31 and the 7-game cycle on 2027-01-01).
 
 ## Farm Tycoon (first game, prototype)
 
@@ -150,6 +150,27 @@ Drive the baker with the **virtual joystick** through two-stage bread making:
 Economy/level generation comes from `BakeryGenerator` (`data/bakery/difficulty.json`,
 same 6-level ladder and par contract). See `docs/design/bakery.md`.
 
+## Supermarket Tycoon (seventh game, prototype)
+
+Drive the market manager with the **virtual joystick**:
+
+- Pick up **product boxes** at the **warehouse** (carry capacity 4, +1 per market
+  expansion). Walk next to a **shelf** to drop boxes into its stock up to the shelf
+  capacity; the shelf art fills with visible products as stock rises.
+- **Shoppers** walk in (faster with more shelves), take one item from a stocked
+  shelf (decrementing shelf stock) and join the **checkout queue**. Stand at
+  **checkout** to batch-serve the arrived queue for `item_value` coins per shopper,
+  or hire the cashier. The queue is capped and serving has a short cooldown.
+- **Purchase pads**: `BOXES` buys a warehouse box batch; `EXPAND` grows the market
+  (+2 max shelves, +1 shelf capacity, +2 queue capacity, +1 carry capacity and a new
+  storefront bay); `SHELF` buys the next shelving unit once expanded; `STOCKER` carries
+  boxes from the warehouse to shelves (and auto-buys batches when low); `CASHIER`
+  serves the checkout queue automatically.
+
+Economy/level generation comes from `SupermarketGenerator`
+(`data/supermarket/difficulty.json`, same 6-level ladder and par contract). See
+`docs/design/supermarket.md`.
+
 ## Run
 
 ```bash
@@ -168,6 +189,7 @@ godot --headless --path . -s tests/test_cafeteria_generator.gd # cafeteria level
 godot --headless --path . -s tests/test_hotel_generator.gd     # hotel level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_carwash_generator.gd   # carwash level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_bakery_generator.gd    # bakery level economy: rules, policy, generator, validator, 360 seeds
+godot --headless --path . -s tests/test_supermarket_generator.gd # supermarket level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd            # registry, rotation history, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
@@ -177,6 +199,7 @@ godot --headless --path . tests/smoke_cafeteria_game.tscn   # beans->grounds->co
 godot --headless --path . tests/smoke_hotel_game.tscn       # reception rental, room cleaning + toilet paper, dynamic map, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_carwash_game.tscn     # car queue, 4-stage wash workflow, bays/equipment pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_bakery_game.tscn      # dough->proof->oven->baskets, display/queue selling, pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_supermarket_game.tscn # warehouse boxes -> shelf stock, shoppers -> checkout queue, pads, helpers, win/save, practice, menu
 
 # visual QA preview
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game farm --date 2026-12-28 --out /tmp/opencode/farm.png
@@ -185,6 +208,7 @@ godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game cafeter
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game hotel --date 2026-12-28 --out /tmp/opencode/hotel.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game carwash --date 2026-12-28 --out /tmp/opencode/carwash.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game bakery --date 2026-12-28 --out /tmp/opencode/bakery.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game supermarket --date 2026-12-28 --out /tmp/opencode/supermarket.png
 ```
 
 ## Layout
@@ -206,12 +230,17 @@ games/carwash/        carwash_world_view.gd, carwash_game.gd, carwash_car_view.g
 games/bakery/         bakery_world_view.gd, bakery_game.gd, bakery_dough_view.gd, bakery_oven_view.gd,
                       bakery_bread_view.gd, bakery_worker_view.gd, bakery_customer_view.gd,
                       level economy: bakery_rules / bakery_policy / bakery_generator / bakery_validator
+games/supermarket/    supermarket_world_view.gd, supermarket_game.gd, supermarket_worker_view.gd,
+                      supermarket_customer_view.gd,
+                      level economy: supermarket_rules / supermarket_policy /
+                      supermarket_generator / supermarket_validator
 data/farm/            difficulty.json (6 levels; daily default 4, practice default 3)
 data/pizzeria/        difficulty.json (6 levels; daily default 4, practice default 3)
 data/cafeteria/       difficulty.json (6 levels; daily default 4, practice default 3)
 data/hotel/           difficulty.json (6 levels; daily default 4, practice default 3)
 data/carwash/         difficulty.json (6 levels; daily default 4, practice default 3)
 data/bakery/          difficulty.json (6 levels; daily default 4, practice default 3)
+data/supermarket/     difficulty.json (6 levels; daily default 4, practice default 3)
 scripts/world/        shared joystick_view, queue_flow, pad_zone
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface, ui_style,
@@ -220,7 +249,8 @@ scripts/fx/           juice.gd
 tests/                headless + scene smoke suites
 tools/                capture_preview, build_android_release.sh, publish_release.sh
 docs/                 design/farm.md, design/pizzeria.md, design/cafeteria.md, design/hotel.md,
-                      design/carwash.md, design/bakery.md, release-android.md
+                      design/carwash.md, design/bakery.md, design/supermarket.md,
+                      release-android.md
 ```
 
 ## Android release

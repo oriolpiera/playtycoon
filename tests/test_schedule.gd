@@ -11,6 +11,7 @@ const TITLES := {
 	"farm": "FARM TYCOON",
 	"hotel": "HOTEL TYCOON",
 	"pizzeria": "PIZZA TYCOON",
+	"supermarket": "SUPERMARKET TYCOON",
 }
 
 var _failures := 0
@@ -19,8 +20,8 @@ var _checks := 0
 
 func _initialize() -> void:
 	print("== registry ==")
-	check(Registry.ids() == ["bakery", "cafeteria", "carwash", "farm", "hotel", "pizzeria"], "registry ids")
-	for gid in ["bakery", "cafeteria", "carwash", "farm", "hotel", "pizzeria"]:
+	check(Registry.ids() == ["bakery", "cafeteria", "carwash", "farm", "hotel", "pizzeria", "supermarket"], "registry ids")
+	for gid in ["bakery", "cafeteria", "carwash", "farm", "hotel", "pizzeria", "supermarket"]:
 		check(Registry.has_game(gid), "has_game %s" % gid)
 	check(not Registry.has_game("nope"), "has_game false for unknown")
 	for gid in Registry.ids():
@@ -37,33 +38,36 @@ func _initialize() -> void:
 
 	print("== schedule ==")
 	# Rotation history: two games before the 2026-12-30 rollout, three games
-	# from 2026-12-30, four games from 2026-12-31, a five-game Car Wash segment
-	# from 2027-01-01 kept in history, and the six-game cycle starting
-	# 2027-01-01 (ending with carwash and bakery).
+	# from 2026-12-30, four games from 2026-12-31, five- and six-game segments
+	# kept from 2027-01-01, and the seven-game cycle starting 2027-01-01
+	# (ending with bakery and supermarket).
 	check(Schedule.game_for_date("2026-12-28") == "pizzeria", "2026-12-28 is pizzeria (two-game rotation)")
 	check(Schedule.game_for_date("2026-12-29") == "farm", "2026-12-29 is farm (two-game rotation)")
 	check(Schedule.game_for_date("2026-12-30") == "farm", "2026-12-30 is farm (three-game rotation)")
 	check(Schedule.game_for_date("2026-12-31") == "cafeteria", "2026-12-31 is cafeteria (four-game rotation)")
-	check(Schedule.game_for_date("2027-01-01") == "bakery", "2027-01-01 is bakery (six-game rotation)")
-	check(Schedule.game_for_date("2027-01-02") == "farm", "2027-01-02 is farm (cycle repeats)")
-	check(Schedule.game_for_date("2027-01-03") == "pizzeria", "2027-01-03 is pizzeria")
-	check(Schedule.game_for_date("2027-01-04") == "cafeteria", "2027-01-04 is cafeteria")
-	check(Schedule.game_for_date("2027-01-05") == "hotel", "2027-01-05 is hotel")
-	check(Schedule.game_for_date("2027-01-06") == "carwash", "2027-01-06 is carwash")
-	check(Schedule.game_for_date("2027-01-07") == "bakery", "2027-01-07 is bakery")
+	check(Schedule.game_for_date("2027-01-01") == "pizzeria", "2027-01-01 is pizzeria (seven-game rotation)")
+	check(Schedule.game_for_date("2027-01-02") == "cafeteria", "2027-01-02 is cafeteria")
+	check(Schedule.game_for_date("2027-01-03") == "hotel", "2027-01-03 is hotel")
+	check(Schedule.game_for_date("2027-01-04") == "carwash", "2027-01-04 is carwash")
+	check(Schedule.game_for_date("2027-01-05") == "bakery", "2027-01-05 is bakery")
+	check(Schedule.game_for_date("2027-01-06") == "supermarket", "2027-01-06 is supermarket")
+	check(Schedule.game_for_date("2027-01-07") == "farm", "2027-01-07 is farm (cycle repeats)")
+	check(Schedule.game_for_date("2027-01-08") == "pizzeria", "2027-01-08 is pizzeria")
 	# Streak continuity across each rollout boundary.
 	check(Schedule.previous_occurrence("farm", "2026-12-30") == "2026-12-29", "farm appearances continue across the 12-30 rollout")
-	check(Schedule.previous_occurrence("farm", "2027-01-02") == "2026-12-30", "previous farm appearance spans the 12-31 and 01-01 rollouts")
+	check(Schedule.previous_occurrence("farm", "2027-01-07") == "2026-12-30", "previous farm appearance spans the 12-31 and 01-01 rollouts")
 	check(Schedule.previous_occurrence("pizzeria", "2026-12-31") == "2026-12-28", "previous pizzeria appearance spans the old rotation")
-	check(Schedule.previous_occurrence("pizzeria", "2027-01-03") == "2026-12-28", "pizzeria appearances continue across rollouts")
-	check(Schedule.previous_occurrence("cafeteria", "2027-01-04") == "2026-12-31", "previous cafeteria appearance spans the six-game rollout")
-	check(Schedule.previous_occurrence("bakery", "2027-01-01") == "2027-01-01", "bakery first appearance has no earlier occurrence")
-	check(Schedule.previous_occurrence("bakery", "2027-01-07") == "2027-01-01", "bakery appearances continue in the six-game rotation")
-	check(Schedule.previous_occurrence("bakery", "2027-01-13") == "2027-01-07", "previous bakery appearance in the new rotation")
-	check(Schedule.previous_occurrence("carwash", "2027-01-06") == "2027-01-06", "carwash first appearance has no earlier occurrence")
-	check(Schedule.previous_occurrence("carwash", "2027-01-12") == "2027-01-06", "carwash appearances continue in the six-game rotation")
-	check(Schedule.previous_occurrence("hotel", "2027-01-05") == "2027-01-05", "hotel first appearance has no earlier occurrence")
-	check(Schedule.previous_occurrence("hotel", "2027-01-11") == "2027-01-05", "hotel appearances continue in the six-game rotation")
+	check(Schedule.previous_occurrence("pizzeria", "2027-01-01") == "2026-12-28", "pizzeria appearances continue into the seven-game rotation")
+	check(Schedule.previous_occurrence("pizzeria", "2027-01-08") == "2027-01-01", "previous pizzeria appearance in the seven-game rotation")
+	check(Schedule.previous_occurrence("cafeteria", "2027-01-02") == "2026-12-31", "previous cafeteria appearance spans the 01-01 rollout")
+	check(Schedule.previous_occurrence("hotel", "2027-01-03") == "2027-01-03", "hotel first appearance has no earlier occurrence")
+	check(Schedule.previous_occurrence("hotel", "2027-01-10") == "2027-01-03", "hotel appearances continue in the seven-game rotation")
+	check(Schedule.previous_occurrence("carwash", "2027-01-04") == "2027-01-04", "carwash first appearance has no earlier occurrence")
+	check(Schedule.previous_occurrence("carwash", "2027-01-11") == "2027-01-04", "carwash appearances continue in the seven-game rotation")
+	check(Schedule.previous_occurrence("bakery", "2027-01-05") == "2027-01-05", "bakery first appearance has no earlier occurrence")
+	check(Schedule.previous_occurrence("bakery", "2027-01-12") == "2027-01-05", "bakery appearances continue in the seven-game rotation")
+	check(Schedule.previous_occurrence("supermarket", "2027-01-06") == "2027-01-06", "supermarket first appearance has no earlier occurrence")
+	check(Schedule.previous_occurrence("supermarket", "2027-01-13") == "2027-01-06", "supermarket appearances continue in the seven-game rotation")
 
 	var old_start := Time.get_unix_time_from_datetime_string("2026-01-01T00:00:00")
 	var seen_old := {}
@@ -83,15 +87,15 @@ func _initialize() -> void:
 	check(Schedule.game_for_date(dt_four) == four_cycle[2], "four-game segment intact on 2026-12-31")
 
 	var new_start := Time.get_unix_time_from_datetime_string("2027-01-01T00:00:00")
-	var cycle := ["farm", "pizzeria", "cafeteria", "hotel", "carwash", "bakery"]
+	var cycle := ["farm", "pizzeria", "cafeteria", "hotel", "carwash", "bakery", "supermarket"]
 	var seen_new := {}
 	for i in 40:
 		var dt_new: String = Time.get_date_string_from_unix_time(new_start + i * 86400)
 		var gid_new := Schedule.game_for_date(dt_new)
-		check(gid_new == cycle[(5 + i) % 6], "six-game rotation cycles all games (%s)" % dt_new)
+		check(gid_new == cycle[(1 + i) % 7], "seven-game rotation cycles all games (%s)" % dt_new)
 		seen_new[gid_new] = true
 	for g in cycle:
-		check(seen_new.has(g), "six-game rotation covers %s" % g)
+		check(seen_new.has(g), "seven-game rotation covers %s" % g)
 
 	print("== seeds ==")
 	check(Daily.for_date("farm", "2026-12-28") == 1903674646, "farm locked seed unchanged")
@@ -100,7 +104,8 @@ func _initialize() -> void:
 	check(Daily.for_date("hotel", "2026-12-28") == 1983233772, "hotel locked seed unchanged")
 	check(Daily.for_date("carwash", "2026-12-28") == 270473913, "carwash locked seed unchanged")
 	check(Daily.for_date("bakery", "2026-12-28") == 266878158, "bakery locked seed unchanged")
-	for gid in ["farm", "pizzeria", "cafeteria", "hotel", "carwash", "bakery"]:
+	check(Daily.for_date("supermarket", "2026-12-28") == 1081763235, "supermarket locked seed unchanged")
+	for gid in ["farm", "pizzeria", "cafeteria", "hotel", "carwash", "bakery", "supermarket"]:
 		for dt in ["2026-12-28", "2026-12-29", "2027-01-01"]:
 			check(Daily.for_date(gid, dt) == Daily.for_date(gid, dt), "%s seed stable (%s)" % [gid, dt])
 

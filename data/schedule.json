@@ -1,11 +1,12 @@
 {
-  "rotation": ["farm", "pizzeria", "cafeteria", "hotel", "carwash", "bakery"],
+  "rotation": ["farm", "pizzeria", "cafeteria", "hotel", "carwash", "bakery", "supermarket"],
   "rotations": [
     { "from": "1970-01-01", "games": ["farm", "pizzeria"] },
     { "from": "2026-12-30", "games": ["farm", "pizzeria", "cafeteria"] },
     { "from": "2026-12-31", "games": ["farm", "pizzeria", "cafeteria", "hotel"] },
     { "from": "2027-01-01", "games": ["farm", "pizzeria", "cafeteria", "hotel", "carwash"] },
-    { "from": "2027-01-01", "games": ["farm", "pizzeria", "cafeteria", "hotel", "carwash", "bakery"] }
+    { "from": "2027-01-01", "games": ["farm", "pizzeria", "cafeteria", "hotel", "carwash", "bakery"] },
+    { "from": "2027-01-01", "games": ["farm", "pizzeria", "cafeteria", "hotel", "carwash", "bakery", "supermarket"] }
   ],
   "overrides": {}
 }
