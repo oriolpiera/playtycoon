@@ -41,7 +41,6 @@ REPO_ROOT = SCRIPT_DIR.parents[1]
 DEFAULT_WORKFLOW = SCRIPT_DIR / "workflow_tycoon_api.json"
 DEFAULT_OUTDIR = REPO_ROOT / "output_godot"
 DEFAULT_COMFY_DIR = Path(os.environ.get("COMFYUI_DIR", Path.home() / "src" / "ComfyUI"))
-DEFAULT_SERVER = "http://127.0.0.1:8188"
 DEFAULT_MARGIN = 16
 
 # Documented negative prompt. Ignored by the distilled model at CFG 1.0, kept
@@ -238,7 +237,7 @@ def main() -> int:
     parser.add_argument("--name", help="Output file stem for --prompt (default: slug of description)")
     parser.add_argument("--outdir", type=Path, default=DEFAULT_OUTDIR)
     parser.add_argument("--workflow", type=Path, default=DEFAULT_WORKFLOW)
-    parser.add_argument("--server", default=DEFAULT_SERVER)
+    parser.add_argument("--server", default=None, help="ComfyUI server URL (default: http://127.0.0.1:<port>)")
     parser.add_argument("--port", type=int, default=8188)
     parser.add_argument("--launch", action="store_true", help="Start local ComfyUI headless if not already running")
     parser.add_argument("--comfy-dir", type=Path, default=DEFAULT_COMFY_DIR)
@@ -258,6 +257,8 @@ def main() -> int:
 
     args.outdir = args.outdir.expanduser().resolve()
     args.outdir.mkdir(parents=True, exist_ok=True)
+    if args.server is None:
+        args.server = f"http://127.0.0.1:{args.port}"
     args.server = args.server.rstrip("/")
     if args.comfy_output is None:
         args.comfy_output = args.comfy_dir.expanduser() / "output"
