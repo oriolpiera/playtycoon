@@ -68,6 +68,9 @@ serving the queue pays revenue.
     cooldown.
 - **Daily badge stats** saved on daily win: `time_ms`, `goal_coins`, `market_level`,
   `shelves`, `items_sold`, `items_shopped`, `items_shelved`, `boxes_bought`.
+- **Deadlock handling**: when the shop is out of boxes and coins with empty shelves,
+  queue and aisle, `_is_stuck()` matches the pure rules deadlock condition, the hint
+  explains how to restart, and the shared `StuckOverlay` offers TRY AGAIN / BACK TO HOME.
 
 ## 2. Economy layer (pure, deterministic)
 

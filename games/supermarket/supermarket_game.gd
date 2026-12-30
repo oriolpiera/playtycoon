@@ -16,6 +16,7 @@ const WorkerView := preload("res://games/supermarket/supermarket_worker_view.gd"
 const CustomerView := preload("res://games/supermarket/supermarket_customer_view.gd")
 const Juice := preload("res://scripts/fx/juice.gd")
 const WinOverlay := preload("res://scripts/ui/win_overlay.gd")
+const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
 const Menu := preload("res://scripts/ui/hamburger_menu.gd")
 const Registry := preload("res://core/game_registry.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
@@ -92,6 +93,7 @@ var start_ms := 0
 var elapsed_ms := 0
 var tick_accum_ms := 0.0
 var finished := false
+var stuck_shown := false
 var moving := false
 var walk_phase := 0.0
 
@@ -199,6 +201,7 @@ func _prepare_level() -> void:
 	active_touch = -1
 	active_mouse = false
 	finished = false
+	stuck_shown = false
 	moving = false
 	walk_phase = 0.0
 	tick_accum_ms = 0.0
@@ -571,8 +574,11 @@ func _interact() -> void:
 		_try_hire_cashier()
 
 	_sync_labels()
-	if not finished and earned >= int(level["goal_coins"]):
-		_win()
+	if not finished:
+		if earned >= int(level["goal_coins"]):
+			_win()
+		elif _is_stuck():
+			_show_stuck()
 
 
 func _try_build_shelf() -> void:
@@ -693,8 +699,44 @@ func _world_tick() -> void:
 		if _serve_ready_queue() > 0:
 			queue_flow.start_serve(PLAYER_SERVE_TICKS if player_at_checkout else CASHIER_SERVE_TICKS)
 	_sync_labels()
-	if not finished and earned >= int(level["goal_coins"]):
-		_win()
+	if not finished:
+		if earned >= int(level["goal_coins"]):
+			_win()
+		elif _is_stuck():
+			_show_stuck()
+
+
+func _is_stuck() -> bool:
+	if finished or earned >= int(level["goal_coins"]):
+		return false
+	if not queue.is_empty() or not shoppers.is_empty():
+		return false
+	if _total_shelf_stock() > 0 or carry_boxes > 0:
+		return false
+	if bool((workers.get("stocker", {}) as Dictionary).get("hired", false)) \
+			and int((workers.get("stocker", {}) as Dictionary).get("carry", 0)) > 0:
+		return false
+	if shelves > 0:
+		return warehouse_boxes == 0 and money < int(level["box_batch_cost"])
+	var costs: Array = level["shelf_costs"]
+	if costs.is_empty():
+		return true
+	return money < int(costs[0])
+
+
+func _show_stuck() -> void:
+	if stuck_shown or finished:
+		return
+	stuck_shown = true
+	_joystick_release()
+	_sync_labels()
+	var overlay: Control = StuckOverlay.new()
+	overlay.setup({
+		"game_id": GAME_ID,
+		"message": "Out of boxes and coins - the shop is empty.",
+		"hint": "Restart the round from the menu or press TRY AGAIN.",
+	})
+	ui_layer.add_child(overlay)
 
 
 func _auto_buy_boxes() -> void:
@@ -1068,6 +1110,9 @@ func _sync_pad(label: Label, center: Vector2, visible: bool, title: String, cost
 
 
 func _update_hint() -> void:
+	if _is_stuck():
+		hint_label.text = "Out of boxes and coins - open the menu to restart or press TRY AGAIN"
+		return
 	var text := "Drag to walk - pick up boxes at WAREHOUSE and stock the shelves"
 	if carry_boxes > 0:
 		text = "Carry boxes to a shelf - walk next to it to fill its stock"

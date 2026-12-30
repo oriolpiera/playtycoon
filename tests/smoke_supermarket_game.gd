@@ -221,6 +221,18 @@ func _test_warehouse_shelves_and_boxes() -> void:
 	g.warehouse_boxes = 3
 	g._interact()
 	check(g.carry_boxes == 3 and g.warehouse_boxes == 0, "standing at warehouse picks up boxes arriving later")
+
+	# Deadlock: no boxes/coins and empty shelves/aisle shows restart guidance.
+	g.carry_boxes = 0
+	g.warehouse_boxes = 0
+	g.shelf_stock = [0, 0]
+	g.queue.clear()
+	g.shoppers.clear()
+	g.money = 7
+	g._interact()
+	check(g._is_stuck(), "empty market with no coins for boxes is stuck")
+	check(g.hint_label.text.contains("restart") or g.hint_label.text.contains("TRY AGAIN"), "stuck hint explains how to restart")
+	check(_has_overlay(g, "stuck_overlay.gd"), "stuck overlay shown")
 	g.queue_free()
 	await get_tree().process_frame
 
