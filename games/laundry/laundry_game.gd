@@ -102,6 +102,7 @@ var pad_picker := PadZone.new()
 var pad_runner := PadZone.new()
 var pad_folder := PadZone.new()
 var pad_cashier := PadZone.new()
+var basket_zones: Array = []
 var queue_flow := QueueFlow.new()
 
 # Hired helpers and customer queue.
@@ -214,8 +215,10 @@ func _prepare_level() -> void:
 	carry_dry = 0
 	carry_folded = 0
 	baskets = []
+	basket_zones = []
 	for _i in BASKET_COUNT:
 		baskets.append({"ready": true, "timer": 0})
+		basket_zones.append(PadZone.new())
 	items_loaded = 0
 	items_washed = 0
 	items_dried = 0
@@ -670,20 +673,32 @@ func _interact() -> void:
 	if finished:
 		return
 	# 1. Renewable drop-off baskets: pick up dirty laundry bags into carry.
-	if carry_total() < carry_cap():
-		for i in baskets.size():
-			if carry_total() >= carry_cap():
-				break
-			if not bool((baskets[i] as Dictionary)["ready"]):
-				continue
-			if player_pos.distance_to(world_view.basket_center(i)) <= BAG_PICK_RADIUS:
-				(baskets[i] as Dictionary)["ready"] = false
-				(baskets[i] as Dictionary)["timer"] = DIRTY_REFILL_TICKS
-				carry_dirty += 1
-				AudioManager.play("pop", 1.15, -6.0)
-				_float_text("DIRTY +1", world_view.basket_center(i) + Vector2(0.0, -58.0), Color("#e0c7ff"))
-				_sync_basket_views()
-				break
+	# When the carry bag is full of dirty bags and there is no soap left, a
+	# basket also accepts one returned bag so the player can never be blocked
+	# out of collecting finished laundry.
+	var basket_entered: Array = []
+	for i in baskets.size():
+		var zone: PadZone = basket_zones[i]
+		basket_entered.append(zone.entered(player_pos, world_view.basket_center(i), BAG_PICK_RADIUS))
+	for i in baskets.size():
+		if not bool(basket_entered[i]):
+			continue
+		if carry_total() >= carry_cap() and carry_dirty > 0 and soap <= 0:
+			carry_dirty -= 1
+			(baskets[i] as Dictionary)["ready"] = true
+			(baskets[i] as Dictionary)["timer"] = 0
+			_sync_basket_views()
+			AudioManager.play("place", 1.0, -6.0)
+			_float_text("BAG RETURNED", world_view.basket_center(i) + Vector2(0.0, -58.0), Color("#e0c7ff"))
+			break
+		if carry_total() < carry_cap() and bool((baskets[i] as Dictionary)["ready"]):
+			(baskets[i] as Dictionary)["ready"] = false
+			(baskets[i] as Dictionary)["timer"] = DIRTY_REFILL_TICKS
+			carry_dirty += 1
+			AudioManager.play("pop", 1.15, -6.0)
+			_float_text("DIRTY +1", world_view.basket_center(i) + Vector2(0.0, -58.0), Color("#e0c7ff"))
+			_sync_basket_views()
+			break
 	# 2. Soap shelf: restock a soap bag when stock is low.
 	if player_pos.distance_to(WorldView.SOAP_STOCK_POINT) <= SOAP_STOCK_RADIUS \
 			and soap <= int(level["soap_restock_at"]) and money >= int(level["soap_bag_cost"]):
@@ -1050,9 +1065,19 @@ func _update_customers(delta: float) -> void:
 		var pos: Vector2 = c["pos"]
 		var view = c["view"]
 		if pos.distance_to(target) > 0.5:
+			if bool(c["arrived"]):
+				c["arrived"] = false
+				if view != null and is_instance_valid(view):
+					view.set_waiting(false)
 			pos = pos.move_toward(target, CUSTOMER_SPEED * delta)
 			c["pos"] = pos
-			if view != null and is_instance_valid(view):
+			if pos.distance_to(target) <= 0.5:
+				c["pos"] = target
+				c["arrived"] = true
+				if view != null and is_instance_valid(view):
+					view.position = target
+					view.set_waiting(true)
+			elif view != null and is_instance_valid(view):
 				var phase := float(c["bob"]) + Time.get_ticks_msec() * 0.013
 				view.position = pos + Vector2(0.0, -absf(sin(phase)) * 3.5)
 		else:
@@ -1099,6 +1124,14 @@ func _serve_customer() -> void:
 		tw.tween_property(view, "scale", Vector2(0.95, 0.95), 0.14).set_ease(Tween.EASE_IN)
 	leavers.append({"view": view, "pos": c["pos"], "lane": customer_served_count})
 	customer_served_count += 1
+	# Everyone behind the served customer advances one queue slot and must
+	# arrive at the new slot before they can pay.
+	for rest in queue:
+		var rc: Dictionary = rest
+		rc["arrived"] = false
+		var rv = rc["view"]
+		if rv != null and is_instance_valid(rv):
+			rv.set_waiting(false)
 	folded_stock -= 1
 	_sync_folded_views()
 	var coins := int(level["laundry_value"])
@@ -1412,7 +1445,9 @@ func _sync_pad(label: Label, center: Vector2, visible: bool, title: String, cost
 
 func _update_hint() -> void:
 	var text := "Drag to walk - DROP-OFF > WASHER > DRYER > FOLD > COUNTER"
-	if soap <= int(level["soap_restock_at"]) and money >= int(level["soap_bag_cost"]) \
+	if carry_total() >= carry_cap() and carry_dirty > 0 and soap <= 0:
+		text = "Carry full - stand on a DROP-OFF basket to return a dirty bag"
+	elif soap <= int(level["soap_restock_at"]) and money >= int(level["soap_bag_cost"]) \
 			and not bool((workers["picker"] as Dictionary)["hired"]):
 		text = "Soap is low - buy a bag at the SOAP shelf"
 	elif carry_dirty > 0:

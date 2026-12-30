@@ -14,7 +14,10 @@ table -> counter:
 1. **Drop-off baskets** (3 renewable baskets at the top of the map): walking
    over a ready basket picks one dirty bag into the carry bag. The basket
    empties and refills after `DIRTY_REFILL_TICKS = 12` world ticks, so the loop
-   can never deadlock on dirty laundry.
+   can never deadlock on dirty laundry. If the carry bag is completely full of
+   dirty bags while soap is empty (and coins cannot buy a bag), walking onto a
+   basket returns one dirty bag there to free a carry slot; the hint explains
+   this recovery.
 2. **Soap shelf**: when soap stock drops to `soap_restock_at` (2) and the
    player has `soap_bag_cost` coins, standing at the shelf buys a soap bag
    (`soap_bag_size = 10`). The soap pill shows current stock.
@@ -121,7 +124,8 @@ growth 1.25, upgrade bonuses +2 washers cap / +2 dryers / +2 folded slots /
   (822 checks, 360-seed sweep, 50-date daily sweep). Locked seed: `laundry`
   2026-12-28 -> `2022554255`.
 - `tests/smoke_laundry_game.tscn`: daily load/joystick, full dirty -> wash ->
-  dry -> fold -> sell chain, MACHINE/EXPAND pads and expanded dryers/carry,
+  dry -> fold -> sell chain, full-carry basket return recovery and queue
+  arrival gating, MACHINE/EXPAND pads and expanded dryers/carry,
   picker/runner/folder/cashier automation, win + daily save, practice + menu.
 
 ## 4. Out of scope (v1)

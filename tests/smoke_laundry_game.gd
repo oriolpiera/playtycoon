@@ -19,6 +19,7 @@ func _ready() -> void:
 
 	await _test_daily_and_joystick()
 	await _test_full_chain()
+	await _test_recovery_and_queue_arrival()
 	await _test_pads_and_expand()
 	await _test_helpers()
 	await _test_win_and_daily_save()
@@ -288,6 +289,78 @@ func _test_full_chain() -> void:
 	g._move_to(WorldView.SOAP_STOCK_POINT)
 	g._interact()
 	check(g.soap == 10 and g.money == 0 and g.soap_batches_bought == 1, "soap shelf restocks a bag")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_recovery_and_queue_arrival() -> void:
+	print("== laundry smoke: full-carry recovery and queue arrival ==")
+	_practice_session(22223)
+	var g: Node = await _spawn(_tiny_level({"starting_soap": 0, "goal_coins": 10000}))
+	var cap: int = g.carry_cap()
+	# Deadlock setup: full carry of dirty bags, no soap and no coins, with wet
+	# laundry already waiting on the washer.
+	g.carry_dirty = cap
+	g.carry_wet = 0
+	g.carry_dry = 0
+	g.carry_folded = 0
+	g.soap = 0
+	g.money = 0
+	g.washed = [0]
+	g.wash_timers[0] = 0
+	g._sync_machine_views()
+	g._sync_labels()
+	check(g.hint_label.text.contains("DROP-OFF") and g.hint_label.text.contains("return"), "hint explains returning a dirty bag")
+	check(not g.washed.is_empty(), "wet laundry waits on washer")
+	g._move_to(g.world_view.washer_center(0))
+	g._interact()
+	check(g.carry_wet == 0 and g.carry_dirty == cap, "full bag cannot pick wet laundry before freeing space")
+	# Returning one dirty bag at a drop-off basket frees a slot.
+	g._move_to(g.world_view.basket_center(0))
+	g._interact()
+	check(g.carry_dirty == cap - 1 and g.carry_total() == cap - 1, "drop-off basket accepts one returned dirty bag")
+	check(g.carry_label.text.contains("B%d" % (cap - 1)), "carry badge updates after return")
+	# Collect the waiting wet load and carry on through the rest of the chain.
+	g._move_to(g.world_view.washer_center(0))
+	g._interact()
+	check(g.carry_wet == 1 and g.washed.is_empty() and g.carry_total() == cap, "wet laundry collected after freeing a slot")
+	g._move_to(g.world_view.dryer_center(0))
+	g._interact()
+	check(g.carry_wet == 0 and int(g.dry_timers[0]) == int(g.level["dry_ticks"]), "wet laundry loaded into dryer")
+	for _i in int(g.level["dry_ticks"]):
+		g._world_tick()
+	g._interact()
+	check(g.carry_dry == 1 and g.carry_total() == cap, "dry laundry collected while still carrying dirty bags")
+	g._move_to(WorldView.FOLD_TABLE_CENTER)
+	g._interact()
+	check(g.carry_dry == 0 and g.carry_folded == 1, "dry laundry folded while carrying dirty bags")
+	g._move_to(WorldView.COUNTER_CENTER)
+	g._interact()
+	check(g.folded_stock == 1 and g.carry_folded == 0, "folded laundry dropped at counter")
+
+	# Queue arrival: customers advancing to a new slot must reach it first.
+	g._move_to(Vector2(500.0, 930.0))
+	_wait_for_customer(g)
+	g.folded_stock = 2
+	g._sync_folded_views()
+	g._spawn_customer()
+	for _i in 10:
+		g._update_customers(10.0)
+		if g.queue.size() >= 2 and bool((g.queue[1] as Dictionary)["arrived"]):
+			break
+	check(g.queue.size() >= 2 and bool((g.queue[1] as Dictionary)["arrived"]), "second customer arrived in slot 1")
+	g._move_to(WorldView.COUNTER_CENTER)
+	g._world_tick()
+	check(g.customer_served_count == 1 and g.folded_stock == 1, "front customer served")
+	check(g.queue.size() >= 1 and not bool((g.queue[0] as Dictionary)["arrived"]), "next customer is not arrived after advancing")
+	var earned_mid: int = g.earned
+	for _i in g.PLAYER_SERVE_TICKS + 1:
+		g._world_tick()
+	check(g.earned == earned_mid and g.customer_served_count == 1, "walking customer does not pay before reaching the counter")
+	g._update_customers(10.0)
+	check(bool((g.queue[0] as Dictionary)["arrived"]), "advancing customer arrives at the new slot")
+	g._world_tick()
+	check(g.customer_served_count == 2 and g.earned == earned_mid + 10, "second customer pays after arriving")
 	g.queue_free()
 	await get_tree().process_frame
 
