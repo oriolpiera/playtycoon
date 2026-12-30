@@ -308,10 +308,12 @@ func _draw_kiosk_lamp(r: Rect2) -> void:
 func _draw_tanker() -> void:
 	var outline := Style.OUTLINE_DEEP
 	var r := TANKER_RECT
+	var tank := Rect2(r.position.x + 52.0, r.position.y + 14.0, 114.0, 66.0)
 	Style.fill_ellipse(self, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 4.0), Vector2(r.size.x * 0.48, 12.0), Color(0.02, 0.02, 0.10, 0.24))
 	var tanker_art := Art.texture("gas_tanker")
 	if tanker_art != null:
 		Art.draw_bottom_centered(self, tanker_art, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 4.0), 150.0)
+		_draw_tanker_gauge(tank)
 		_draw_tanker_lamp(r)
 		return
 	# Chassis.
@@ -331,21 +333,13 @@ func _draw_tanker() -> void:
 	Style.gradient_round_rect(self, cab_win, 6.0, Color("#c9edf7"), Color("#7ab7e0"), 4)
 	draw_circle(Vector2(cab.position.x + 10.0, cab.position.y + 46.0), 5.0, Color("#ffe27a"))
 	# Tank cylinder on the right.
-	var tank := Rect2(r.position.x + 52.0, r.position.y + 14.0, 114.0, 66.0)
 	Style.gradient_round_rect(self, tank.grow(3.5), 28.0, outline, outline, 6)
 	Style.gradient_round_rect(self, tank, 28.0, Color("#fff8e8"), Color("#d9d2c1"), 6)
 	var band := Rect2(tank.position.x + 38.0, tank.position.y + 2.0, 38.0, tank.size.y - 4.0)
 	Style.gradient_round_rect(self, band, 4.0, Color("#ef6a5a"), Color("#b3333d"), 4)
 	_text_centered("FUEL", Vector2(band.position.x + 19.0, band.position.y + 41.0), 15, Color("#fff8dd"))
 	# Tank gauge inside the tanker.
-	var cap := maxi(1, fuel_capacity)
-	var ratio := clampf(float(fuel_level) / float(cap), 0.0, 1.0)
-	var gauge := Rect2(tank.position.x + 10.0, tank.position.y + 48.0, 34.0, 10.0)
-	Style.gradient_round_rect(self, gauge.grow(2.0), 5.0, outline, outline, 4)
-	Style.gradient_round_rect(self, gauge, 4.0, Color("#31455f"), Color("#1f2d42"), 4)
-	var gw := maxf(0.0, (gauge.size.x - 3.0) * ratio)
-	if gw > 1.0:
-		Style.gradient_round_rect(self, Rect2(gauge.position.x + 1.5, gauge.position.y + 1.5, gw, gauge.size.y - 3.0), 3.0, Color("#9ff3ff"), Color("#36b3e8"), 4)
+	_draw_tanker_gauge(tank)
 	# Hose and nozzle at the back.
 	var hose_pts := PackedVector2Array([
 		Vector2(tank.end.x - 4.0, tank.position.y + 46.0),
@@ -356,6 +350,17 @@ func _draw_tanker() -> void:
 	draw_polyline(hose_pts, Color("#2c3747"), 3.5, true)
 	# Supplier lamp.
 	_draw_tanker_lamp(r)
+
+
+func _draw_tanker_gauge(tank: Rect2) -> void:
+	var cap := maxi(1, fuel_capacity)
+	var ratio := clampf(float(fuel_level) / float(cap), 0.0, 1.0)
+	var gauge := Rect2(tank.position.x + 10.0, tank.position.y + 48.0, 34.0, 10.0)
+	Style.gradient_round_rect(self, gauge.grow(2.0), 5.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+	Style.gradient_round_rect(self, gauge, 4.0, Color("#31455f"), Color("#1f2d42"), 4)
+	var gw := maxf(0.0, (gauge.size.x - 3.0) * ratio)
+	if gw > 1.0:
+		Style.gradient_round_rect(self, Rect2(gauge.position.x + 1.5, gauge.position.y + 1.5, gw, gauge.size.y - 3.0), 3.0, Color("#9ff3ff"), Color("#36b3e8"), 4)
 
 
 func _draw_tanker_lamp(r: Rect2) -> void:
