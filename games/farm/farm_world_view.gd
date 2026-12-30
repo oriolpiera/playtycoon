@@ -10,9 +10,6 @@ const Art := preload("res://games/farm/farm_art.gd")
 
 # Playfield bounds and station positions (root coordinates, 1080x1920).
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const FEED_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const COOP_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const TROUGH_CENTER := Vector2(640.0, 540.0)
 const STALL_CENTER := Vector2(840.0, 1395.0)
 const FIELD_RECT := Rect2(74.0, 1002.0, 440.0, 520.0)
@@ -23,6 +20,7 @@ const PLOT_STEP := Vector2(140.0, 134.0)
 const PAD_SIZE := Vector2(140.0, 74.0)
 
 var coop_level := 0
+var max_coop_levels := 0
 var nest_count := 5
 var plot_timers: Array = []
 var wheat_regrow_ticks := 20
@@ -32,8 +30,9 @@ var pads: Array = []
 var _pads_sig := ""
 
 
-func configure(p_coop_level: int, p_nest_count: int, p_plot_timers: Array, p_feed: int, p_regrow_ticks: int) -> void:
+func configure(p_coop_level: int, p_nest_count: int, p_plot_timers: Array, p_feed: int, p_regrow_ticks: int, p_max_coop_levels: int = 0) -> void:
 	coop_level = p_coop_level
+	max_coop_levels = maxi(p_max_coop_levels, p_coop_level)
 	nest_count = maxi(1, p_nest_count)
 	plot_timers = p_plot_timers.duplicate()
 	wheat_regrow_ticks = maxi(1, p_regrow_ticks)
@@ -53,8 +52,9 @@ func set_feed(p_feed: int) -> void:
 	queue_redraw()
 
 
-func set_coop(p_coop_level: int, p_nest_count: int, p_regrow_ticks: int) -> void:
+func set_coop(p_coop_level: int, p_nest_count: int, p_regrow_ticks: int, p_max_coop_levels: int = 0) -> void:
 	coop_level = p_coop_level
+	max_coop_levels = maxi(p_max_coop_levels, p_coop_level)
 	nest_count = maxi(1, p_nest_count)
 	wheat_regrow_ticks = maxi(1, p_regrow_ticks)
 	queue_redraw()
@@ -125,7 +125,6 @@ func _draw() -> void:
 	_draw_field()
 	_draw_stall()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
@@ -295,6 +294,8 @@ func _draw_bush(center: Vector2, scale_f: float) -> void:
 func _draw_barn() -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(214.0, 678.0), Vector2(186.0, 20.0), Color(0.02, 0.02, 0.10, 0.30))
+	for k in range(coop_level + 1, max_coop_levels + 1):
+		_draw_barn_wing_slot(k)
 	var barn_art := Art.texture("barn")
 	if barn_art != null:
 		var wing_art := Art.texture("barn_wing")
@@ -370,6 +371,31 @@ func _draw_barn() -> void:
 	Style.gradient_circle(self, Vector2(210.0, 502.0), 21.0, Color("#ffe9a8"), Color("#d89a3c"))
 	draw_line(Vector2(190.0, 502.0), Vector2(230.0, 502.0), outline, 4.0, true)
 	draw_line(Vector2(210.0, 482.0), Vector2(210.0, 522.0), outline, 4.0, true)
+
+
+## Reserved footprint for a coop wing that has not been built yet.
+func _draw_barn_wing_slot(k: int) -> void:
+	var wx := 368.0 + float(k - 1) * 88.0
+	var slot := Rect2(wx + 2.0, 496.0, 96.0, 180.0)
+	Style.gradient_round_rect(self, slot, 18.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, slot, 18.0, Color(0.85, 0.92, 1.0, 0.42), 3.5, 8)
+	var cx := slot.position.x + slot.size.x * 0.5
+	var plus_c := Vector2(cx, slot.position.y + 26.0)
+	draw_circle(plus_c, 19.0, Color(0.10, 0.16, 0.22, 0.26))
+	draw_circle(plus_c, 16.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-8.0, 0.0), plus_c + Vector2(8.0, 0.0), Color(1, 1, 1, 0.55), 3.5, true)
+	draw_line(plus_c + Vector2(0.0, -8.0), plus_c + Vector2(0.0, 8.0), Color(1, 1, 1, 0.55), 3.5, true)
+	_text_centered("COOP %d" % k, Vector2(cx, slot.position.y + slot.size.y - 10.0), 18, Color(0.90, 0.96, 1.0, 0.62))
+
+
+func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(baseline_center.x - width * 0.5, baseline_center.y)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.03, 0.05, 0.14, 0.75))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _draw_barn_wing(wx: float, k: int) -> void:
@@ -662,46 +688,3 @@ func _draw_pads() -> void:
 		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
-
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, FEED_PILL, COOP_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-
-	# Feed bag icon.
-	var fc := Vector2(FEED_PILL.position.x + 48.0, FEED_PILL.position.y + 42.0)
-	var bag := Rect2(fc.x - 21.0, fc.y - 17.0, 42.0, 40.0)
-	Style.gradient_round_rect(self, bag.grow(4.0), 10.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, bag, 10.0, Color("#e2b06a"), Color("#b47c3c"), 4)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(fc.x - 15.0, fc.y - 16.0), Vector2(fc.x - 8.0, fc.y - 27.0), Vector2(fc.x - 3.0, fc.y - 16.0),
-	]), Style.OUTLINE_DEEP)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(fc.x + 15.0, fc.y - 16.0), Vector2(fc.x + 8.0, fc.y - 27.0), Vector2(fc.x + 3.0, fc.y - 16.0),
-	]), Style.OUTLINE_DEEP)
-	draw_line(Vector2(fc.x - 17.0, fc.y - 14.0), Vector2(fc.x + 17.0, fc.y - 14.0), Color("#8a5a26"), 5.0, true)
-	for gp in [Vector2(-9.0, 2.0), Vector2(0.0, 6.0), Vector2(9.0, 2.0), Vector2(0.0, -4.0)]:
-		draw_circle(fc + gp, 4.0, Color("#ffe9a8"))
-
-	# Little coop icon.
-	var bc := Vector2(COOP_PILL.position.x + 48.0, COOP_PILL.position.y + 44.0)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(bc.x - 26.0, bc.y - 4.0), Vector2(bc.x, bc.y - 28.0), Vector2(bc.x + 26.0, bc.y - 4.0),
-	]), Style.OUTLINE_DEEP)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(bc.x - 20.0, bc.y - 5.0), Vector2(bc.x, bc.y - 22.0), Vector2(bc.x + 20.0, bc.y - 5.0),
-	]), Color("#c2473c"))
-	var bbody := Rect2(bc.x - 18.0, bc.y - 5.0, 36.0, 24.0)
-	Style.gradient_round_rect(self, bbody.grow(3.5), 5.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, bbody, 5.0, Color("#e2564a"), Color("#b23a32"), 4)
-	Style.gradient_round_rect(self, Rect2(bc.x - 6.0, bc.y + 3.0, 12.0, 16.0), 3.0, Color("#5c2413"), Color("#3d170b"), 4)

@@ -109,6 +109,9 @@ func _test_daily_and_joystick() -> void:
 	check(g.carry_wheat == 0 and g.carry_eggs == 0, "nothing carried at start")
 	check(g.player_pos == Vector2(430.0, 740.0), "player starts in the yard")
 	check(g.chicken_views.size() == 1, "one chicken view")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the world while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1180), "playfield renders through a viewport camera")
+	check(g.world_view.max_coop_levels == g.coop_upgrade_count(), "future coop wing slots are tracked for reserved outlines")
 	check(g.egg_views.is_empty() and g.eggs.is_empty(), "no eggs at start")
 	check(g.plot_timers.size() == 9, "nine wheat plots")
 	var all_ripe := true
