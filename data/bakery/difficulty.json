@@ -1,0 +1,30 @@
+{
+  "max_difficulty": 6,
+  "daily_difficulty": 4,
+  "tick_ms": 100,
+  "starting_money": 30,
+  "starting_ovens": 1,
+  "starting_proof": 3,
+  "starting_dough": 10,
+  "bread_value": 10,
+  "dough_bag_size": 10,
+  "dough_bag_cost": 8,
+  "dough_restock_at": 2,
+  "carry_capacity": 4,
+  "baker_ticks": 2,
+  "packer_ticks": 2,
+  "cashier_ticks": 10,
+  "cost_growth": 1.25,
+  "bakery_upgrade_ovens": 2,
+  "bakery_upgrade_proof": 2,
+  "bakery_upgrade_slots": 2,
+  "bakery_upgrade_carry": 2,
+  "difficulties": [
+    { "level": 1, "proof_ticks": 45, "bake_ticks": 30, "display_capacity": 4, "oven_base_cost": 25, "proof_base_cost": 20, "max_ovens": 3, "max_proof": 5, "baker_cost": 35, "cashier_cost": 50, "bakery_upgrade_costs": [40, 70], "goal_coins": 100, "par_min_ticks": 250, "par_max_ticks": 650 },
+    { "level": 2, "proof_ticks": 42, "bake_ticks": 28, "display_capacity": 4, "oven_base_cost": 25, "proof_base_cost": 20, "max_ovens": 4, "max_proof": 6, "baker_cost": 45, "cashier_cost": 60, "bakery_upgrade_costs": [50, 100], "goal_coins": 400, "par_min_ticks": 450, "par_max_ticks": 1000 },
+    { "level": 3, "proof_ticks": 39, "bake_ticks": 26, "display_capacity": 5, "oven_base_cost": 26, "proof_base_cost": 22, "max_ovens": 6, "max_proof": 7, "baker_cost": 55, "cashier_cost": 75, "bakery_upgrade_costs": [80, 150], "goal_coins": 800, "par_min_ticks": 600, "par_max_ticks": 1150 },
+    { "level": 4, "proof_ticks": 36, "bake_ticks": 24, "display_capacity": 5, "oven_base_cost": 28, "proof_base_cost": 23, "max_ovens": 7, "max_proof": 8, "baker_cost": 65, "cashier_cost": 85, "bakery_upgrade_costs": [100, 190], "goal_coins": 1700, "par_min_ticks": 850, "par_max_ticks": 1450 },
+    { "level": 5, "proof_ticks": 33, "bake_ticks": 22, "display_capacity": 5, "oven_base_cost": 30, "proof_base_cost": 24, "max_ovens": 8, "max_proof": 9, "baker_cost": 75, "cashier_cost": 100, "bakery_upgrade_costs": [130, 240], "goal_coins": 3400, "par_min_ticks": 1100, "par_max_ticks": 1850 },
+    { "level": 6, "proof_ticks": 30, "bake_ticks": 20, "display_capacity": 6, "oven_base_cost": 32, "proof_base_cost": 25, "max_ovens": 9, "max_proof": 10, "baker_cost": 85, "cashier_cost": 120, "bakery_upgrade_costs": [160, 300], "goal_coins": 6000, "par_min_ticks": 1350, "par_max_ticks": 2300 }
+  ]
+}
