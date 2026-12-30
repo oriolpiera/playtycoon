@@ -65,7 +65,7 @@ same 6-level ladder and par contract as Farm). See `docs/design/pizzeria.md`.
 Drive the barista with the **virtual joystick**:
 
 - Harvest ripe **coffee beans** from the planter plots (they regrow) — the carry bag holds
-  4 items shared with cups (+1 per cafe upgrade).
+  4 items shared with cups (+2 per cafe upgrade).
 - Drop carried beans at the **grinder** to make **grounds**.
 - **Espresso machines** brew coffee from grounds on a timer (`brew_ticks`); brewed cups
   wait on the **pickup bar**. Walk over a cup to pick it up.
