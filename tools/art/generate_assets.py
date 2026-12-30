@@ -290,7 +290,7 @@ def main() -> int:
                 seed = args.seed + variation
                 suffix = "" if args.variations == 1 else f"_v{variation}"
                 stem = f"{name}{suffix}"
-                size = asset_size or default_size
+                size = args.size or asset_size or default_size
                 print(f"\n[asset] {stem} (seed {seed}, {size}px): {description}", flush=True)
                 wf = build_workflow(template, description, seed, stem, size, args)
                 started = time.time()
