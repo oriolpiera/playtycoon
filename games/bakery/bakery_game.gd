@@ -48,8 +48,10 @@ const CUSTOMER_SPAWN_POINT := Vector2(1010.0, 1450.0)
 const QUEUE_SLOTS := [
 	Vector2(840.0, 1425.0), Vector2(748.0, 1448.0), Vector2(656.0, 1471.0), Vector2(564.0, 1494.0),
 ]
-const BAKER_STATION_OFFSET := Vector2(0.0, 32.0)
-const PACKER_STATION_OFFSET := Vector2(0.0, 32.0)
+const BAKER_SPEED := 360.0
+const PACKER_SPEED := 380.0
+const BAKER_STATION_OFFSET := Vector2(0.0, 36.0)
+const PACKER_STATION_OFFSET := Vector2(0.0, 36.0)
 
 var level: Dictionary = {}
 var mode := "daily"
@@ -218,8 +220,8 @@ func _prepare_level() -> void:
 	pad_packer.reset()
 	pad_cashier.reset()
 	workers = {
-		"baker": {"hired": false, "view": null, "pos": Vector2.ZERO, "pulse": 0.0},
-		"packer": {"hired": false, "view": null, "pos": Vector2.ZERO, "pulse": 0.0},
+		"baker": _new_worker_state(),
+		"packer": _new_worker_state(),
 	}
 	baker_timer = 0
 	packer_timer = 0
@@ -316,24 +318,47 @@ func pad_oven_pos() -> Vector2:
 	return Vector2(750.0, 468.0)
 
 
+## Proofing pad sits directly under the proofing rack and follows it down as the
+## rack expands with more proofing trays.
 func pad_proof_pos() -> Vector2:
-	return Vector2(320.0, 1350.0)
+	var rows := maxi(1, int(ceil(float(proof_slots) / float(WorldView.PROOF_COLS))))
+	var rack_bottom := WorldView.PROOF_ORIGIN.y - 48.0 + float(rows) * WorldView.PROOF_STEP.y + 22.0
+	var rack_center_x := WorldView.PROOF_ORIGIN.x + float(WorldView.PROOF_COLS - 1) * WorldView.PROOF_STEP.x * 0.5
+	return Vector2(rack_center_x, rack_bottom + 70.0)
 
 
 func pad_upgrade_pos() -> Vector2:
 	return Vector2(410.0 + float(bakery_level) * 84.0, 628.0)
 
 
+## Baker pad sits beside the prep table / proofing area.
 func pad_baker_pos() -> Vector2:
-	return Vector2(150.0, 1030.0)
+	return Vector2(150.0, 930.0)
 
 
+## Packer pad sits above the ovens, next to the OVEN pad.
 func pad_packer_pos() -> Vector2:
-	return Vector2(150.0, 1200.0)
+	return Vector2(942.0, 452.0)
 
 
+## Cashier pad sits at the left of the service counter.
 func pad_cashier_pos() -> Vector2:
-	return Vector2(560.0, 1270.0)
+	return Vector2(628.0, 1345.0)
+
+
+func _new_worker_state() -> Dictionary:
+	return {
+		"hired": false, "view": null, "pos": Vector2.ZERO, "target": Vector2.ZERO,
+		"has_target": false, "state": "idle", "carry": 0, "carry_kind": "",
+		"slot": -1, "phase": 0.0,
+	}
+
+
+func _set_worker_carry(w: Dictionary, kind: String) -> void:
+	w["carry_kind"] = kind
+	var view = w.get("view")
+	if view != null and is_instance_valid(view) and view.has_method("set_carry"):
+		view.set_carry(kind)
 
 
 func _first_free_proof_slot() -> int:
@@ -419,7 +444,7 @@ func _build_scene() -> void:
 
 	prep_label = _station_label("PREP", Rect2(150.0, 684.0, 140.0, 28.0), Color("#ffe6a8"))
 	proof_label = _station_label("PROOF 0/3", Rect2(388.0, 684.0, 260.0, 28.0), Color("#ffe6a8"))
-	ovens_label = _station_label("OVENS 1", Rect2(784.0, 474.0, 190.0, 26.0), Color("#ffe6a8"))
+	ovens_label = _station_label("OVENS 1", Rect2(700.0, 604.0, 100.0, 24.0), Color("#ffe6a8"))
 	counter_label = _station_label("BASKETS 0  QUEUE 0", Rect2(WorldView.COUNTER_CENTER.x - 140.0, 1094.0, 280.0, 32.0), Color("#ffe6a8"))
 
 	oven_pad_label = _pad_label()
@@ -610,29 +635,192 @@ func _animate_player(delta: float) -> void:
 
 
 func _update_workers(delta: float) -> void:
-	for name in ["baker", "packer"]:
-		var w: Dictionary = workers.get(name, {})
-		if w.is_empty() or not bool(w["hired"]):
-			continue
-		var view = w["view"]
-		if view == null or not is_instance_valid(view):
-			continue
-		var pulse := maxf(0.0, float(w.get("pulse", 0.0)) - delta)
-		w["pulse"] = pulse
-		var base: Vector2 = w["pos"]
-		var lift := 0.0
-		if pulse > 0.0:
-			lift = sin((pulse / 0.22) * PI) * 8.0
-		view.position = base + Vector2(0.0, -lift)
-
-
-func _pulse_worker(name: String) -> void:
-	if not workers.has(name):
+	if finished:
 		return
-	var w: Dictionary = workers[name]
+	_update_baker(delta)
+	_update_packer(delta)
+
+
+func _move_worker(w: Dictionary, delta: float, speed: float, arrive: Callable) -> void:
+	if not bool(w["has_target"]):
+		return
+	var view = w["view"]
+	var pos: Vector2 = w["pos"]
+	var target: Vector2 = w["target"]
+	var step := speed * delta
+	var moved := false
+	var arrived := false
+	if pos.distance_to(target) <= step:
+		pos = target
+		arrived = true
+	else:
+		pos = pos.move_toward(target, step)
+		moved = true
+	w["pos"] = pos
+	if arrived:
+		w["has_target"] = false
+		if view != null and is_instance_valid(view):
+			view.position = pos
+			view.rotation = 0.0
+		arrive.call()
+	else:
+		if moved:
+			w["phase"] = float(w["phase"]) + delta * 12.0
+		if view != null and is_instance_valid(view):
+			var bob := -absf(sin(float(w["phase"]))) * 4.0 if moved else 0.0
+			view.position = pos + Vector2(0.0, bob)
+			view.rotation = sin(float(w["phase"])) * 0.05 if moved else 0.0
+
+
+func _update_baker(delta: float) -> void:
+	var w: Dictionary = workers["baker"]
 	if not bool(w["hired"]):
 		return
-	w["pulse"] = 0.22
+	if str(w["state"]) != "idle" and bool(w["has_target"]):
+		_move_worker(w, delta, BAKER_SPEED, _baker_arrive.bind(w))
+		return
+	if baker_timer > 0:
+		return
+	_plan_baker(w)
+	if bool(w["has_target"]):
+		_move_worker(w, delta, BAKER_SPEED, _baker_arrive.bind(w))
+
+
+func _plan_baker(w: Dictionary) -> void:
+	if int(w["carry"]) > 0:
+		var free_oven := _first_free_oven()
+		if free_oven >= 0:
+			w["state"] = "to_oven"
+			w["slot"] = free_oven
+			w["target"] = world_view.oven_center(free_oven)
+			w["has_target"] = true
+		return
+	if not proofed.is_empty():
+		var free_oven2 := _first_free_oven()
+		if free_oven2 >= 0:
+			var slot := int(proofed[0])
+			w["state"] = "to_proof"
+			w["slot"] = slot
+			w["target"] = world_view.proof_center(slot)
+			w["has_target"] = true
+			return
+	if dough <= int(level["dough_restock_at"]) and money >= int(level["dough_bag_cost"]):
+		w["state"] = "to_dough"
+		w["slot"] = -1
+		w["target"] = WorldView.DOUGH_STOCK_POINT
+		w["has_target"] = true
+		return
+	if dough > 0 and _first_free_proof_slot() >= 0:
+		w["state"] = "to_prep"
+		w["slot"] = -1
+		w["target"] = WorldView.PREP_CENTER
+		w["has_target"] = true
+
+
+func _baker_arrive(w: Dictionary) -> void:
+	var state := str(w["state"])
+	w["state"] = "idle"
+	w["has_target"] = false
+	if baker_timer > 0:
+		return
+	if state == "to_prep":
+		if dough > 0:
+			var slot := _first_free_proof_slot()
+			if slot >= 0:
+				_prep_tray(slot)
+				_sync_proof_views()
+				baker_timer = int(level["baker_ticks"])
+				AudioManager.play("place", 1.02, -12.0)
+	elif state == "to_proof":
+		var proof_slot := int(w["slot"])
+		var free_oven := _first_free_oven()
+		if proof_slot >= 0 and proof_slot < proof_slots and proofed.has(proof_slot) and free_oven >= 0:
+			proofed.erase(proof_slot)
+			proof_timers[proof_slot] = 0
+			w["carry"] = 1
+			_set_worker_carry(w, "dough")
+			w["slot"] = -1
+			_sync_proof_views()
+			baker_timer = int(level["baker_ticks"])
+			AudioManager.play("pop", 1.22, -10.0)
+	elif state == "to_oven":
+		var oven_idx := int(w["slot"])
+		w["slot"] = -1
+		if int(w["carry"]) > 0 and oven_idx >= 0 and oven_idx < ovens \
+				and int(oven_timers[oven_idx]) == 0 and not baked.has(oven_idx):
+			w["carry"] = 0
+			_set_worker_carry(w, "")
+			oven_timers[oven_idx] = int(level["bake_ticks"])
+			trays_moved += 1
+			_sync_oven_views()
+			baker_timer = int(level["baker_ticks"])
+			AudioManager.play("place", 1.02, -12.0)
+	elif state == "to_dough":
+		if dough <= int(level["dough_restock_at"]) and money >= int(level["dough_bag_cost"]):
+			_restock_dough()
+			baker_timer = int(level["baker_ticks"])
+
+
+func _update_packer(delta: float) -> void:
+	var w: Dictionary = workers["packer"]
+	if not bool(w["hired"]):
+		return
+	if str(w["state"]) != "idle" and bool(w["has_target"]):
+		_move_worker(w, delta, PACKER_SPEED, _packer_arrive.bind(w))
+		return
+	if packer_timer > 0:
+		return
+	_plan_packer(w)
+	if bool(w["has_target"]):
+		_move_worker(w, delta, PACKER_SPEED, _packer_arrive.bind(w))
+
+
+func _plan_packer(w: Dictionary) -> void:
+	if int(w["carry"]) > 0:
+		if display_stock < display_capacity():
+			w["state"] = "to_counter"
+			w["slot"] = -1
+			w["target"] = WorldView.COUNTER_CENTER
+			w["has_target"] = true
+		return
+	if not baked.is_empty():
+		var oven_idx := int(baked[0])
+		w["state"] = "to_oven"
+		w["slot"] = oven_idx
+		w["target"] = world_view.oven_center(oven_idx)
+		w["has_target"] = true
+
+
+func _packer_arrive(w: Dictionary) -> void:
+	var state := str(w["state"])
+	w["state"] = "idle"
+	w["has_target"] = false
+	if packer_timer > 0:
+		return
+	if state == "to_oven":
+		var oven_idx := int(w["slot"])
+		if oven_idx >= 0 and oven_idx < ovens and baked.has(oven_idx):
+			baked.erase(oven_idx)
+			oven_timers[oven_idx] = 0
+			w["carry"] = int(w["carry"]) + 1
+			_set_worker_carry(w, "bread")
+			w["slot"] = -1
+			loaves_collected += 1
+			packer_timer = int(level["packer_ticks"])
+			_sync_oven_views()
+			AudioManager.play("pop", 1.22, -10.0)
+	elif state == "to_counter":
+		var space := display_capacity() - display_stock
+		if int(w["carry"]) > 0 and space > 0:
+			var moved := mini(int(w["carry"]), space)
+			w["carry"] = int(w["carry"]) - moved
+			_set_worker_carry(w, "bread" if int(w["carry"]) > 0 else "")
+			display_stock += moved
+			packer_timer = int(level["packer_ticks"])
+			_sync_bread_views()
+			AudioManager.play("place", 1.1, -10.0)
+			Juice.dust(fx_layer, WorldView.COUNTER_CENTER + Vector2(0.0, -20.0), Color("#ffe08a"))
+			_float_text("+%d BASKETS" % moved, WorldView.COUNTER_CENTER + Vector2(0.0, -112.0), Color("#bfe8ff"))
 
 
 # --- joystick input --------------------------------------------------------
@@ -896,6 +1084,11 @@ func _try_hire_baker() -> void:
 	money -= cost
 	w["hired"] = true
 	baker_timer = int(level["baker_ticks"])
+	w["state"] = "idle"
+	w["has_target"] = false
+	w["carry"] = 0
+	w["carry_kind"] = ""
+	w["slot"] = -1
 	w["pos"] = pad_baker_pos() + BAKER_STATION_OFFSET
 	var wv = WorkerView.new()
 	wv.setup(92.0, 1)
@@ -920,6 +1113,11 @@ func _try_hire_packer() -> void:
 	money -= cost
 	w["hired"] = true
 	packer_timer = int(level["packer_ticks"])
+	w["state"] = "idle"
+	w["has_target"] = false
+	w["carry"] = 0
+	w["carry_kind"] = ""
+	w["slot"] = -1
 	w["pos"] = pad_packer_pos() + PACKER_STATION_OFFSET
 	var wv = WorkerView.new()
 	wv.setup(92.0, 2)
@@ -982,8 +1180,10 @@ func _world_tick() -> void:
 	if oven_changed:
 		_sync_oven_views()
 
-	_tick_baker()
-	_tick_packer()
+	if bool((workers["baker"] as Dictionary)["hired"]) and baker_timer > 0:
+		baker_timer -= 1
+	if bool((workers["packer"] as Dictionary)["hired"]) and packer_timer > 0:
+		packer_timer -= 1
 
 	# Customers arrive at the counter until the queue is full.
 	if queue_flow.tick_spawn(CUSTOMER_INTERVAL_TICKS):
@@ -1002,58 +1202,6 @@ func _world_tick() -> void:
 	_sync_labels()
 	if not finished and earned >= int(level["goal_coins"]):
 		_win()
-
-
-func _tick_baker() -> void:
-	var w: Dictionary = workers["baker"]
-	if not bool(w["hired"]):
-		return
-	if baker_timer > 0:
-		baker_timer -= 1
-	if baker_timer == 0:
-		var acted := false
-		if not proofed.is_empty():
-			var free_oven := _first_free_oven()
-			if free_oven >= 0:
-				var proof_slot := int(proofed[0])
-				proofed.remove_at(0)
-				proof_timers[proof_slot] = 0
-				oven_timers[free_oven] = int(level["bake_ticks"])
-				trays_moved += 1
-				acted = true
-				_sync_proof_views()
-				_sync_oven_views()
-		if not acted and dough > 0:
-			var free_slot := _first_free_proof_slot()
-			if free_slot >= 0:
-				_prep_tray(free_slot)
-				acted = true
-				_sync_proof_views()
-		if acted:
-			baker_timer = int(level["baker_ticks"])
-			_pulse_worker("baker")
-			AudioManager.play("place", 1.02, -12.0)
-	if dough <= int(level["dough_restock_at"]) and money >= int(level["dough_bag_cost"]):
-		_restock_dough()
-
-
-func _tick_packer() -> void:
-	var w: Dictionary = workers["packer"]
-	if not bool(w["hired"]):
-		return
-	if packer_timer > 0:
-		packer_timer -= 1
-	if packer_timer == 0 and not baked.is_empty() and display_stock < display_capacity():
-		var oven_idx := int(baked[0])
-		baked.remove_at(0)
-		oven_timers[oven_idx] = 0
-		display_stock += 1
-		loaves_collected += 1
-		packer_timer = int(level["packer_ticks"])
-		_pulse_worker("packer")
-		_sync_oven_views()
-		_sync_bread_views()
-		AudioManager.play("place", 1.1, -10.0)
 
 
 # --- customer queue --------------------------------------------------------

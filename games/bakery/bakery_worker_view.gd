@@ -11,11 +11,19 @@ const SKIN_BOTTOM := Color("#f2bd91")
 
 var size := 118.0
 var variant := 0
+var carry_kind := ""
 
 
 func setup(p_size: float, p_variant: int = 0) -> void:
 	size = p_size
 	variant = p_variant
+	queue_redraw()
+
+
+func set_carry(kind: String) -> void:
+	if carry_kind == kind:
+		return
+	carry_kind = kind
 	queue_redraw()
 
 
@@ -87,6 +95,25 @@ func _draw() -> void:
 		var cap := Rect2(-s * 0.16, -s * 0.48, s * 0.32, s * 0.10)
 		Style.gradient_round_rect(self, cap.grow(line * 0.4), s * 0.04, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 		Style.gradient_round_rect(self, cap, s * 0.04, cap_col_top, cap_col_bottom, 4)
+
+
+	# Carried item held in front of the apron.
+	if carry_kind != "":
+		var cc := Vector2(0.0, s * 0.13)
+		if carry_kind == "dough":
+			var tray := Rect2(cc.x - s * 0.18, cc.y - s * 0.03, s * 0.36, s * 0.15)
+			Style.gradient_round_rect(self, tray.grow(2.5), s * 0.05, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+			Style.gradient_round_rect(self, tray, s * 0.05, Color("#e2b47b"), Color("#b47c46"), 4)
+			var ball_c := cc + Vector2(0.0, -s * 0.04)
+			draw_circle(ball_c, s * 0.10 + 2.0, Style.OUTLINE_DEEP)
+			Style.gradient_circle(self, ball_c, s * 0.10, Color("#fff0c9"), Color("#e0b274"))
+			Style.fill_ellipse(self, ball_c + Vector2(-s * 0.03, -s * 0.04), Vector2(s * 0.04, s * 0.02), Color(1, 1, 1, 0.45))
+		elif carry_kind == "bread":
+			var loaf := Rect2(cc.x - s * 0.19, cc.y - s * 0.07, s * 0.38, s * 0.21)
+			Style.gradient_round_rect(self, loaf.grow(2.5), s * 0.11, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
+			Style.gradient_round_rect(self, loaf, s * 0.11, Color("#ffd98a"), Color("#d28a36"), 6)
+			draw_line(cc + Vector2(-s * 0.09, -s * 0.02), cc + Vector2(-s * 0.01, s * 0.06), Color("#a8621f"), maxf(2.0, s * 0.03), true)
+			draw_line(cc + Vector2(s * 0.01, -s * 0.03), cc + Vector2(s * 0.09, s * 0.05), Color("#a8621f"), maxf(2.0, s * 0.03), true)
 
 
 func _head(center: Vector2, radius: float) -> void:
