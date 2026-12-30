@@ -1103,6 +1103,7 @@ func _update_customers(delta: float) -> void:
 		var pos: Vector2 = c["pos"]
 		var view = c["view"]
 		if pos.distance_to(target) > 0.5:
+			c["arrived"] = false
 			var prev_pos := pos
 			pos = pos.move_toward(target, CUSTOMER_SPEED * delta)
 			c["pos"] = pos
