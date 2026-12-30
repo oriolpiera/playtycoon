@@ -4,6 +4,7 @@ extends Node2D
 ## Dirty in the queue; shows foam/spray/sparkles while being washed.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/carwash/carwash_art.gd")
 
 const BODY_TOP := [
 	"#ff6b6b", "#4d9bf5", "#5cc98a", "#f5b83d", "#a477f2", "#43c7c7", "#ff9760",
@@ -40,6 +41,15 @@ func _draw() -> void:
 	var outline := Style.OUTLINE_DEEP
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, 34.0), Vector2(66.0, 12.0), Color(0.02, 0.02, 0.10, 0.24))
+	var art := Art.texture("carwash_car")
+	if art != null:
+		Art.draw_centered(self, art, Vector2(0.0, -2.0), 84.0)
+	else:
+		_draw_vehicle(outline)
+	_draw_wash_fx(outline)
+
+
+func _draw_vehicle(outline: Color) -> void:
 	# Wheels (slightly behind the body).
 	for wx in [-38.0, 38.0]:
 		draw_circle(Vector2(wx, 22.0), 17.0, outline)
@@ -83,6 +93,9 @@ func _draw() -> void:
 	draw_circle(Vector2(61.0, 5.0), 3.6, Color("#ff5b5b"))
 	# Door handle line.
 	draw_line(Vector2(-10.0, 4.0), Vector2(4.0, 4.0), outline, 2.5, true)
+
+
+func _draw_wash_fx(outline: Color) -> void:
 	# Dirty smudges while waiting in the queue.
 	if wash_stage < 0:
 		for i in 4:

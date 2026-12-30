@@ -73,3 +73,23 @@ guest_b | 512 | a cute chubby hotel guest wearing a sky blue shirt and chestnut 
 guest_b_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
 guest_c | 512 | a cute chubby hotel guest wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
 guest_c_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+
+# Car Wash Tycoon asset batch (wired behind carwash_art.gd; vector fallback until generated)
+# Characters default to front-facing; *_back sprites are shown when walking up.
+carwash_car | 512 | a cute compact cartoon car side profile facing left with glossy colorful paint and big friendly headlights, no driver, cute chunky game vehicle
+carwash_player | 512 | a cheerful car wash worker wearing blue overalls and a red cap, facing the camera in three-quarter front view, cute chunky cartoon character standing with arms at sides
+carwash_player_back | 512 | a cheerful car wash worker wearing blue overalls and a red cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+carwash_detailer | 512 | a friendly car wash detailer wearing green overalls and a green cap, facing the camera in three-quarter front view, holding a yellow sponge, cute chunky cartoon character
+carwash_detailer_back | 512 | a friendly car wash detailer wearing green overalls and a green cap, seen from behind in three-quarter rear view, holding a yellow sponge, cute chunky cartoon character
+carwash_attendant | 512 | a friendly car wash attendant wearing orange overalls and an orange cap, facing the camera in three-quarter front view, holding a white towel, cute chunky cartoon character
+carwash_attendant_back | 512 | a friendly car wash attendant wearing orange overalls and an orange cap, seen from behind in three-quarter rear view, holding a white towel, cute chunky cartoon character
+carwash_cashier | 512 | a friendly cashier wearing teal overalls and a teal visor, facing the camera in three-quarter front view, holding a gold coin, cute chunky cartoon character
+carwash_cashier_back | 512 | a friendly cashier wearing teal overalls and a teal visor, seen from behind in three-quarter rear view, holding a gold coin, cute chunky cartoon character
+carwash_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, holding a yellow wash ticket, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carwash_customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+carwash_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, holding a yellow wash ticket, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carwash_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+carwash_customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, holding a yellow wash ticket, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carwash_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+carwash_booth | 768 | a small blue toll booth with a yellow striped roof canopy, glass counter window and gold coin sign, cute miniature car wash pay booth
+carwash_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop

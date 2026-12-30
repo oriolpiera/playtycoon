@@ -1,4 +1,4 @@
-# Farm Tycoon art pipeline
+# Tycoon art pipeline (Farm Tycoon + Car Wash Tycoon)
 
 Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
 klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
@@ -248,3 +248,23 @@ needs 18 sprites, so the vector pass stays the shipped look for now.
 - Verified: `smoke_hotel_game.tscn` OK (camera reveal, reserved expansion
   slots, fixed HUD view, art fallback flag, facing/walk assertions, screen-space
   win confetti).
+
+## Car Wash Tycoon batch (planned, vector fallback active)
+
+- `games/carwash/carwash_art.gd` mirrors `farm_art.gd`: `use_art` flag, texture
+  cache, `draw_centered` / `draw_bottom_centered`. Missing textures return null so
+  every view keeps its vector-drawn fallback.
+- Asset list lives in `tools/art/assets.txt` (`carwash_*` lines, 17 sprites):
+  `carwash_car`; `carwash_player`, `carwash_detailer`, `carwash_attendant`,
+  `carwash_cashier` and their `_back` variants; `carwash_customer_a/b/c` and
+  their `_back` variants; `carwash_booth`; `carwash_pad`.
+- Wiring: `carwash_car_view.gd` uses `carwash_car`; `carwash_worker_view.gd`
+  selects `carwash_<crew>` / `_back`; `carwash_customer_view.gd` selects
+  `carwash_customer_a/b/c` / `_back`; `carwash_world_view.gd` uses
+  `carwash_booth` and `carwash_pad`. Wash FX, ticket, shadows, halo/arrow and
+  progress bars stay vector.
+- Generation status: not generated yet. The local CPU FLUX pipeline takes
+  ~2-3 min per 512 px asset (~7 min at 1024), so a 17-sprite batch would take
+  ~40+ min of CPU time. Run `generate_assets.py --list tools/art/assets.txt`
+  (or filter the `carwash_*` lines), then copy the cutouts into
+  `games/carwash/assets/` with their `.import` files; no code changes needed.
