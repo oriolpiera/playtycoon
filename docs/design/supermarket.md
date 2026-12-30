@@ -49,7 +49,7 @@ serving the queue pays revenue.
   boxes (`carry/cap`) and market level (`LV x/2`).
 - **In-world purchase pads** (edge triggered through `PadZone`, one purchase per entry;
   hidden pads ignore foot traffic):
-  - `SHELF` at `(150, 710)` buys the next shelf for `shelf_costs[shelves]` while
+  - `SHELF` at `(600, 1240)` buys the next shelf for `shelf_costs[shelves]` while
     `shelves < max_shelves_cap()`. It is visible whenever the level's shelf cap has
     room (at the base cap it hides until `EXPAND` raises `max_shelves_cap()`).
   - `EXPAND` at `(410 + market_level * 88, 624)` buys the next market tier for

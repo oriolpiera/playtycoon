@@ -264,7 +264,7 @@ func cashier_cost() -> int:
 
 
 func pad_shelf_pos() -> Vector2:
-	return Vector2(150.0, 710.0)
+	return Vector2(600.0, 1240.0)
 
 
 ## Expansion pad sits on the next storefront bay footprint.
