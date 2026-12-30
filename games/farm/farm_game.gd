@@ -126,6 +126,7 @@ var player_root: Node2D
 var player_view: Node2D
 var joystick_view: Node2D
 var fx_layer: Node2D
+var screen_fx_layer: Node2D
 var ui_layer: CanvasLayer
 var time_label: Label
 var progress_label: Label
@@ -328,6 +329,10 @@ func _build_scene() -> void:
 
 	viewport_rect = _make_viewport_display()
 	add_child(viewport_rect)
+
+	screen_fx_layer = Node2D.new()
+	screen_fx_layer.z_index = 31
+	add_child(screen_fx_layer)
 
 	joystick_view = JoystickView.new()
 	joystick_view.z_index = 40
@@ -1258,7 +1263,7 @@ func _win() -> void:
 	elapsed_ms = maxi(1, Time.get_ticks_msec() - start_ms)
 	time_label.text = Ui.format_time(elapsed_ms)
 	AudioManager.play("win")
-	Juice.confetti(fx_layer)
+	Juice.confetti(screen_fx_layer)
 
 	var lines: Array = ["%d coins earned  -  %d chickens  -  Coop LV %d" % [earned, chickens, coop_level]]
 	if mode == "daily":
