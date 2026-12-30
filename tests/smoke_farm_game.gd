@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _test_daily_and_joystick()
 	await _test_wheat_to_feed()
 	await _test_eggs_and_customer_queue()
+	await _test_customer_advance_walk_reset()
 	await _test_signposts()
 	await _test_hire_helpers()
 	await _test_win_and_daily_save()
@@ -154,6 +155,15 @@ func _test_daily_and_joystick() -> void:
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
 	check(g.player_pos == Vector2(112.0, 440.0), "player clamped to playfield bounds")
+	# Facing: walking down shows the front sprite, walking up shows the back.
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "front", "walking down faces the camera")
+	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "back", "walking up shows the back")
+	check(ResourceLoader.exists("res://games/farm/assets/farmer_front.png"), "front farmer sprite exists")
+	check(ResourceLoader.exists("res://games/farm/assets/customer_a_back.png"), "back customer sprite exists")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
@@ -252,6 +262,35 @@ func _test_eggs_and_customer_queue() -> void:
 			break
 	check(g.stall_stock == 0, "player served all crated eggs")
 	check(g.eggs_sold == 4 and g.earned == earned_before + 30, "three more sales at 10 coins each")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_customer_advance_walk_reset() -> void:
+	print("== farm smoke: customer walk pose resets after advancing ==")
+	_practice_session(22224)
+	var g: Node = await _spawn(_tiny_level())
+	g._move_to(Vector2(560.0, 760.0))
+	g.stall_stock = 1
+	for _i in 4:
+		g._spawn_customer()
+	for _i in 40:
+		g._update_customers(0.1)
+	check(bool((g.queue[0] as Dictionary)["arrived"]), "front customer reaches slot 0")
+	var second: Dictionary = g.queue[1]
+	var second_view = second["view"]
+	g._serve_customer()
+	var saw_moving := false
+	for _i in 20:
+		g._update_customers(0.1)
+		if not bool(second["arrived"]):
+			saw_moving = true
+		if bool(second["arrived"]):
+			break
+	check(saw_moving, "second customer walks to the front slot")
+	check(bool(second["arrived"]) and (second["pos"] as Vector2) == Vector2(840.0, 1425.0), "second customer reaches slot 0")
+	check(absf(second_view.rotation) < 0.001, "advancing customer rotation resets on arrival")
+	check(second_view.scale.is_equal_approx(Vector2(0.95, 0.95)), "advancing customer scale resets on arrival")
 	g.queue_free()
 	await get_tree().process_frame
 

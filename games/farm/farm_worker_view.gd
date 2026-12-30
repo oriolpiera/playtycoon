@@ -12,6 +12,14 @@ const SKIN_BOTTOM := Color("#f2bd91")
 var kind := "farmer"
 var size := 118.0
 var variant := 0  # 0 player/classic blue, 1 farmhand green, 2 collector orange
+var facing := "front"  # "front" walking down/idle, "back" walking up
+
+
+func set_facing(value: String) -> void:
+	if facing == value:
+		return
+	facing = value
+	queue_redraw()
 
 
 func setup(p_kind: String, p_size: float, p_variant: int = 0) -> void:
@@ -37,7 +45,13 @@ func _draw() -> void:
 	var s := size
 	if kind == "farmer":
 		var key := "farmer"
-		if variant == 1:
+		if facing == "front":
+			key = "farmer_front"
+			if variant == 1:
+				key = "farmer_front_farmhand"
+			elif variant == 2:
+				key = "farmer_front_collector"
+		elif variant == 1:
 			key = "farmer_farmhand"
 		elif variant == 2:
 			key = "farmer_collector"
