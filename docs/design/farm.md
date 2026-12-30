@@ -314,6 +314,14 @@ pressing action buttons.
 - **Joystick**: floating virtual joystick (press anywhere below the HUD, knob clamped to
   110 px, 18% deadzone, `FarmJoystickView`). Walk speed 430 px/s, clamped to the grass
   playfield.
+- **Camera reveal**: the playfield renders through a 952x1180 `SubViewport` with a
+  smoothed 1.5x `Camera2D` following the player inside the playfield limits; the frame,
+  HUD pills and joystick stay fixed while world labels move with the camera, so walking
+  reveals the rest of the farm instead of showing it all at once.
+- **Reserved coop expansions**: unbuilt coop tiers are drawn as translucent outlined wing
+  footprints on the barn's right side with a `+` marker and `COOP n` label (like the
+  unbuilt pump/bay slots in Gas Station/Car Wash); each slot disappears when the wing is
+  bought and its wing art is built in place.
 - **Wheat field** (`FarmWorldView`): 3x3 plots, all ripe at start. Walking over a ripe
   plot harvests +1 wheat into the carry bag (capacity 4 shared with eggs); the plot
   regrows in 20 world ticks. Harvested wheat is the only source of feed.
