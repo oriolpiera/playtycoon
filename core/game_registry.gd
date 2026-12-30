@@ -19,6 +19,21 @@ const GAMES := {
 		"scene": "res://games/cafeteria/cafeteria_game.tscn",
 		"practice_difficulty": 3,
 	},
+	"carpentry": {
+		"title": "CARPENTRY TYCOON",
+		"scene": "res://games/carpentry/carpentry_game.tscn",
+		"practice_difficulty": 3,
+	},
+	"gasstation": {
+		"title": "GAS STATION TYCOON",
+		"scene": "res://games/gasstation/gasstation_game.tscn",
+		"practice_difficulty": 3,
+	},
+	"laundry": {
+		"title": "LAUNDRY TYCOON",
+		"scene": "res://games/laundry/laundry_game.tscn",
+		"practice_difficulty": 3,
+	},
 	"hotel": {
 		"title": "HOTEL TYCOON",
 		"scene": "res://games/hotel/hotel_game.tscn",

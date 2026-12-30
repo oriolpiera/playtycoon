@@ -513,20 +513,19 @@ func _test_alternating_streak() -> void:
 	SaveManager.data = SaveManager._default_data()
 	# Rotation history: 12-28 pizzeria, 12-29 farm (two-game), 12-30 farm
 	# (three-game), 12-31 cafeteria (four-game), then from 2027-01-01 the
-	# seven-game cycle (pizzeria on 01-01, cafeteria on 01-02, hotel on 01-03,
-	# carwash on 01-04, bakery on 01-05, supermarket on 01-06, farm on 01-07,
-	# pizzeria on 01-08, ...).
-	var farm_days := ["2026-12-29", "2026-12-30", "2027-01-07"]
+	# ten-game cycle (gasstation 01-01, farm 01-02, pizzeria 01-03, ...,
+	# farm 01-12, pizzeria 01-13, ...).
+	var farm_days := ["2026-12-29", "2026-12-30", "2027-01-02"]
 	for i in farm_days.size():
 		var rec := SaveManager.record_daily_win("farm", farm_days[i], {"time_ms": 1000})
 		check(int(rec["streak"]) == i + 1, "farm streak increments across scheduled appearances (%d)" % (i + 1))
-	check(SaveManager.current_streak("farm", "2027-01-07") == 3, "farm streak 3 after three appearances")
-	check(SaveManager.current_streak("farm", "2027-01-08") == 3, "streak stays alive on another game's day")
-	var piz_days := ["2026-12-28", "2027-01-01", "2027-01-08"]
+	check(SaveManager.current_streak("farm", "2027-01-02") == 3, "farm streak 3 after three appearances")
+	check(SaveManager.current_streak("farm", "2027-01-03") == 3, "streak stays alive on another game's day")
+	var piz_days := ["2026-12-28", "2027-01-03", "2027-01-13"]
 	for i in piz_days.size():
 		var rec := SaveManager.record_daily_win("pizzeria", piz_days[i], {"time_ms": 1000})
 		check(int(rec["streak"]) == i + 1, "pizzeria streak increments independently (%d)" % (i + 1))
-	check(SaveManager.current_streak("pizzeria", "2027-01-09") == 3, "pizzeria streak alive on cafeteria day")
-	check(SaveManager.current_streak("farm", "2027-01-15") == 0, "missed scheduled appearance expires streak")
-	var skipped := SaveManager.record_daily_win("farm", "2027-01-15", {"time_ms": 1000})
+	check(SaveManager.current_streak("pizzeria", "2027-01-14") == 3, "pizzeria streak alive on cafeteria day")
+	check(SaveManager.current_streak("farm", "2027-01-13") == 0, "missed scheduled appearance expires streak")
+	var skipped := SaveManager.record_daily_win("farm", "2027-01-22", {"time_ms": 1000})
 	check(int(skipped["streak"]) == 1, "streak resets after skipping a scheduled day")
