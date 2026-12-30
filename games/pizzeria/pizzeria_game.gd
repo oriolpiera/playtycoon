@@ -1163,7 +1163,7 @@ func _win() -> void:
 	AudioManager.play("win")
 	Juice.confetti(fx_layer)
 
-	var lines: Array = ["%d coins earned  -  %d ovens  -  Coop LV %d" % [earned, ovens, kitchen_level]]
+	var lines: Array = ["%d coins earned  -  %d ovens  -  Kitchen LV %d" % [earned, ovens, kitchen_level]]
 	if mode == "daily":
 		var rec := SaveManager.record_daily_win(GAME_ID, date_string, {
 			"time_ms": elapsed_ms,
