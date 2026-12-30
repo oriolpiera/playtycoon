@@ -22,6 +22,7 @@ func _ready() -> void:
 	await _test_tomatoes_to_sauce()
 	await _test_pizzas_and_customer_queue()
 	await _test_signposts()
+	await _test_carry_bonus()
 	await _test_hire_helpers()
 	await _test_win_and_daily_save()
 	await _test_practice_and_menu()
@@ -310,6 +311,37 @@ func _test_signposts() -> void:
 	g._interact()
 	check(g.ovens == 4 and g.money == 29, "unaffordable oven rejected")
 	check(g.oven_pad_label.text == "OVEN\n62", "pad shows the next price")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_carry_bonus() -> void:
+	print("== pizzeria smoke: carry bonus ==")
+	_practice_session(33334)
+	var g: Node = await _spawn(_tiny_level({"starting_money": 200, "kitchen_upgrade_tray": 1}))
+	for i in 4:
+		g._move_to(g.world_view.plot_center(i))
+		g._interact()
+	check(g.carry_tomatoes == 4 and g.carry_cap() == 4, "base carry cap is 4")
+	g._move_to(g.world_view.plot_center(4))
+	g._interact()
+	check(g.carry_tomatoes == 4 and int(g.plot_timers[4]) == 0, "fifth tomato blocked at the base cap")
+	g._move_to(Vector2(560.0, 760.0))
+	g._interact()
+	g._move_to(g.pad_kitchen_pos())
+	g._interact()
+	check(g.kitchen_level == 1 and g.carry_cap() == 5, "kitchen upgrade raises the carry cap")
+	g._move_to(g.world_view.plot_center(4))
+	g._interact()
+	check(g.carry_tomatoes == 5, "harvest allowed past the old cap after the upgrade")
+	# Pizza pickup at the old limit (4) with the upgraded bag.
+	g.carry_tomatoes = 0
+	g.carry_pizzas = 0
+	g.ready_pizzas = [0, 1, 2, 3, 4]
+	for slot in 5:
+		g._move_to(g.world_view.pass_center(slot))
+		g._interact()
+	check(g.carry_pizzas == 5, "pizza pickup fills the upgraded carry cap")
 	g.queue_free()
 	await get_tree().process_frame
 

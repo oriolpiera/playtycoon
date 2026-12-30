@@ -257,6 +257,11 @@ func carry_total() -> int:
 	return carry_tomatoes + carry_pizzas
 
 
+## Carry bag capacity: base 4 plus the kitchen upgrade carry bonus.
+func carry_cap() -> int:
+	return CARRY_CAP + kitchen_level * int(level["kitchen_upgrade_tray"])
+
+
 # --- scene / views ---------------------------------------------------------
 
 func _build_scene() -> void:
@@ -568,7 +573,7 @@ func _interact() -> void:
 		return
 	# 1. Harvest ripe tomato plots under the pizzaiolo.
 	for i in PLOT_COUNT:
-		if int(plot_timers[i]) == 0 and carry_total() < CARRY_CAP \
+		if int(plot_timers[i]) == 0 and carry_total() < carry_cap() \
 				and player_pos.distance_to(world_view.plot_center(i)) <= HARVEST_RADIUS:
 			plot_timers[i] = TOMATO_REGROW_TICKS
 			carry_tomatoes += 1
@@ -579,7 +584,7 @@ func _interact() -> void:
 	# 2. Pick cooked pizzas from the pass under the pizzaiolo.
 	var picked: Array = []
 	for slot_v in ready_pizzas:
-		if carry_total() >= CARRY_CAP:
+		if carry_total() >= carry_cap():
 			break
 		var slot := int(slot_v)
 		if player_pos.distance_to(world_view.pass_center(slot)) <= PICK_RADIUS:

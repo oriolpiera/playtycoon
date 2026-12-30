@@ -7,9 +7,10 @@ with a pizzeria skin and an explicit oven cooking timer.
 ## 1. Movement loop
 
 - **Tomato garden** (`PizzeriaWorldView`): 3x3 plots, all ripe at start. Walking over a
-  ripe plot harvests +1 tomato into the carry bag (capacity 4 shared with pizzas); the
-  plot regrows in 20 world ticks. Tomatoes are the only source of sauce, so the run never
-  deadlocks (it always ends at the goal).
+  ripe plot harvests +1 tomato into the carry bag (capacity `4 + kitchen_level *
+  kitchen_upgrade_tray`, shared with pizzas); the plot regrows in 20 world ticks.
+  Tomatoes are the only source of sauce, so the run never deadlocks (it always ends at
+  the goal).
 - **Prep table**: walking to the table converts all carried tomatoes into sauce
   (`sauce += tomatoes`).
 - **Ovens & pass**: ovens bake using the level's `bake_ticks` timer; each bake consumes 1
@@ -24,8 +25,9 @@ with a pizzeria skin and an explicit oven cooking timer.
   - `OVEN` pad at `(150, 742)` by the oven wall buys the next oven for
     `oven_costs[ovens]`, hidden while the kitchen is full;
   - `KITCHEN` pad at `(410 + kitchen_level * 88, 624)` buys the next kitchen tier for
-    `kitchen_upgrade_costs[kitchen_level]`: +2 ovens, +2 pass slots, +2 tray capacity and
-    the kitchen bay art where the pad was; hidden when maxed;
+    `kitchen_upgrade_costs[kitchen_level]`: +2 ovens, +2 pass slots, +2 carry capacity
+    (and +2 tray capacity in the pure economy layer) plus the kitchen bay art where the
+    pad was; hidden when maxed;
   - `GARDENER` pad at `(606, 1090)` (`gardener_cost`) hires the worker that harvests ripe
     tomatoes into a 4-item carry and drops them at the prep table point;
   - `RUNNER` pad at `(900, 960)` (`round5(gardener_cost * 1.4)`) hires the worker that
