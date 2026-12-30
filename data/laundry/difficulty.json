@@ -1,0 +1,6 @@
+{
+  "max_difficulty": 6,
+  "daily_difficulty": 4,
+  "tick_ms": 100,
+  "difficulties": []
+}
