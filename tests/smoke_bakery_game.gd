@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/bakery/bakery_generator.gd")
 const WorldView := preload("res://games/bakery/bakery_world_view.gd")
+const Art := preload("res://games/bakery/bakery_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -18,9 +19,11 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
 	await _test_dough_proof_bake_chain()
 	await _test_full_dough_bag_swap()
 	await _test_display_and_selling()
+	await _test_customer_advance_walk_reset()
 	await _test_pads()
 	await _test_hire_helpers()
 	await _test_helper_retarget_and_carry()
@@ -130,6 +133,19 @@ func _test_daily_and_joystick() -> void:
 	check(g.carry_cap() == int(g.level["carry_capacity"]), "base carry cap")
 	check(g.display_capacity() == int(g.level["display_capacity"]), "base display capacity")
 	check(g.proof_views.size() == g.proof_slots and g.oven_views.size() == g.ovens, "proof and oven views built")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the world while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1180), "playfield renders through a viewport camera")
+	check(g.world_ui != null and g.world_ui.get_parent() == g.world_viewport, "world labels live inside the camera viewport")
+	check(g.hud_view != null and g.hud_view.get_parent() == g.ui_layer, "HUD pills live on the fixed UI layer")
+	check(g.screen_fx_layer != null and g.screen_fx_layer.get_parent() == g, "screen-space FX layer stays outside the camera")
+	check(g.world_view.max_bakery_levels == g.bakery_upgrade_count(), "future bakery bay slots are tracked for reserved outlines")
+	check(g.world_view.max_ovens == g.max_ovens_cap() and g.world_view.max_proof_slots == g.max_proof_cap(), "future oven and proof slots are tracked")
+	check(Art.use_art, "sprite loader use_art defaults on")
+	Art.use_art = false
+	Art.clear_cache()
+	check(Art.texture("bakery_baker_front") == null, "use_art false forces the vector fallback")
+	Art.use_art = true
+	Art.clear_cache()
 	check(g.next_oven_cost() == int((g.level["oven_costs"] as Array)[g.ovens]), "next oven cost from table")
 	check(g.next_proof_cost() == int((g.level["proof_costs"] as Array)[g.proof_slots]), "next proof cost from table")
 	check(g.oven_pad_label.visible and g.oven_pad_label.text == "OVEN\n%d" % g.next_oven_cost(), "oven pad label")
@@ -140,7 +156,10 @@ func _test_daily_and_joystick() -> void:
 	check(g.cashier_pad_label.visible and g.cashier_pad_label.text == "CASHIER\n%d" % g.cashier_cost(), "cashier pad label")
 	check(g.world_view.pads.size() == 6, "six purchase pads drawn in the world")
 	check(g.pad_oven_pos() != g.pad_proof_pos() and g.pad_baker_pos() != g.pad_packer_pos(), "pads sit at different spots")
+	var proof_rows := maxi(1, int(ceil(float(maxi(g.proof_slots, g.max_proof_cap())) / float(WorldView.PROOF_COLS))))
+	var proof_rack_bottom := WorldView.PROOF_ORIGIN.y - 48.0 + float(proof_rows) * WorldView.PROOF_STEP.y + 22.0
 	check(g.pad_proof_pos().y > WorldView.PROOF_ORIGIN.y and g.pad_proof_pos().y < WorldView.PROOF_ORIGIN.y + 260.0, "PROOF pad sits just under the proofing rack")
+	check(g.pad_proof_pos().y - 37.0 > proof_rack_bottom, "PROOF pad sits below the full reserved proof rack")
 	check(g.coins_label.text == "30" and g.dough_label.text == str(g.dough), "HUD labels")
 	check(g.proof_label.text == "PROOF 0/%d" % g.proof_slots, "proof HUD label")
 	check(g.counter_label.text == "BASKETS 0  QUEUE 0", "counter label")
@@ -164,10 +183,77 @@ func _test_daily_and_joystick() -> void:
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
 	check(g.player_pos == Vector2(112.0, 440.0), "player clamped to playfield bounds")
+	# Facing: walking down shows the front view, walking up shows the back;
+	# horizontal movement keeps the current facing.
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "front", "walking down faces the camera")
+	g._joystick_drag(Vector2(540.0 + 110.0, 1300.0))
+	g._move_player(0.05)
+	check(g.player_view.facing == "front", "horizontal movement keeps the current facing")
+	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "back", "walking up shows the back")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== bakery smoke: camera follows player at bakery edges ==")
+	_practice_session(55555)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(Vector2(112.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_player_in_view(g, center_tl, bounds, zoom, "top-left")
+	_check_carry_badge_in_view(g, center_tl, bounds, zoom, "top-left")
+	g._move_to(Vector2(968.0, 1530.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the bakery")
+	_check_player_in_view(g, center_br, bounds, zoom, "bottom-right")
+	_check_carry_badge_in_view(g, center_br, bounds, zoom, "bottom-right")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_carry_badge_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	var pos: Vector2 = g.carry_label.position
+	var size: Vector2 = g.carry_label.size
+	var left := (pos.x - center.x) * zoom + bounds.x * 0.5
+	var top := (pos.y - center.y) * zoom + bounds.y * 0.5
+	var right := (pos.x + size.x - center.x) * zoom + bounds.x * 0.5
+	var bottom := (pos.y + size.y - center.y) * zoom + bounds.y * 0.5
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"carry badge fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
+
+
+func _check_player_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	# Conservative bounds covering both the vector baker (tall toque, brim) and
+	# the target sprite box at the player's 114 px setup size.
+	var half_w := 45.0
+	var top_extent := 88.0
+	var bottom_extent := 61.0
+	var left_world: Vector2 = g.player_pos + Vector2(-half_w, 0.0)
+	var right_world: Vector2 = g.player_pos + Vector2(half_w, 0.0)
+	var top_world: Vector2 = g.player_pos + Vector2(0.0, -top_extent)
+	var bottom_world: Vector2 = g.player_pos + Vector2(0.0, bottom_extent)
+	var left := (left_world.x - center.x) * zoom + bounds.x * 0.5
+	var right := (right_world.x - center.x) * zoom + bounds.x * 0.5
+	var top := (top_world.y - center.y) * zoom + bounds.y * 0.5
+	var bottom := (bottom_world.y - center.y) * zoom + bounds.y * 0.5
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"player fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
 
 
 func _test_dough_proof_bake_chain() -> void:
@@ -322,16 +408,50 @@ func _test_display_and_selling() -> void:
 	await get_tree().process_frame
 
 
+func _test_customer_advance_walk_reset() -> void:
+	print("== bakery smoke: customer walk pose resets after advancing ==")
+	_practice_session(22224)
+	var g: Node = await _spawn(_tiny_level())
+	g._move_to(Vector2(400.0, 1200.0))
+	g.display_stock = 4
+	for _i in 4:
+		g._spawn_customer()
+	for _i in 40:
+		g._update_customers(0.1)
+	check(bool((g.queue[0] as Dictionary)["arrived"]), "front customer reaches slot 0")
+	var second: Dictionary = g.queue[1]
+	var second_view = second["view"]
+	g._serve_customer()
+	var saw_moving := false
+	for _i in 20:
+		g._update_customers(0.1)
+		if not bool(second["arrived"]):
+			saw_moving = true
+		if bool(second["arrived"]):
+			break
+	check(saw_moving, "second customer walks to the front slot")
+	check(bool(second["arrived"]) and (second["pos"] as Vector2) == Vector2(840.0, 1425.0), "second customer reaches slot 0")
+	check(absf(second_view.rotation) < 0.001, "advancing customer rotation resets on arrival")
+	check(second_view.scale.is_equal_approx(Vector2(0.95, 0.95)), "advancing customer scale resets on arrival")
+	g.queue_free()
+	await get_tree().process_frame
+
+
 func _test_pads() -> void:
 	print("== bakery smoke: purchase pads and upgrades ==")
 	_practice_session(33333)
 	var g: Node = await _spawn(_tiny_level({"starting_money": 500, "goal_coins": 10000}))
 	check(g.money == 500 and g.ovens == 1 and g.proof_slots == 3, "initial tiny state")
+	check(g.world_view.max_bakery_levels == 2 and g.world_view.reserved_bay_count() == 2, "two unbuilt bakery bay footprints")
+	check(g.world_view.max_ovens == g.max_ovens_cap() and g.world_view.reserved_oven_count() == g.max_ovens_cap() - g.ovens, "unbuilt oven footprints")
+	check(g.world_view.max_proof_slots == g.max_proof_cap() and g.world_view.reserved_proof_count() == g.max_proof_cap() - g.proof_slots, "unbuilt proof tray footprints")
+	var proof_pad_base: Vector2 = g.pad_proof_pos()
 	# OVEN pad.
 	g._move_to(g.pad_oven_pos())
 	g._interact()
 	check(g.ovens == 2 and g.money == 468 and g.ovens_bought == 1, "second oven bought at the pad")
 	check(g.oven_views.size() == 2, "oven view added")
+	check(g.world_view.reserved_oven_count() == g.max_ovens_cap() - g.ovens, "bought oven footprint disappears")
 	check(g.oven_pad_label.visible and g.oven_pad_label.text == "OVEN\n40", "oven pad shows next price")
 	g._interact()
 	check(g.ovens == 2 and g.money == 468, "no repeat purchase while lingering in the zone")
@@ -346,6 +466,7 @@ func _test_pads() -> void:
 	g._interact()
 	check(g.ovens == 3 and g.money == 428 and g.ovens_bought == 2, "base oven cap blocks purchase")
 	check(not g.oven_pad_label.visible, "oven pad hides at current cap")
+	check(g.world_view.reserved_oven_count() == 0, "all base oven footprints built")
 	# PROOF pad.
 	g._move_to(Vector2(500.0, 1200.0))
 	g._interact()
@@ -354,6 +475,7 @@ func _test_pads() -> void:
 	check(g.proof_slots == 4 and g.money == 388 and g.proof_bought == 1, "fourth proof tray bought at the pad")
 	check(g.proof_views.size() == 4 and g.proof_timers.size() == 4, "proof tray view and timer added")
 	check(not g.proof_pad_label.visible, "proof pad hides at base cap")
+	check(g.world_view.reserved_proof_count() == g.max_proof_cap() - g.proof_slots, "bought proof tray footprint disappears")
 	g._interact()
 	check(g.proof_slots == 4 and g.money == 388, "no repeat proof purchase while lingering")
 	# UPGRADE pad.
@@ -365,6 +487,10 @@ func _test_pads() -> void:
 	check(g.bakery_level == 1 and g.money == 368, "first bakery upgrade bought")
 	check(g.max_ovens_cap() == 4 and g.max_proof_cap() == 5, "upgrade raises oven and proof caps")
 	check(g.display_capacity() == 3 and g.carry_cap() == 3, "upgrade raises display and carry")
+	check(g.world_view.reserved_bay_count() == 1, "first bakery bay footprint disappears after upgrade")
+	check(g.world_view.max_ovens == g.max_ovens_cap() and g.world_view.max_proof_slots == g.max_proof_cap(), "upgrade reveals expanded future slots")
+	check(g.world_view.reserved_oven_count() == g.max_ovens_cap() - g.ovens and g.world_view.reserved_proof_count() == g.max_proof_cap() - g.proof_slots, "reserved oven/proof slots follow raised caps")
+	check(g.pad_proof_pos().y > proof_pad_base.y, "PROOF pad follows the expanded reserved rack after upgrade")
 	check(g.pad_upgrade_pos() != upgrade_before, "upgrade pad moves to next bay footprint")
 	check(g.oven_pad_label.visible and g.proof_pad_label.visible, "oven/proof pads return after expansion")
 	check(g.world_view.pads.size() == 6, "six pads after upgrade")
@@ -376,6 +502,7 @@ func _test_pads() -> void:
 	g._interact()
 	check(g.bakery_level == 2 and g.money == 338, "second bakery upgrade bought")
 	check(g.display_capacity() == 4 and g.carry_cap() == 4, "second upgrade caps")
+	check(g.world_view.reserved_bay_count() == 0, "second bakery bay footprint disappears after max upgrade")
 	check(not g.upgrade_pad_label.visible, "upgrade pad hides when maxed")
 	check(g.world_view.pads.size() == 5, "five pads after maxing expansion")
 	# Buy one more oven and proof slot at the raised caps.
@@ -384,13 +511,15 @@ func _test_pads() -> void:
 	g._move_to(g.pad_oven_pos())
 	g._interact()
 	check(g.ovens == 4 and g.money == 338 - 49 and g.oven_views.size() == 4, "fourth oven bought after upgrade")
+	check(g.world_view.reserved_oven_count() == g.max_ovens_cap() - g.ovens, "reserved oven footprints track raised caps")
 	g._move_to(Vector2(500.0, 1200.0))
 	g._interact()
 	var proof_pad_before: Vector2 = g.pad_proof_pos()
 	g._move_to(proof_pad_before)
 	g._interact()
 	check(g.proof_slots == 5 and g.money == 338 - 49 - 49 and g.proof_views.size() == 5, "fifth proof tray bought after upgrade")
-	check(g.pad_proof_pos().y > proof_pad_before.y, "PROOF pad moves down with the expanded rack")
+	check(g.world_view.reserved_proof_count() == g.max_proof_cap() - g.proof_slots, "reserved proof footprints track raised caps")
+	check(g.pad_proof_pos() == proof_pad_before, "PROOF pad stays below the full rack when a tray is added")
 	g.queue_free()
 	await get_tree().process_frame
 
@@ -624,6 +753,7 @@ func _test_win_and_daily_save() -> void:
 			break
 	check(g.finished, "win when a customer buys and earned reaches goal")
 	check(g.bread_sold == 1 and g.earned == 10, "one sale reached the goal")
+	check(g.screen_fx_layer.get_child_count() > 0, "win confetti plays on the fixed screen-space layer")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
 	var q_before: int = g.queue.size()
 	g._world_tick()

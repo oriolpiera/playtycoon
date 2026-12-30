@@ -7,11 +7,9 @@ extends Node2D
 ## counter with queue, purchase pads and HUD stat pills.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/laundry/laundry_art.gd")
 
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const SOAP_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const LEVEL_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const FACADE_RECT := Rect2(88.0, 404.0, 252.0, 246.0)
 const BASKET_POSITIONS := [
 	Vector2(450.0, 475.0), Vector2(590.0, 475.0), Vector2(730.0, 475.0),
@@ -30,6 +28,7 @@ const COUNTER_CENTER := Vector2(750.0, 1395.0)
 const PAD_SIZE := Vector2(140.0, 74.0)
 
 var laundry_level := 0
+var max_laundry_levels := 0
 var washers := 1
 var dryers := 2
 var washer_states: Array = []
@@ -41,18 +40,25 @@ var pads: Array = []
 var _pads_sig := ""
 
 
-func configure(p_laundry_level: int, p_washers: int, p_dryers: int) -> void:
+func configure(p_laundry_level: int, p_washers: int, p_dryers: int, p_max_laundry_levels: int = 0) -> void:
 	laundry_level = maxi(0, p_laundry_level)
+	max_laundry_levels = maxi(p_max_laundry_levels, laundry_level)
 	washers = maxi(1, p_washers)
 	dryers = maxi(1, p_dryers)
 	queue_redraw()
 
 
-func set_laundry(p_laundry_level: int, p_washers: int, p_dryers: int) -> void:
+func set_laundry(p_laundry_level: int, p_washers: int, p_dryers: int, p_max_laundry_levels: int = 0) -> void:
 	laundry_level = maxi(0, p_laundry_level)
+	max_laundry_levels = maxi(p_max_laundry_levels, laundry_level)
 	washers = maxi(1, p_washers)
 	dryers = maxi(1, p_dryers)
 	queue_redraw()
+
+
+## Remaining facade bay footprints that have not been built yet.
+func reserved_bay_slots() -> int:
+	return maxi(0, max_laundry_levels - laundry_level)
 
 
 func set_washer_states(states: Array) -> void:
@@ -136,32 +142,29 @@ func _draw() -> void:
 	_draw_fold_table()
 	_draw_counter()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
 
 func _draw_playfield() -> void:
-	var rect := PLAY_RECT
-	var radius := 40.0
-	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
-	Style.gradient_round_rect(self, rect, radius, Color("#eaf4f7"), Color("#b9d5dd"), 8)
-	# Fresh aqua checker tiles inset from the rounded border.
+	# Overscan the floor past the playfield so the zoomed camera can include the
+	# whole worker near the edges without showing empty space.
+	var outer := PLAY_RECT.grow(80.0)
+	Style.gradient_round_rect(self, outer, 56.0, Color("#eaf4f7"), Color("#b9d5dd"), 8)
+	# Fresh aqua checker tiles across the overscanned floor.
 	var tile := 78.0
-	for row in 15:
-		for col in 12:
+	for row in 17:
+		for col in 14:
 			if (row + col) % 2 == 0:
 				continue
-			var tx := rect.position.x + 18.0 + float(col) * tile
-			var ty := rect.position.y + 18.0 + float(row) * tile
-			if tx + tile > rect.end.x - 18.0 or ty + tile > rect.end.y - 18.0:
+			var tx := outer.position.x + 18.0 + float(col) * tile
+			var ty := outer.position.y + 18.0 + float(row) * tile
+			if tx + tile > outer.end.x - 18.0 or ty + tile > outer.end.y - 18.0:
 				continue
 			draw_rect(Rect2(tx, ty, tile, tile), Color(0.16, 0.45, 0.55, 0.10))
 	Style.fill_ellipse(self, Vector2(300.0, 730.0), Vector2(250.0, 150.0), Color(1.0, 1.0, 0.94, 0.16), 36)
 	Style.fill_ellipse(self, Vector2(800.0, 1050.0), Vector2(240.0, 150.0), Color(0.95, 0.99, 1.0, 0.12), 36)
 	Style.fill_ellipse(self, Vector2(520.0, 1410.0), Vector2(260.0, 120.0), Color(0.85, 0.96, 1.0, 0.16), 36)
-	Style.outline_round_rect(self, rect, radius, Style.OUTLINE_DEEP, 6.0, 8)
-	Style.outline_round_rect(self, rect.grow(-8.0), radius - 7.0, Color(1, 1, 1, 0.24), 3.0, 8)
 
 
 func _draw_decor() -> void:
@@ -191,6 +194,10 @@ func _draw_plant(center: Vector2, scale_f: float) -> void:
 	var s := scale_f
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, center + Vector2(0.0, 24.0 * s), Vector2(26.0 * s, 8.0 * s), Color(0.15, 0.08, 0.04, 0.28))
+	var plant_art := Art.texture("laundry_plant")
+	if plant_art != null:
+		Art.draw_bottom_centered(self, plant_art, center + Vector2(0.0, 26.0 * s), 100.0 * s)
+		return
 	var pot := Rect2(center.x - 18.0 * s, center.y - 2.0 * s, 36.0 * s, 28.0 * s)
 	Style.gradient_round_rect(self, pot, 8.0, Color("#c0714c"), Color("#8e442c"), 4)
 	for i in 3:
@@ -203,6 +210,10 @@ func _draw_plant(center: Vector2, scale_f: float) -> void:
 func _draw_mop_bucket(center: Vector2) -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, center + Vector2(0.0, 26.0), Vector2(36.0, 9.0), Color(0.15, 0.08, 0.04, 0.24))
+	var mop_art := Art.texture("laundry_mop_bucket")
+	if mop_art != null:
+		Art.draw_bottom_centered(self, mop_art, center + Vector2(0.0, 26.0), 96.0)
+		return
 	var bucket := Rect2(center.x - 26.0, center.y - 18.0, 52.0, 44.0)
 	Style.gradient_round_rect(self, bucket.grow(3.0), 8.0, outline, outline, 4)
 	Style.gradient_round_rect(self, bucket, 8.0, Color("#6fb8d8"), Color("#3578a8"), 4)
@@ -218,6 +229,20 @@ func _draw_facade() -> void:
 	var r := FACADE_RECT
 	var cx := r.position.x + r.size.x * 0.5
 	Style.fill_ellipse(self, Vector2(cx, r.end.y + 8.0), Vector2(r.size.x * 0.5, 16.0), Color(0.05, 0.05, 0.15, 0.26))
+	# Reserved footprints for facade bays that have not been built yet.
+	for k in range(laundry_level + 1, max_laundry_levels + 1):
+		_draw_facade_bay_slot(k)
+	var facade_art := Art.texture("laundry_facade")
+	if facade_art != null:
+		var bay_art := Art.texture("laundry_facade_bay")
+		for k in range(1, laundry_level + 1):
+			var wx := 360.0 + float(k - 1) * 88.0
+			if bay_art != null:
+				Art.draw_bottom_centered(self, bay_art, Vector2(wx + 46.0, 650.0), 205.0)
+			else:
+				_draw_facade_bay(wx, k)
+		Art.draw_bottom_centered(self, facade_art, Vector2(214.0, 650.0), 302.0)
+		return
 	# Side bays added by each laundry expansion level.
 	for k in range(1, laundry_level + 1):
 		_draw_facade_bay(360.0 + float(k - 1) * 88.0, k)
@@ -285,6 +310,31 @@ func _draw_facade() -> void:
 	draw_line(Vector2(242.0, 590.0), Vector2(298.0, 590.0), outline, 3.0, true)
 
 
+## Reserved footprint for a facade bay that has not been built yet.
+func _draw_facade_bay_slot(k: int) -> void:
+	var wx := 360.0 + float(k - 1) * 88.0
+	var slot := Rect2(wx + 2.0, 488.0, 96.0, 160.0)
+	Style.gradient_round_rect(self, slot, 18.0, Color(0.85, 0.94, 0.98, 0.10), Color(0.62, 0.78, 0.86, 0.07), 6)
+	Style.outline_round_rect(self, slot, 18.0, Color(0.85, 0.96, 1.0, 0.46), 3.5, 8)
+	var cx := slot.position.x + slot.size.x * 0.5
+	var plus_c := Vector2(cx, slot.position.y + 26.0)
+	draw_circle(plus_c, 19.0, Color(0.10, 0.18, 0.24, 0.26))
+	draw_circle(plus_c, 16.0, Color(0.85, 0.96, 1.0, 0.22))
+	draw_line(plus_c + Vector2(-8.0, 0.0), plus_c + Vector2(8.0, 0.0), Color(1, 1, 1, 0.58), 3.5, true)
+	draw_line(plus_c + Vector2(0.0, -8.0), plus_c + Vector2(0.0, 8.0), Color(1, 1, 1, 0.58), 3.5, true)
+	_text_centered("BAY %d" % k, Vector2(cx, slot.position.y + slot.size.y - 10.0), 18, Color(0.90, 0.97, 1.0, 0.66))
+
+
+func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(baseline_center.x - width * 0.5, baseline_center.y)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.03, 0.05, 0.14, 0.75))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
 func _draw_facade_bay(wx: float, k: int) -> void:
 	var outline := Style.OUTLINE_DEEP
 	var side := PackedVector2Array([
@@ -336,18 +386,23 @@ func _draw_dropoff() -> void:
 func _draw_basket(c: Vector2, ready: bool, progress: float) -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, c + Vector2(0.0, 30.0), Vector2(44.0, 11.0), Color(0.12, 0.10, 0.05, 0.24))
-	# Wicker basket body.
-	var body := Rect2(c.x - 40.0, c.y - 2.0, 80.0, 36.0)
-	Style.gradient_round_rect(self, body.grow(3.0), 10.0, outline, outline, 4)
-	Style.gradient_round_rect(self, body, 10.0, Color("#e8c58c") if ready else Color("#b9ad98"), Color("#b98a56") if ready else Color("#8d8172"), 4)
-	for i in 4:
-		var lx := body.position.x + 10.0 + float(i) * 20.0
-		draw_line(Vector2(lx, body.position.y + 4.0), Vector2(lx, body.end.y - 4.0), Color(0.35, 0.22, 0.10, 0.30), 2.5, true)
-	draw_line(Vector2(body.position.x + 4.0, c.y + 12.0), Vector2(body.end.x - 4.0, c.y + 12.0), Color(0.35, 0.22, 0.10, 0.26), 2.5, true)
-	# Rim.
-	var rim := Rect2(c.x - 44.0, c.y - 8.0, 88.0, 12.0)
-	Style.gradient_round_rect(self, rim.grow(2.5), 6.0, outline, outline, 4)
-	Style.gradient_round_rect(self, rim, 6.0, Color("#f2d9a8") if ready else Color("#c9bfae"), Color("#c99a60") if ready else Color("#9d9180"), 4)
+	var basket_art := Art.texture("laundry_basket")
+	if basket_art != null:
+		var mod := Color(1, 1, 1, 1) if ready else Color(0.76, 0.80, 0.84, 1.0)
+		Art.draw_bottom_centered(self, basket_art, c + Vector2(0.0, 36.0), 96.0, mod)
+	else:
+		# Wicker basket body.
+		var body := Rect2(c.x - 40.0, c.y - 2.0, 80.0, 36.0)
+		Style.gradient_round_rect(self, body.grow(3.0), 10.0, outline, outline, 4)
+		Style.gradient_round_rect(self, body, 10.0, Color("#e8c58c") if ready else Color("#b9ad98"), Color("#b98a56") if ready else Color("#8d8172"), 4)
+		for i in 4:
+			var lx := body.position.x + 10.0 + float(i) * 20.0
+			draw_line(Vector2(lx, body.position.y + 4.0), Vector2(lx, body.end.y - 4.0), Color(0.35, 0.22, 0.10, 0.30), 2.5, true)
+		draw_line(Vector2(body.position.x + 4.0, c.y + 12.0), Vector2(body.end.x - 4.0, c.y + 12.0), Color(0.35, 0.22, 0.10, 0.26), 2.5, true)
+		# Rim.
+		var rim := Rect2(c.x - 44.0, c.y - 8.0, 88.0, 12.0)
+		Style.gradient_round_rect(self, rim.grow(2.5), 6.0, outline, outline, 4)
+		Style.gradient_round_rect(self, rim, 6.0, Color("#f2d9a8") if ready else Color("#c9bfae"), Color("#c99a60") if ready else Color("#9d9180"), 4)
 	if ready:
 		# Dirty laundry pile ready to collect.
 		for j in 3:
@@ -377,6 +432,10 @@ func _draw_soap_stock() -> void:
 	var c := SOAP_STOCK_POINT
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, c + Vector2(0.0, 48.0), Vector2(58.0, 14.0), Color(0.15, 0.08, 0.04, 0.24))
+	var shelf_art := Art.texture("laundry_soap_shelf")
+	if shelf_art != null:
+		Art.draw_bottom_centered(self, shelf_art, c + Vector2(0.0, 48.0), 152.0)
+		return
 	# Shelf frame.
 	for px in [-46.0, 42.0]:
 		var leg := Rect2(c.x + px, c.y - 26.0, 8.0, 72.0)
@@ -404,15 +463,21 @@ func _draw_soap_stock() -> void:
 
 # --- washer bank -----------------------------------------------------------
 
+func _draw_machine_slot(c: Vector2, slot_size: Vector2, color: Color, label: String) -> void:
+	var r := Rect2(c.x - slot_size.x * 0.5, c.y - slot_size.y * 0.5, slot_size.x, slot_size.y)
+	Style.gradient_round_rect(self, r, 14.0, Color(color.r, color.g, color.b, 0.10), Color(color.r, color.g, color.b, 0.07), 6)
+	Style.outline_round_rect(self, r, 14.0, Color(color.r, color.g, color.b, 0.44), 3.0, 6)
+	var plus_c := Vector2(c.x, r.position.y + 17.0)
+	draw_circle(plus_c, 11.0, Color(color.r, color.g, color.b, 0.18))
+	draw_line(plus_c + Vector2(-6.0, 0.0), plus_c + Vector2(6.0, 0.0), Color(color.r, color.g, color.b, 0.78), 2.8, true)
+	draw_line(plus_c + Vector2(0.0, -6.0), plus_c + Vector2(0.0, 6.0), Color(color.r, color.g, color.b, 0.78), 2.8, true)
+	_text_centered(label, Vector2(c.x, r.end.y - 7.0), 13, Color(color.r, color.g, color.b, 0.80))
+
+
 func _draw_washers() -> void:
-	# Soft footprints under unbuilt washer anchors hint where more can go.
+	# Reserved footprints with a + marker and label for unbuilt washer slots.
 	for i in range(washers, unlocked_washer_slots()):
-		var c := washer_center(i)
-		var r := Rect2(c.x - 44.0, c.y - 32.0, 88.0, 66.0)
-		Style.gradient_round_rect(self, r, 14.0, Color(0.20, 0.35, 0.45, 0.10), Color(0.15, 0.28, 0.38, 0.08), 6)
-		Style.outline_round_rect(self, r, 14.0, Color(0.20, 0.35, 0.45, 0.24), 3.0, 6)
-		draw_line(c + Vector2(-16.0, 0.0), c + Vector2(16.0, 0.0), Color(0.20, 0.35, 0.45, 0.24), 4.0, true)
-		draw_line(c + Vector2(0.0, -16.0), c + Vector2(0.0, 16.0), Color(0.20, 0.35, 0.45, 0.24), 4.0, true)
+		_draw_machine_slot(washer_center(i), Vector2(88.0, 66.0), Color(0.20, 0.42, 0.55), "WASHER %d" % (i + 1))
 	for i in washers:
 		var c := washer_center(i)
 		var info: Dictionary = {}
@@ -426,6 +491,11 @@ func _draw_washers() -> void:
 func _draw_washer(c: Vector2, state: String, progress: float, idx: int) -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, c + Vector2(0.0, 36.0), Vector2(46.0, 9.0), Color(0.05, 0.10, 0.15, 0.26))
+	var washer_art := Art.texture("laundry_washer")
+	if washer_art != null:
+		Art.draw_centered(self, washer_art, c, 104.0, Color(1, 1, 1, 1) if state != "empty" else Color(0.86, 0.90, 0.94, 1.0))
+		_draw_washer_badges(c, state, progress)
+		return
 	var body := Rect2(c.x - 44.0, c.y - 32.0, 88.0, 66.0)
 	Style.gradient_round_rect(self, body.grow(3.0), 13.0, outline, outline, 6)
 	Style.gradient_round_rect(self, body, 12.0, Color("#f4fbff"), Color("#b8d6e8"), 6)
@@ -464,6 +534,11 @@ func _draw_washer(c: Vector2, state: String, progress: float, idx: int) -> void:
 		draw_colored_polygon(PackedVector2Array([drop + Vector2(-4.5, -1.0), drop + Vector2(0.0, -9.0), drop + Vector2(4.5, -1.0)]), Color("#3f9fe0"))
 	else:
 		draw_circle(door_c + Vector2(-6.0, -6.0), 4.5, Color(1, 1, 1, 0.18))
+	_draw_washer_badges(c, state, progress)
+
+
+func _draw_washer_badges(c: Vector2, state: String, progress: float) -> void:
+	var outline := Style.OUTLINE_DEEP
 	# Progress bar under the machine while washing.
 	if state == "washing":
 		var bar := Rect2(c.x - 34.0, c.y + 38.0, 68.0, 7.0)
@@ -485,12 +560,7 @@ func _draw_washer(c: Vector2, state: String, progress: float, idx: int) -> void:
 
 func _draw_dryers() -> void:
 	for i in range(dryers, mini(dryers + 2, DRYER_MAX_SLOTS)):
-		var c := dryer_center(i)
-		var r := Rect2(c.x - 50.0, c.y - 38.0, 100.0, 78.0)
-		Style.gradient_round_rect(self, r, 16.0, Color(0.40, 0.26, 0.10, 0.10), Color(0.30, 0.18, 0.06, 0.08), 6)
-		Style.outline_round_rect(self, r, 16.0, Color(0.40, 0.26, 0.10, 0.26), 3.0, 6)
-		draw_line(c + Vector2(-18.0, 0.0), c + Vector2(18.0, 0.0), Color(0.40, 0.26, 0.10, 0.26), 4.0, true)
-		draw_line(c + Vector2(0.0, -18.0), c + Vector2(0.0, 18.0), Color(0.40, 0.26, 0.10, 0.26), 4.0, true)
+		_draw_machine_slot(dryer_center(i), Vector2(100.0, 78.0), Color(0.48, 0.32, 0.14), "DRYER %d" % (i + 1))
 	for i in dryers:
 		var c := dryer_center(i)
 		var info: Dictionary = {}
@@ -504,6 +574,11 @@ func _draw_dryers() -> void:
 func _draw_dryer(c: Vector2, state: String, progress: float, idx: int) -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, c + Vector2(0.0, 44.0), Vector2(54.0, 10.0), Color(0.10, 0.06, 0.02, 0.26))
+	var dryer_art := Art.texture("laundry_dryer")
+	if dryer_art != null:
+		Art.draw_centered(self, dryer_art, c, 112.0, Color(1, 1, 1, 1) if state != "empty" else Color(0.86, 0.90, 0.94, 1.0))
+		_draw_dryer_badges(c, state, progress)
+		return
 	var body := Rect2(c.x - 50.0, c.y - 38.0, 100.0, 78.0)
 	Style.gradient_round_rect(self, body.grow(3.0), 15.0, outline, outline, 6)
 	Style.gradient_round_rect(self, body, 14.0, Color("#fff3df"), Color("#e8c9a0"), 6)
@@ -541,6 +616,11 @@ func _draw_dryer(c: Vector2, state: String, progress: float, idx: int) -> void:
 			draw_rect(r2, Color("#3f9fe0") if layer == 0 else Color("#7fb8e0"))
 	else:
 		draw_circle(door_c + Vector2(-7.0, -7.0), 5.0, Color(1, 1, 1, 0.16))
+	_draw_dryer_badges(c, state, progress)
+
+
+func _draw_dryer_badges(c: Vector2, state: String, progress: float) -> void:
+	var outline := Style.OUTLINE_DEEP
 	if state == "drying":
 		var bar := Rect2(c.x - 38.0, c.y + 44.0, 76.0, 7.0)
 		Style.gradient_round_rect(self, bar.grow(2.0), 4.5, outline, outline, 4)
@@ -562,6 +642,12 @@ func _draw_fold_table() -> void:
 	var c := FOLD_TABLE_CENTER
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(c.x, c.y + 88.0), Vector2(150.0, 22.0), Color(0.12, 0.08, 0.04, 0.26))
+	var table_art := Art.texture("laundry_fold_table")
+	if table_art != null:
+		if fold_ready:
+			Style.gradient_round_rect(self, Rect2(c.x - 151.0, c.y - 57.0, 302.0, 104.0), 24.0, Color(0.55, 0.92, 1.0, 0.28), Color(0.35, 0.75, 1.0, 0.16), 8)
+		Art.draw_bottom_centered(self, table_art, Vector2(c.x, c.y + 88.0), 190.0)
+		return
 	# Legs.
 	for lx in [-112.0, 96.0]:
 		var leg := Rect2(c.x + lx, c.y + 30.0, 18.0, 56.0)
@@ -613,6 +699,16 @@ func _draw_counter() -> void:
 	var cy := COUNTER_CENTER.y
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(cx, cy - 10.0), Vector2(164.0, 24.0), Color(0.10, 0.08, 0.06, 0.26))
+	var counter_art := Art.texture("laundry_counter")
+	if counter_art != null:
+		Art.draw_bottom_centered(self, counter_art, Vector2(cx, cy - 8.0), 272.0)
+		if cashier_hired:
+			var cashier_art := Art.texture("laundry_cashier")
+			if cashier_art != null:
+				Art.draw_bottom_centered(self, cashier_art, Vector2(cx, cy - 92.0), 112.0)
+			else:
+				_draw_cashier(cx, cy)
+		return
 	# Back posts.
 	for px in [cx - 122.0, cx + 106.0]:
 		var post := Rect2(px, cy - 193.0, 16.0, 176.0)
@@ -642,17 +738,7 @@ func _draw_counter() -> void:
 		draw_line(Vector2(rx, case_rect.position.y + 5.0), Vector2(rx, case_rect.end.y - 6.0), Color(0.25, 0.35, 0.42, 0.28), 3.0, true)
 	# Cashier behind the counter once hired.
 	if cashier_hired:
-		var hc := Vector2(cx, cy - 131.0)
-		Style.gradient_round_rect(self, Rect2(cx - 27.0, hc.y + 20.0, 54.0, 18.0), 8.0, outline, outline, 4)
-		Style.gradient_round_rect(self, Rect2(cx - 23.0, hc.y + 22.0, 46.0, 16.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
-		draw_circle(hc, 22.0, outline)
-		Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
-		var cap := Rect2(hc.x - 17.0, hc.y - 26.0, 34.0, 13.0)
-		Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
-		Style.gradient_round_rect(self, cap, 5.0, Color("#4aa3d8"), Color("#246a9c"), 4)
-		draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
-		draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
-		draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+		_draw_cashier(cx, cy)
 	# Counter body drawn last so the cashier sits behind it.
 	var counter := Rect2(cx - 132.0, cy - 97.0, 264.0, 86.0)
 	Style.gradient_round_rect(self, Rect2(counter.position + Vector2(0.0, 8.0), counter.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.2), 6)
@@ -665,9 +751,25 @@ func _draw_counter() -> void:
 		draw_line(Vector2(lx, cy - 61.0), Vector2(lx, cy - 19.0), Color(0.16, 0.30, 0.38, 0.36), 4.0, true)
 
 
+func _draw_cashier(cx: float, cy: float) -> void:
+	var outline := Style.OUTLINE_DEEP
+	var hc := Vector2(cx, cy - 131.0)
+	Style.gradient_round_rect(self, Rect2(cx - 27.0, hc.y + 20.0, 54.0, 18.0), 8.0, outline, outline, 4)
+	Style.gradient_round_rect(self, Rect2(cx - 23.0, hc.y + 22.0, 46.0, 16.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
+	draw_circle(hc, 22.0, outline)
+	Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
+	var cap := Rect2(hc.x - 17.0, hc.y - 26.0, 34.0, 13.0)
+	Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
+	Style.gradient_round_rect(self, cap, 5.0, Color("#4aa3d8"), Color("#246a9c"), 4)
+	draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
+	draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
+	draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+
+
 # --- purchase pads ---------------------------------------------------------
 
 func _draw_pads() -> void:
+	var pad_art := Art.texture("laundry_pad")
 	for p in pads:
 		var c: Vector2 = p["center"]
 		var enabled := bool(p["affordable"])
@@ -675,19 +777,23 @@ func _draw_pads() -> void:
 		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 10.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.24), 8)
 		if enabled:
 			Style.outline_round_rect(self, Rect2(c.x - half.x - 6.0, c.y - half.y - 6.0, PAD_SIZE.x + 12.0, PAD_SIZE.y + 12.0), 22.0, Color(0.45, 0.75, 1.0, 0.28), 6.0, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
-		var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
-		var bottom := Color("#1f74e8") if enabled else Color("#234f96")
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
-		Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
-		var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
-		Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
-				draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
-				draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		if pad_art != null:
+			var mod := Color(1, 1, 1, 1) if enabled else Color(0.72, 0.78, 0.92, 1.0)
+			Art.draw_centered(self, pad_art, c + Vector2(0.0, 4.0), 92.0, mod)
+		else:
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
+			var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
+			var bottom := Color("#1f74e8") if enabled else Color("#234f96")
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
+			Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
+			var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
+			Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
+			Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
+					draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
+					draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
 		var ac := Vector2(c.x, c.y - half.y - 22.0)
 		var arrow := PackedVector2Array([
 			ac + Vector2(-26.0, -20.0), ac + Vector2(26.0, -20.0), ac + Vector2(0.0, 6.0),
@@ -699,38 +805,3 @@ func _draw_pads() -> void:
 		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
-
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, SOAP_PILL, LEVEL_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-
-	# Soap bottle icon.
-	var sc := Vector2(SOAP_PILL.position.x + 48.0, SOAP_PILL.position.y + 44.0)
-	var bottle := Rect2(sc.x - 15.0, sc.y - 20.0, 30.0, 42.0)
-	Style.gradient_round_rect(self, bottle.grow(4.0), 9.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, bottle, 8.0, Color("#7fd0ff"), Color("#2f86c0"), 4)
-	var cap := Rect2(sc.x - 8.0, sc.y - 28.0, 16.0, 10.0)
-	Style.gradient_round_rect(self, cap.grow(2.5), 4.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, cap, 4.0, Color("#ffd45e"), Color("#d08f1e"), 4)
-	draw_line(Vector2(sc.x - 7.0, sc.y - 2.0), Vector2(sc.x + 7.0, sc.y - 2.0), Color(1, 1, 1, 0.55), 4.0, true)
-	draw_circle(Vector2(sc.x - 8.0, sc.y + 8.0), 3.5, Color(1, 1, 1, 0.45))
-
-	# Washing machine drum icon for the laundry level pill.
-	var lc := Vector2(LEVEL_PILL.position.x + 48.0, LEVEL_PILL.position.y + 44.0)
-	var drum_body := Rect2(lc.x - 23.0, lc.y - 22.0, 46.0, 44.0)
-	Style.gradient_round_rect(self, drum_body.grow(3.5), 9.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, drum_body, 8.0, Color("#f4fbff"), Color("#b8d6e8"), 4)
-	draw_circle(Vector2(lc.x, lc.y + 3.0), 13.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, Vector2(lc.x, lc.y + 3.0), 10.0, Color("#7fd0ff"), Color("#2f7fb5"))
-	draw_line(Vector2(lc.x - 16.0, lc.y - 15.0), Vector2(lc.x + 16.0, lc.y - 15.0), Color("#4a7fa8"), 4.0, true)

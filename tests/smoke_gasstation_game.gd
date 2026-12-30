@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/gasstation/gasstation_generator.gd")
 const WorldView := preload("res://games/gasstation/gasstation_world_view.gd")
+const Art := preload("res://games/gasstation/gasstation_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -18,6 +19,8 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
+	await _test_facing_and_walk()
 	await _test_car_arrival_pumping_and_payment()
 	await _test_fuel_and_pads()
 	await _test_helpers()
@@ -86,9 +89,12 @@ func _find_menu(root: Node) -> Node:
 
 
 func _has_ui_label(game: Node, needle: String) -> bool:
-	for c in game.ui_layer.get_children():
-		if c is Label and (c as Label).text.contains(needle):
-			return true
+	for parent in [game.ui_layer, game.world_ui]:
+		if parent == null:
+			continue
+		for c in parent.get_children():
+			if c is Label and (c as Label).text.contains(needle):
+				return true
 	return false
 
 
@@ -129,6 +135,14 @@ func _test_daily_and_joystick() -> void:
 	check(g.cashier_pad_label.visible and g.cashier_pad_label.text == "CASHIER\n%d" % g.cashier_cost(), "cashier pad label")
 	check(g.supplier_pad_label.visible and g.supplier_pad_label.text == "SUPPLIER\n%d" % g.supplier_cost(), "supplier pad label")
 	check(g.world_view.pads.size() == 5, "five purchase pads drawn in the world")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the station while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1142), "playfield renders through a viewport camera")
+	check(g.hud_view != null and g.hud_view.get_parent() == g.ui_layer, "HUD pills live on the fixed UI layer")
+	check(g.queue_label.get_parent() == g.world_ui and g.kiosk_label.get_parent() == g.world_ui and g.tanker_label.get_parent() == g.world_ui, "station labels move with the world camera")
+	check(g.pump_pad_label.get_parent() == g.world_ui, "purchase pad labels move with the world camera")
+	check(g.world_view.total_max_pumps == g.total_pumps_cap(), "all future pump bays are reserved")
+	check(g.world_view.max_pumps == g.max_pumps_cap(), "currently unlocked pump cap tracked separately")
+	check(g.world_view.reserved_pump_count() == 3, "three unbuilt pump slots are reserved at start")
 	check(g.coins_label.text == "30" and g.fuel_label.text == "10/20", "HUD resource labels")
 	check(g.site_label.text == "P 1/2  LV 0/2", "site HUD label")
 	check(g.queue_label.text == "QUEUE 0/4", "queue label")
@@ -156,6 +170,115 @@ func _test_daily_and_joystick() -> void:
 	check(g.player_pos == g.PLAY_MIN, "player clamped to playfield bounds")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== gasstation smoke: camera follows player at playfield edges ==")
+	_practice_session(55555)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(g.PLAY_MIN)
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_player_in_view(g, center_tl, bounds, zoom, "top-left")
+	g._move_to(g.PLAY_MAX)
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the forecourt")
+	_check_player_in_view(g, center_br, bounds, zoom, "bottom-right")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_player_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	var sprite_h := 114.0 * 1.14
+	var sprite_w := sprite_h * 0.68
+	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
+	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
+	var left := feet_screen.x - sprite_w * 0.5 * zoom
+	var right := feet_screen.x + sprite_w * 0.5 * zoom
+	var top := feet_screen.y - sprite_h * zoom
+	var bottom := feet_screen.y
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"player fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
+
+
+func _test_facing_and_walk() -> void:
+	print("== gasstation smoke: facing, walk animation, sprite fallback ==")
+	_practice_session(66666)
+	var g: Node = await _spawn(_tiny_level({"starting_money": 1000}))
+	g.joystick_active = true
+	g.player_view.set_facing("front")
+	g.joystick_knob = Vector2(110.0, 0.0)
+	g._move_player(0.01)
+	check(g.player_view.facing == "front", "horizontal move keeps front facing")
+	g.joystick_knob = Vector2(0.0, -110.0)
+	g._move_player(0.01)
+	check(g.player_view.facing == "back", "moving up faces back")
+	g.joystick_knob = Vector2(110.0, 0.0)
+	g._move_player(0.01)
+	check(g.player_view.facing == "back", "horizontal move keeps current back facing")
+	g.joystick_knob = Vector2(0.0, 110.0)
+	g._move_player(0.01)
+	check(g.player_view.facing == "front", "moving down faces front")
+	g.joystick_knob = Vector2(-110.0, 0.0)
+	g._move_player(0.01)
+	check(g.player_view.facing == "front", "horizontal move keeps current front facing")
+	g.joystick_active = false
+	g.joystick_knob = Vector2.ZERO
+
+	g.walk_phase = 0.0
+	g.moving = true
+	g._animate_player(0.05)
+	check(g.walk_phase > 0.0, "walk phase advances while moving")
+	check(g.player_view.position != Vector2.ZERO or absf(g.player_view.rotation) > 0.001 or g.player_view.scale != Vector2.ONE, "player gets a procedural walk pose")
+	g.moving = false
+	for _i in 60:
+		g._animate_player(0.1)
+	check(g.player_view.position.distance_to(Vector2.ZERO) < 0.1 and absf(g.player_view.rotation) < 0.01 and g.player_view.scale.distance_to(Vector2.ONE) < 0.05, "idle pose resets")
+
+	# Helpers face their walking direction with the same rule.
+	g._move_to(g.pad_attendant_pos())
+	g._interact()
+	check(g.attendant_hired, "attendant hired for facing test")
+	var w: Dictionary = g.workers["attendant"]
+	var wv = w["view"]
+	w["pos"] = Vector2(500.0, 1100.0)
+	w["target"] = Vector2(500.0, 1000.0)
+	w["has_target"] = true
+	w["phase"] = 0.0
+	g._move_worker(w, 0.1, g.ATTENDANT_SPEED)
+	check(wv.facing == "back", "helper moving up faces back")
+	check(absf(wv.rotation) > 0.001 or wv.scale != Vector2.ONE, "helper gets a procedural walk pose")
+	w["pos"] = Vector2(500.0, 1000.0)
+	w["target"] = Vector2(500.0, 1100.0)
+	w["has_target"] = true
+	g._move_worker(w, 0.1, g.ATTENDANT_SPEED)
+	check(wv.facing == "front", "helper moving down faces front")
+	w["pos"] = Vector2(500.0, 1100.0)
+	wv.set_facing("back")
+	w["target"] = Vector2(600.0, 1100.0)
+	w["has_target"] = true
+	g._move_worker(w, 0.1, g.ATTENDANT_SPEED)
+	check(wv.facing == "back", "helper horizontal movement keeps current facing")
+
+	# Sprite loader falls back cleanly to vector drawing when assets are absent.
+	Art.clear_cache()
+	var previous := Art.use_art
+	Art.use_art = false
+	check(Art.texture("gas_worker_front") == null, "use_art flag disables sprite lookup")
+	Art.use_art = true
+	check(Art.texture("definitely_missing_asset") == null, "missing sprite falls back to vector")
+	Art.use_art = previous
 	g.queue_free()
 	await get_tree().process_frame
 
@@ -297,6 +420,7 @@ func _test_fuel_and_pads() -> void:
 	check(g.pump_state.size() == 2 and int(g.pump_state[1]) == -1, "new pump started empty")
 	check(not g.pump_pad_label.visible, "pump pad hides at the canopy cap")
 	check(g.world_view.pads.size() == 4, "four purchase pads remain at the pump cap")
+	check(g.world_view.reserved_pump_count() == 2, "built pump removes one reserved slot")
 	g._interact()
 	check(g.pumps == 2 and g.money == 452, "lingering on the PUMP pad does not re-buy")
 	g._move_to(Vector2(530.0, 1040.0))
@@ -338,6 +462,7 @@ func _test_fuel_and_pads() -> void:
 	g._interact()
 	check(g.pumps == 4 and g.money == 313 and g.pumps_bought == 3, "fourth pump bought")
 	check(not g.pump_pad_label.visible, "pump pad hides at the final cap")
+	check(g.world_view.reserved_pump_count() == 0, "all reserved pump slots are built at max")
 	var money_at_max: int = g.money
 	g._move_to(Vector2(530.0, 1040.0))
 	g._interact()
@@ -461,6 +586,8 @@ func _test_win_and_daily_save() -> void:
 	check(int(g.pump_state[0]) == 1 and g.cars_filled == 1, "tank filled on the next tick")
 	g._world_tick()
 	check(g.finished, "win when payment reaches the coin goal")
+	check(g.screen_fx_layer != null and g.screen_fx_layer.get_parent() == g, "screen-space FX layer stays fixed outside the camera")
+	check(g.screen_fx_layer.get_child_count() > 0, "win confetti plays on the screen-space layer")
 	check(g.cars_paid == 1 and g.earned == 10, "one car paid and earned 10")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
 	var q_before: int = g.queue.size()

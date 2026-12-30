@@ -61,6 +61,34 @@ baked loaves wait safely until moved.
   - `CASHIER` at `(628, 1345)` (`cashier_cost`, left of the counter) stands behind
     the counter and serves the customer queue from the display stock
     automatically.
+- **Camera reveal**: the playfield renders through a 952x1180 `SubViewport`
+  with a smoothed 1.5x `Camera2D` following the player inside the playfield
+  limits (with extra head/foot room so the player's full drawing stays visible
+  at every edge); the frame, HUD pills, hints and joystick stay fixed while the
+  in-world station/pad labels, carry badge and floating text move with the
+  camera.
+- **Reserved expansion slots**: unbuilt bakery side bays, proofing tray slots
+  and ovens are drawn as translucent outlined footprints with a `+` marker and
+  a label (`BAY n`, `PROOF n`, `OVEN n`); each footprint disappears when the
+  corresponding upgrade/oven/tray is bought and the built art takes its place.
+  The expanded proof rack covers the full future tray grid.
+- **Fixed HUD pills**: money, dough and bakery level pills live in
+  `bakery_hud_view.gd` on the UI canvas layer (separate from the scrolling
+  world), like Farm Tycoon.
+- **Directional people**: player, hired helpers and queue/leaver customers
+  update facing from vertical movement (up = back, down = front, horizontal
+  keeps the current facing) and get a procedural walk cycle (stride bob, sway,
+  slight rock/squash, reset pose on arrival). Vector fallbacks draw a back view
+  when facing up; AI sprite keys (`bakery_baker(_front)`, helper/packer
+  variants, `bakery_customer_*_back`) are wired through `bakery_art.gd` with
+  the vector pass as fallback.
+- **Win confetti** renders on a fixed screen-space layer (`screen_fx_layer`)
+  outside the world camera, so it covers the viewport rather than scrolling
+  with the playfield.
+- **Sprite kit**: `games/bakery/bakery_art.gd` is the loader/cache with
+  `use_art` and drawing helpers; the asset batch is documented in
+  `tools/art/assets.txt` and `docs/design/art-pipeline.md` (assets not
+  generated yet, vector fallback active).
 - **Layout constants**: 1080x1920 portrait, playfield `(64, 388)-(1016, 1568)`
   (movement clamp `(112, 440)-(968, 1530)`), start `(300, 940)`, player speed
   430 px/s, fixed 100 ms tick, queue cap 4, first customer after 4 ticks then
@@ -103,10 +131,15 @@ ovens / +2 proof / +2 display / +2 carry.
 ## 3. Files & verification
 
 - `games/bakery/bakery_game.gd/.tscn`: controller and scene.
-- `games/bakery/bakery_world_view.gd`: warm tiled bakery floor, cream/rose
-  storefront with side bays growing by bakery level, flour sacks, prep table
-  with bowl and dough balls, proofing rack frame, oven footprints, striped
-  display counter with glass case and cashier, purchase pads and HUD pills.
+- `games/bakery/bakery_world_view.gd`: warm tiled bakery floor (overscanned
+  for camera edges), cream/rose storefront with side bays growing by bakery
+  level plus reserved bay/proof/oven footprints, flour sacks, prep table with
+  bowl and dough balls, proofing rack frame, oven slots, striped display
+  counter with glass case and cashier, purchase pads.
+- `games/bakery/bakery_hud_view.gd`: fixed screen-space money/dough/bakery
+  stat pills drawn on the UI layer.
+- `games/bakery/bakery_art.gd`: sprite loader/cache with `use_art` flag and
+  drawing helpers (vector fallback until sprites are generated).
 - `games/bakery/bakery_dough_view.gd` (proofing tray states),
   `bakery_oven_view.gd` (free / baking progress / baked loaf),
   `bakery_bread_view.gd` (counter loaves), `bakery_worker_view.gd` (player and
@@ -120,10 +153,13 @@ ovens / +2 proof / +2 display / +2 carry.
 - `tests/test_bakery_generator.gd`: rules/policy/generator/validator suite
   (930 checks, 360-seed sweep, 50-date daily sweep). Locked seed: `bakery`
   2026-12-28 -> `266878158`.
-- `tests/smoke_bakery_game.tscn`: daily load/joystick, dough -> proof -> oven
+- `tests/smoke_bakery_game.tscn`: daily load/joystick, camera follow and
+  player visibility at playfield edges, facing/walk updates, reserved
+  expansion slots, HUD view and art fallback, dough -> proof -> oven
   -> baskets chain, dough sack restock, display capacity and customer queue
-  selling, OVEN/PROOF/UPGRADE pads and caps, baker/packer/cashier helpers,
-  win + daily save + stats, practice + difficulty menu.
+  selling, customer advance walk reset, OVEN/PROOF/UPGRADE pads and caps,
+  baker/packer/cashier helpers, win + daily save + stats, practice +
+  difficulty menu.
 
 ## 4. Out of scope (v1)
 

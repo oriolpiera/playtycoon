@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/carpentry/carpentry_generator.gd")
 const WorldView := preload("res://games/carpentry/carpentry_world_view.gd")
+const Art := preload("res://games/carpentry/carpentry_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -18,7 +19,9 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
 	await _test_three_stage_chain()
+	await _test_customer_advance_walk_reset()
 	await _test_pads_and_capacities()
 	await _test_helpers()
 	await _test_stuck_overlay()
@@ -122,6 +125,24 @@ func _test_daily_and_joystick() -> void:
 	check(g.carry_logs == 0 and g.carry_planks == 0 and g.carry_furniture == 0, "empty per-stage carry")
 	check(g.counter_stock == 0 and g.workshop_level == 0, "empty counter and base workshop")
 	check(g.player_pos == Vector2(420.0, 930.0), "player starts in the workshop")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the world while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1180), "playfield renders through a viewport camera")
+	check(g.world_camera.position_smoothing_enabled, "camera follow is smoothed")
+	check(g.world_camera.limit_left == WorldView.PLAY_RECT.position.x and g.world_camera.limit_right == WorldView.PLAY_RECT.end.x, "camera limits stay inside playfield width")
+	check(g.world_camera.limit_top <= WorldView.PLAY_RECT.position.y - 30.0 and g.world_camera.limit_bottom >= WorldView.PLAY_RECT.end.y + 24.0, "camera limits include full sprite bounds at vertical edges")
+	check(g.world_view.max_workshop_levels == g.workshop_upgrade_count(), "future workshop bays are tracked for reserved outlines")
+	check(g.world_view.reserved_workshop_bay_count() == 2, "both workshop bays reserved at start")
+	check(g.world_view.reserved_workbench_slot_count() == maxi(0, g.world_view.unlocked_workbench_slots() - g.world_view.workbench_slots), "unbuilt workbench slots counted as reserved")
+	check(g.hud_view != null and g.hud_view.get_parent() == g.ui_layer, "HUD pills live on the fixed UI layer")
+	check(g.coins_label.get_parent() == g.ui_layer and g.carry_hud_label.get_parent() == g.ui_layer, "HUD stat labels stay fixed on the UI layer")
+	check(g.sawmill_label.get_parent() == g.world_ui and g.workbench_pad_label.get_parent() == g.world_ui, "world labels move with the camera")
+	check(g.world_ui.get_parent() == g.world_viewport, "world labels are rendered inside the playfield viewport")
+	check(g.player_view.has_method("set_facing"), "worker view supports directional facing")
+	Art.use_art = false
+	check(Art.texture("carpentry_carpenter") == null, "use_art flag disables sprite lookup")
+	Art.use_art = true
+	Art.clear_cache()
+	check(Art.texture("__missing_carpentry_asset__") == null, "missing sprite falls back to vector art")
 	check(g.world_view.plot_center(0) == WorldView.PLOT_POSITIONS[0], "plot center helper")
 	check(g.world_view.workbench_center(0) == WorldView.WORKBENCH_POSITIONS[0], "workbench center helper")
 	check(g.world_view.workbench_center(1) != g.world_view.workbench_center(0), "workbench slots laid out separately")
@@ -168,10 +189,85 @@ func _test_daily_and_joystick() -> void:
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
 	check(g.player_pos == Vector2(112.0, 440.0), "player clamped to playfield bounds")
+	# Facing: moving down shows the front, moving up shows the back, horizontal keeps facing.
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "front", "walking down faces the camera")
+	g._joystick_drag(Vector2(540.0 + 110.0, 1300.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "front", "walking right keeps front facing")
+	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "back", "walking up shows the back")
+	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
+	g._animate_player(0.1)
+	check(absf(g.player_view.scale.x - 1.0) > 0.0001 or absf(g.player_view.scale.y - 1.0) > 0.0001, "walking squashes the sprite procedurally")
+	g._joystick_drag(Vector2(540.0 - 110.0, 1300.0))
+	g._move_player(0.1)
+	check(g.player_view.facing == "back", "walking left keeps back facing")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== carpentry smoke: camera follows player at workshop edges ==")
+	_practice_session(55556)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(Vector2(112.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	g._process(0.016)
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_carpenter_in_view(g, center_tl, bounds, zoom, "top-left")
+	g.carry_logs = 1
+	g._sync_labels()
+	g._process(0.016)
+	_check_carry_label_in_view(g, center_tl, zoom, "top-left")
+	g._move_to(Vector2(968.0, 1530.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	g._process(0.016)
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the workshop")
+	_check_carpenter_in_view(g, center_br, bounds, zoom, "bottom-right")
+	_check_carry_label_in_view(g, center_br, zoom, "bottom-right")
+	g._move_to(Vector2(968.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	g._process(0.016)
+	var center_tr: Vector2 = g.world_camera.get_screen_center_position()
+	_check_carry_label_in_view(g, center_tr, zoom, "top-right")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_carry_label_in_view(g: Node, center: Vector2, zoom: float, edge: String) -> void:
+	var half_view := Vector2(g.world_viewport.size) * 0.5 / zoom
+	var view := Rect2(center - half_view, half_view * 2.0)
+	var label_rect := Rect2(g.carry_label.position, g.carry_label.size)
+	check(g.carry_label.visible and view.encloses(label_rect),
+		"carry badge stays inside camera view at %s edge (label=%s view=%s)" % [edge, str(label_rect), str(view)])
+
+
+func _check_carpenter_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	var sprite_h := 114.0 * 1.14
+	var sprite_w := sprite_h * 0.72
+	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
+	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
+	var left := feet_screen.x - sprite_w * 0.5 * zoom
+	var right := feet_screen.x + sprite_w * 0.5 * zoom
+	var top := feet_screen.y - sprite_h * zoom
+	var bottom := feet_screen.y
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"carpenter fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
 
 
 func _test_three_stage_chain() -> void:
@@ -298,6 +394,36 @@ func _test_three_stage_chain() -> void:
 	await get_tree().process_frame
 
 
+func _test_customer_advance_walk_reset() -> void:
+	print("== carpentry smoke: customer walk pose resets after advancing ==")
+	_practice_session(22224)
+	var g: Node = await _spawn(_tiny_level())
+	g.queue_flow.spawn_timer = 9999
+	g.counter_stock = 1
+	for _i in 4:
+		g._spawn_customer()
+	for _i in 40:
+		g._update_customers(0.1)
+	check(bool((g.queue[0] as Dictionary)["arrived"]), "front customer reaches slot 0")
+	var second: Dictionary = g.queue[1]
+	var second_view = second["view"]
+	g._serve_customer()
+	var saw_moving := false
+	for _i in 20:
+		g._update_customers(0.1)
+		if not bool(second["arrived"]):
+			saw_moving = true
+		if bool(second["arrived"]):
+			break
+	check(saw_moving, "second customer walks to the front slot")
+	check(bool(second["arrived"]) and (second["pos"] as Vector2) == WorldView.QUEUE_SLOTS[0], "second customer reaches slot 0")
+	check(absf(second_view.rotation) < 0.001, "advancing customer rotation resets on arrival")
+	check(second_view.scale.is_equal_approx(Vector2(0.95, 0.95)), "advancing customer scale resets on arrival")
+	check(second_view.facing == "back", "customer walking up shows the back")
+	g.queue_free()
+	await get_tree().process_frame
+
+
 func _test_pads_and_capacities() -> void:
 	print("== carpentry smoke: WORKBENCH / WORKSHOP pads and per-stage capacities ==")
 	_practice_session(33333)
@@ -306,6 +432,8 @@ func _test_pads_and_capacities() -> void:
 	check(g.max_workbenches_cap() == 2 and g.world_view.unlocked_workbench_slots() == 2, "tiny base cap 2 workbenches")
 	check(g.carry_cap() == 2 and g.furniture_carry_cap() == 1, "base carry caps 2 / 1")
 	check(g.plank_capacity() == 3 and g.counter_capacity() == 2, "base plank/counter capacities 3 / 2")
+	check(g.world_view.max_workshop_levels == 2 and g.world_view.reserved_workshop_bay_count() == 2, "two reserved workshop bays at start")
+	check(g.world_view.reserved_workbench_slot_count() == 1, "unbuilt second workbench drawn as reserved slot")
 	check(g.workbench_pad_label.visible and g.workbench_pad_label.text == "WORKBENCH\n32", "workbench pad shows next cost")
 	check(g.workshop_pad_label.visible and g.workshop_pad_label.text == "WORKSHOP\n20", "workshop pad shows first upgrade cost")
 
@@ -315,6 +443,7 @@ func _test_pads_and_capacities() -> void:
 	check(g.workbenches == 2 and g.craft_timers.size() == 2 and g.workbenches_bought == 1, "second workbench built")
 	check(g.money == 168, "workbench cost 32 paid")
 	check(g.workbench_views.size() == 2 and g.world_view.workbench_slots == 2, "second workbench view added")
+	check(g.world_view.reserved_workbench_slot_count() == 0, "reserved workbench footprint disappears once built")
 	check(not g.workbench_pad_label.visible, "workbench pad hides at base cap")
 	var money_at_cap: int = g.money
 	g._move_to(Vector2(420.0, 930.0))
@@ -334,6 +463,8 @@ func _test_pads_and_capacities() -> void:
 	check(g.plank_capacity() == 4 and g.counter_capacity() == 3, "upgrade raises plank rack and counter")
 	check(g.carry_cap() == 3 and g.furniture_carry_cap() == 2, "upgrade raises carry caps")
 	check(g.world_view.workshop_level == 1, "world view draws workshop bay")
+	check(g.world_view.reserved_workshop_bay_count() == 1, "reserved workshop bay disappears when first tier is built")
+	check(g.world_view.unlocked_workbench_slots() == 3 and g.world_view.reserved_workbench_slot_count() == 1, "new workbench slot reserved after upgrade")
 	check(g.pad_workshop_pos() != pad_before, "workshop pad moves to the next bay footprint")
 	check(g.workbench_pad_label.visible and g.workbench_pad_label.text == "WORKBENCH\n40", "workbench pad returns after upgrade")
 	g._interact()
@@ -347,6 +478,7 @@ func _test_pads_and_capacities() -> void:
 	check(g.workshop_level == 2 and g.money == 118, "second workshop upgrade bought")
 	check(g.max_workbenches_cap() == 4 and g.plank_capacity() == 5 and g.counter_capacity() == 4, "second upgrade raises caps again")
 	check(g.carry_cap() == 4 and g.furniture_carry_cap() == 3, "second upgrade raises carry caps to 4 / 3")
+	check(g.world_view.reserved_workshop_bay_count() == 0, "no reserved workshop bays remain at max level")
 	check(not g.workshop_pad_label.visible, "workshop pad hides when maxed")
 	check(g.workbench_pad_label.visible and g.workbench_pad_label.text == "WORKBENCH\n40", "workbench pad shows third workbench cost")
 	var money_at_max: int = g.money
@@ -446,6 +578,9 @@ func _test_helpers() -> void:
 	g._move_to(Vector2(420.0, 930.0))
 	g._interact()
 	var logger_spawn: Vector2 = g.workers["logger"]["pos"]
+	g._update_workers(0.1)
+	check(g.workers["logger"]["view"].facing == "back", "logger walking up shows the back")
+	check(absf(g.workers["logger"]["view"].scale.x - 1.0) > 0.0001 or absf(g.workers["logger"]["view"].scale.y - 1.0) > 0.0001, "logger walk animation squashes procedurally")
 	for _i in 200:
 		g._update_workers(0.1)
 		if g.log_pile > 0:
@@ -632,6 +767,8 @@ func _test_win_and_daily_save() -> void:
 	g._world_tick()
 	check(g.finished, "win when served furniture revenue reaches the goal")
 	check(g.earned == 10 and g.furniture_sold == 1, "one furniture sold on the winning tick")
+	check(g.screen_fx_layer != null and g.screen_fx_layer.get_parent() == g, "screen-space confetti layer sits outside the playfield viewport")
+	check(g.screen_fx_layer.get_child_count() > 0, "win confetti spawns on the fixed screen-space layer")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
 	var stock_before: int = g.counter_stock
 	g._world_tick()

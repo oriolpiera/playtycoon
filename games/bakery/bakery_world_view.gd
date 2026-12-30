@@ -3,14 +3,12 @@ extends Node2D
 ## Painted bakery world for the movement prototype: 2.5D cartoon pass with a
 ## warm tiled floor, cream-and-rose storefront that gains side bays with the
 ## bakery level, flour sacks, prep/mixing table, proofing rack, oven anchors,
-## glass display counter with baskets, purchase pads and HUD stat pills.
+## glass display counter with baskets and purchase pads.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/bakery/bakery_art.gd")
 
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const DOUGH_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const BAKERY_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const PREP_CENTER := Vector2(210.0, 770.0)
 const DOUGH_STOCK_POINT := Vector2(590.0, 482.0)
 const COUNTER_CENTER := Vector2(840.0, 1395.0)
@@ -23,41 +21,76 @@ const OVEN_COLS := 2
 const PAD_SIZE := Vector2(140.0, 74.0)
 
 var bakery_level := 0
+var max_bakery_levels := 0
 var proof_slots := 3
+var max_proof_slots := 3
 var oven_count := 1
+var max_ovens := 1
 var cashier_hired := false
 var pads: Array = []
 var _pads_sig := ""
 
 
-func configure(p_bakery_level: int, p_proof_slots: int, p_oven_count: int) -> void:
+func configure(p_bakery_level: int, p_proof_slots: int, p_oven_count: int, p_max_bakery_levels: int = 0, p_max_proof_slots: int = 0, p_max_ovens: int = 0) -> void:
 	bakery_level = maxi(0, p_bakery_level)
+	max_bakery_levels = maxi(p_max_bakery_levels, bakery_level)
 	proof_slots = maxi(1, p_proof_slots)
+	max_proof_slots = maxi(p_max_proof_slots, proof_slots)
 	oven_count = maxi(1, p_oven_count)
+	max_ovens = maxi(p_max_ovens, oven_count)
 	queue_redraw()
 
 
-func set_bakery(p_bakery_level: int, p_proof_slots: int, p_oven_count: int) -> void:
+func set_bakery(p_bakery_level: int, p_proof_slots: int, p_oven_count: int, p_max_bakery_levels: int = 0, p_max_proof_slots: int = 0, p_max_ovens: int = 0) -> void:
+	var prev_bakery := bakery_level
+	var prev_bakery_max := max_bakery_levels
+	var prev_proof := proof_slots
+	var prev_proof_max := max_proof_slots
+	var prev_ovens := oven_count
+	var prev_ovens_max := max_ovens
 	bakery_level = maxi(0, p_bakery_level)
+	max_bakery_levels = maxi(p_max_bakery_levels, bakery_level)
 	proof_slots = maxi(1, p_proof_slots)
+	max_proof_slots = maxi(p_max_proof_slots, proof_slots)
 	oven_count = maxi(1, p_oven_count)
-	queue_redraw()
+	max_ovens = maxi(p_max_ovens, oven_count)
+	if bakery_level != prev_bakery or max_bakery_levels != prev_bakery_max \
+			or proof_slots != prev_proof or max_proof_slots != prev_proof_max \
+			or oven_count != prev_ovens or max_ovens != prev_ovens_max:
+		queue_redraw()
 
 
-func set_proof_slots(p_proof_slots: int) -> void:
+func set_proof_slots(p_proof_slots: int, p_max_proof_slots: int = 0) -> void:
 	var v := maxi(1, p_proof_slots)
-	if proof_slots == v:
+	var m := maxi(p_max_proof_slots, v)
+	if proof_slots == v and max_proof_slots == m:
 		return
 	proof_slots = v
+	max_proof_slots = m
 	queue_redraw()
 
 
-func set_ovens(p_oven_count: int) -> void:
+func set_ovens(p_oven_count: int, p_max_ovens: int = 0) -> void:
 	var v := maxi(1, p_oven_count)
-	if oven_count == v:
+	var m := maxi(p_max_ovens, v)
+	if oven_count == v and max_ovens == m:
 		return
 	oven_count = v
+	max_ovens = m
 	queue_redraw()
+
+
+## Unbuilt expansion footprints still shown until purchased.
+func reserved_bay_count() -> int:
+	return maxi(0, max_bakery_levels - bakery_level)
+
+
+func reserved_proof_count() -> int:
+	return maxi(0, max_proof_slots - proof_slots)
+
+
+func reserved_oven_count() -> int:
+	return maxi(0, max_ovens - oven_count)
 
 
 func set_cashier(value: bool) -> void:
@@ -114,32 +147,31 @@ func _draw() -> void:
 	_draw_oven_slots()
 	_draw_counter()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
 
 func _draw_playfield() -> void:
-	var rect := PLAY_RECT
-	var radius := 40.0
-	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
-	Style.gradient_round_rect(self, rect, radius, Color("#f4e1c3"), Color("#d3aa79"), 8)
-	# Warm checker tiles inset from the rounded border.
+	# Overscan the floor past the playfield so the camera can include the
+	# player's full sprite near the edges without showing empty space.
+	var lawn := PLAY_RECT.grow(80.0)
+	Style.gradient_round_rect(self, lawn, 56.0, Color("#f4e1c3"), Color("#d3aa79"), 8)
+	# Warm checker tiles across the overscanned floor.
 	var tile := 78.0
-	for row in 15:
-		for col in 12:
+	var cols := int(ceil(lawn.size.x / tile)) + 1
+	var rows := int(ceil(lawn.size.y / tile)) + 1
+	for row in rows:
+		for col in cols:
 			if (row + col) % 2 == 0:
 				continue
-			var tx := rect.position.x + 18.0 + float(col) * tile
-			var ty := rect.position.y + 18.0 + float(row) * tile
-			if tx + tile > rect.end.x - 18.0 or ty + tile > rect.end.y - 18.0:
+			var tx := lawn.position.x + float(col) * tile
+			var ty := lawn.position.y + float(row) * tile
+			if tx + tile > lawn.end.x or ty + tile > lawn.end.y:
 				continue
 			draw_rect(Rect2(tx, ty, tile, tile), Color(0.62, 0.42, 0.24, 0.10))
 	Style.fill_ellipse(self, Vector2(300.0, 720.0), Vector2(250.0, 150.0), Color(1.0, 0.95, 0.72, 0.10), 36)
 	Style.fill_ellipse(self, Vector2(760.0, 1220.0), Vector2(240.0, 150.0), Color(1.0, 0.95, 0.72, 0.08), 36)
 	Style.fill_ellipse(self, Vector2(320.0, 1300.0), Vector2(220.0, 140.0), Color(0.32, 0.18, 0.08, 0.07), 36)
-	Style.outline_round_rect(self, rect, radius, Style.OUTLINE_DEEP, 6.0, 8)
-	Style.outline_round_rect(self, rect.grow(-8.0), radius - 7.0, Color(1, 1, 1, 0.20), 3.0, 8)
 
 
 func _draw_decor() -> void:
@@ -223,6 +255,20 @@ func _draw_flour_dust(center: Vector2) -> void:
 func _draw_bakery_wall() -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(214.0, 654.0), Vector2(186.0, 20.0), Color(0.02, 0.02, 0.10, 0.30))
+	# Reserved footprints for unbuilt side bays.
+	for k in range(bakery_level + 1, max_bakery_levels + 1):
+		_draw_bakery_bay_slot(k)
+	var building_art := Art.texture("bakery_building")
+	if building_art != null:
+		var bay_art := Art.texture("bakery_bay")
+		for k in range(1, bakery_level + 1):
+			var wx := 368.0 + float(k - 1) * 88.0
+			if bay_art != null:
+				Art.draw_bottom_centered(self, bay_art, Vector2(wx + 46.0, 652.0), 190.0)
+			else:
+				_draw_bakery_bay(wx, k)
+		Art.draw_bottom_centered(self, building_art, Vector2(224.0, 656.0), 290.0)
+		return
 	# Side bays added by each bakery level.
 	for k in range(1, bakery_level + 1):
 		_draw_bakery_bay(368.0 + float(k - 1) * 88.0, k)
@@ -287,6 +333,31 @@ func _draw_bakery_wall() -> void:
 	draw_line(Vector2(240.0, 591.0), Vector2(296.0, 591.0), outline, 3.0, true)
 
 
+## Reserved footprint for a bakery side bay that has not been built yet.
+func _draw_bakery_bay_slot(k: int) -> void:
+	var wx := 368.0 + float(k - 1) * 88.0
+	var slot := Rect2(wx + 2.0, 480.0, 96.0, 170.0)
+	Style.gradient_round_rect(self, slot, 18.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, slot, 18.0, Color(0.85, 0.92, 1.0, 0.42), 3.5, 8)
+	var cx := slot.position.x + slot.size.x * 0.5
+	var plus_c := Vector2(cx, slot.position.y + 30.0)
+	draw_circle(plus_c, 19.0, Color(0.10, 0.16, 0.22, 0.26))
+	draw_circle(plus_c, 16.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-8.0, 0.0), plus_c + Vector2(8.0, 0.0), Color(1, 1, 1, 0.55), 3.5, true)
+	draw_line(plus_c + Vector2(0.0, -8.0), plus_c + Vector2(0.0, 8.0), Color(1, 1, 1, 0.55), 3.5, true)
+	_text_centered("BAY %d" % k, Vector2(cx, slot.position.y + slot.size.y - 10.0), 18, Color(0.90, 0.96, 1.0, 0.62))
+
+
+func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(baseline_center.x - width * 0.5, baseline_center.y)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.03, 0.05, 0.14, 0.75))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
 func _draw_bakery_bay(wx: float, k: int) -> void:
 	var outline := Style.OUTLINE_DEEP
 	var side := PackedVector2Array([
@@ -328,6 +399,10 @@ func _draw_dough_station() -> void:
 	var c := DOUGH_STOCK_POINT
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, c + Vector2(0.0, 38.0), Vector2(74.0, 17.0), Color(0.18, 0.10, 0.04, 0.26))
+	var sacks_art := Art.texture("bakery_flour_sacks")
+	if sacks_art != null:
+		Art.draw_bottom_centered(self, sacks_art, c + Vector2(0.0, 38.0), 130.0)
+		return
 	# Two stacked flour sacks with a little open top.
 	for i in 2:
 		var off := Vector2(-28.0 + float(i) * 58.0, float(i % 2) * -6.0)
@@ -355,6 +430,10 @@ func _draw_prep_table() -> void:
 	var c := PREP_CENTER
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(c.x, c.y + 74.0), Vector2(104.0, 18.0), Color(0.15, 0.08, 0.04, 0.26))
+	var table_art := Art.texture("bakery_prep_table")
+	if table_art != null:
+		Art.draw_bottom_centered(self, table_art, Vector2(c.x, c.y + 74.0), 170.0)
+		return
 	# Table legs.
 	for lx in [-72.0, 58.0]:
 		var leg := Rect2(c.x + lx, c.y + 24.0, 18.0, 44.0)
@@ -388,7 +467,8 @@ func _draw_prep_table() -> void:
 # --- proofing rack ---------------------------------------------------------
 
 func _draw_proof_rack() -> void:
-	var rows := int(ceil(float(proof_slots) / float(PROOF_COLS)))
+	var total_slots := maxi(proof_slots, max_proof_slots)
+	var rows := int(ceil(float(total_slots) / float(PROOF_COLS)))
 	rows = maxi(1, rows)
 	var outline := Style.OUTLINE_DEEP
 	var left := PROOF_ORIGIN.x - 56.0
@@ -397,23 +477,56 @@ func _draw_proof_rack() -> void:
 	var height := float(rows) * PROOF_STEP.y + 22.0
 	var rack := Rect2(left, top, width, height)
 	Style.gradient_round_rect(self, Rect2(rack.position + Vector2(0.0, 8.0), rack.size), 22.0, Color(0.18, 0.10, 0.04, 0.22), Color(0.18, 0.10, 0.04, 0.12), 8)
-	Style.gradient_round_rect(self, rack, 22.0, Color("#b9804c"), Color("#8a5a30"), 8)
-	Style.outline_round_rect(self, rack, 22.0, outline, 5.0, 8)
-	# Warm wood slats.
-	for i in rows + 1:
-		var ly := top + 14.0 + float(i) * (height - 28.0) / float(maxi(1, rows))
-		draw_line(Vector2(left + 16.0, ly), Vector2(left + width - 16.0, ly), Color(0.35, 0.20, 0.08, 0.30), 3.0, true)
+	var rack_art := Art.texture("bakery_proof_rack")
+	if rack_art != null:
+		draw_texture_rect(rack_art, rack, false)
+		Style.outline_round_rect(self, rack, 22.0, outline, 5.0, 8)
+	else:
+		Style.gradient_round_rect(self, rack, 22.0, Color("#b9804c"), Color("#8a5a30"), 8)
+		Style.outline_round_rect(self, rack, 22.0, outline, 5.0, 8)
+		# Warm wood slats.
+		for i in rows + 1:
+			var ly := top + 14.0 + float(i) * (height - 28.0) / float(maxi(1, rows))
+			draw_line(Vector2(left + 16.0, ly), Vector2(left + width - 16.0, ly), Color(0.35, 0.20, 0.08, 0.30), 3.0, true)
+	# Reserved footprints for proofing trays that have not been bought yet.
+	for i in range(proof_slots, max_proof_slots):
+		_draw_proof_slot(i)
+
+
+## Reserved footprint for an unbuilt proofing tray slot.
+func _draw_proof_slot(i: int) -> void:
+	var c := proof_center(i)
+	var r := Rect2(c.x - 34.0, c.y - 36.0, 68.0, 62.0)
+	Style.gradient_round_rect(self, r, 14.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, r, 14.0, Color(0.85, 0.92, 1.0, 0.42), 3.0, 8)
+	var plus_c := Vector2(c.x, c.y - 9.0)
+	draw_circle(plus_c, 13.0, Color(0.10, 0.16, 0.22, 0.24))
+	draw_circle(plus_c, 11.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-6.0, 0.0), plus_c + Vector2(6.0, 0.0), Color(1, 1, 1, 0.55), 3.0, true)
+	draw_line(plus_c + Vector2(0.0, -6.0), plus_c + Vector2(0.0, 6.0), Color(1, 1, 1, 0.55), 3.0, true)
+	_text_centered("PROOF %d" % (i + 1), Vector2(c.x, c.y + 17.0), 13, Color(0.90, 0.96, 1.0, 0.62))
 
 
 # --- ovens -----------------------------------------------------------------
 
 func _draw_oven_slots() -> void:
-	# Soft footprints under each unbuilt oven anchor hint where more can go.
-	for i in range(oven_count, mini(7, oven_count + 2)):
-		var c := oven_center(i)
-		var r := Rect2(c.x - 38.0, c.y - 36.0, 76.0, 76.0)
-		Style.gradient_round_rect(self, r, 18.0, Color(0.25, 0.18, 0.20, 0.10), Color(0.15, 0.10, 0.20, 0.08), 6)
-		Style.outline_round_rect(self, r, 18.0, Color(0.28, 0.20, 0.22, 0.25), 3.0, 6)
+	# Reserved footprints for unbuilt ovens up to the bakery's max capacity.
+	for i in range(oven_count, max_ovens):
+		_draw_oven_slot(i)
+
+
+## Reserved footprint for an unbuilt oven machine.
+func _draw_oven_slot(i: int) -> void:
+	var c := oven_center(i)
+	var r := Rect2(c.x - 38.0, c.y - 36.0, 76.0, 76.0)
+	Style.gradient_round_rect(self, r, 18.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, r, 18.0, Color(0.85, 0.92, 1.0, 0.42), 3.0, 8)
+	var plus_c := Vector2(c.x, c.y - 12.0)
+	draw_circle(plus_c, 13.0, Color(0.10, 0.16, 0.22, 0.24))
+	draw_circle(plus_c, 11.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-6.0, 0.0), plus_c + Vector2(6.0, 0.0), Color(1, 1, 1, 0.55), 3.0, true)
+	draw_line(plus_c + Vector2(0.0, -6.0), plus_c + Vector2(0.0, 6.0), Color(1, 1, 1, 0.55), 3.0, true)
+	_text_centered("OVEN %d" % (i + 1), Vector2(c.x, c.y + 25.0), 13, Color(0.90, 0.96, 1.0, 0.62))
 
 
 # --- counter ---------------------------------------------------------------
@@ -422,6 +535,12 @@ func _draw_counter() -> void:
 	var cx := COUNTER_CENTER.x
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(cx, 1380.0), Vector2(164.0, 24.0), Color(0.20, 0.10, 0.05, 0.28))
+	var counter_art := Art.texture("bakery_counter")
+	if counter_art != null:
+		Art.draw_bottom_centered(self, counter_art, Vector2(cx, 1384.0), 260.0)
+		if cashier_hired:
+			_draw_cashier(cx)
+		return
 	# Back posts.
 	for px in [cx - 122.0, cx + 106.0]:
 		var post := Rect2(px, 1202.0, 16.0, 176.0)
@@ -451,17 +570,7 @@ func _draw_counter() -> void:
 		draw_line(Vector2(rx, case_rect.position.y + 5.0), Vector2(rx, case_rect.end.y - 6.0), Color(0.35, 0.25, 0.15, 0.30), 3.0, true)
 	# Cashier behind the counter once hired.
 	if cashier_hired:
-		var hc := Vector2(cx, 1264.0)
-		Style.gradient_round_rect(self, Rect2(cx - 27.0, 1276.0, 54.0, 18.0), 8.0, outline, outline, 4)
-		Style.gradient_round_rect(self, Rect2(cx - 23.0, 1278.0, 46.0, 16.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
-		draw_circle(hc, 22.0, outline)
-		Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
-		var cap := Rect2(hc.x - 17.0, hc.y - 26.0, 34.0, 13.0)
-		Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
-		Style.gradient_round_rect(self, cap, 5.0, Color("#e06a78"), Color("#b34256"), 4)
-		draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
-		draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
-		draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+		_draw_cashier(cx)
 	# Counter body drawn last so the cashier sits behind it.
 	var counter := Rect2(cx - 132.0, 1298.0, 264.0, 86.0)
 	Style.gradient_round_rect(self, Rect2(counter.position + Vector2(0.0, 8.0), counter.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.2), 6)
@@ -474,9 +583,29 @@ func _draw_counter() -> void:
 		draw_line(Vector2(lx, 1334.0), Vector2(lx, 1376.0), Color(0.42, 0.24, 0.10, 0.42), 4.0, true)
 
 
+func _draw_cashier(cx: float) -> void:
+	var cashier_art := Art.texture("bakery_cashier")
+	if cashier_art != null:
+		Art.draw_bottom_centered(self, cashier_art, Vector2(cx, 1312.0), 130.0)
+		return
+	var outline := Style.OUTLINE_DEEP
+	var hc := Vector2(cx, 1264.0)
+	Style.gradient_round_rect(self, Rect2(cx - 27.0, 1276.0, 54.0, 18.0), 8.0, outline, outline, 4)
+	Style.gradient_round_rect(self, Rect2(cx - 23.0, 1278.0, 46.0, 16.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
+	draw_circle(hc, 22.0, outline)
+	Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
+	var cap := Rect2(hc.x - 17.0, hc.y - 26.0, 34.0, 13.0)
+	Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
+	Style.gradient_round_rect(self, cap, 5.0, Color("#e06a78"), Color("#b34256"), 4)
+	draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
+	draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
+	draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+
+
 # --- purchase pads ---------------------------------------------------------
 
 func _draw_pads() -> void:
+	var pad_art := Art.texture("bakery_pad")
 	for p in pads:
 		var c: Vector2 = p["center"]
 		var enabled := bool(p["affordable"])
@@ -484,19 +613,24 @@ func _draw_pads() -> void:
 		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 10.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.24), 8)
 		if enabled:
 			Style.outline_round_rect(self, Rect2(c.x - half.x - 6.0, c.y - half.y - 6.0, PAD_SIZE.x + 12.0, PAD_SIZE.y + 12.0), 22.0, Color(0.45, 0.75, 1.0, 0.28), 6.0, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
-		var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
-		var bottom := Color("#1f74e8") if enabled else Color("#234f96")
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
-		Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
-		var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
-		Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
-				draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
-				draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		if pad_art != null:
+			var mod := Color(1, 1, 1, 1) if enabled else Color(0.72, 0.78, 0.92, 1.0)
+			Art.draw_centered(self, pad_art, c + Vector2(0.0, 4.0), 92.0, mod)
+		else:
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
+			var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
+			var bottom := Color("#1f74e8") if enabled else Color("#234f96")
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
+			Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
+			var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
+			Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
+			Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
+					draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
+					draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		# Down arrow above the pad.
 		var ac := Vector2(c.x, c.y - half.y - 22.0)
 		var arrow := PackedVector2Array([
 			ac + Vector2(-26.0, -20.0), ac + Vector2(26.0, -20.0), ac + Vector2(0.0, 6.0),
@@ -508,37 +642,3 @@ func _draw_pads() -> void:
 		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
-
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, DOUGH_PILL, BAKERY_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-
-	# Dough ball / flour sack icon.
-	var dc := Vector2(DOUGH_PILL.position.x + 48.0, DOUGH_PILL.position.y + 44.0)
-	var sack := Rect2(dc.x - 19.0, dc.y - 18.0, 38.0, 40.0)
-	Style.gradient_round_rect(self, sack.grow(4.0), 10.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, sack, 10.0, Color("#f4ead4"), Color("#c9b18a"), 4)
-	Style.fill_ellipse(self, Vector2(dc.x, dc.y - 18.0), Vector2(13.0, 5.0), Color("#fffdf6"))
-	draw_line(Vector2(dc.x - 13.0, dc.y + 4.0), Vector2(dc.x + 13.0, dc.y + 4.0), Color("#4a7fc4"), 5.0, true)
-	draw_circle(Vector2(dc.x, dc.y - 2.0), 7.0, Color("#e8c48c"))
-	draw_circle(Vector2(dc.x - 2.0, dc.y - 4.0), 2.4, Color(1, 1, 1, 0.5))
-
-	# Bread loaf icon for the bakery level pill.
-	var bc := Vector2(BAKERY_PILL.position.x + 48.0, BAKERY_PILL.position.y + 44.0)
-	var loaf := Rect2(bc.x - 25.0, bc.y - 16.0, 50.0, 31.0)
-	Style.gradient_round_rect(self, loaf.grow(3.5), 15.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
-	Style.gradient_round_rect(self, loaf, 15.0, Color("#ffd98a"), Color("#d28a36"), 6)
-	Style.fill_ellipse(self, bc + Vector2(-8.0, -6.0), Vector2(11.0, 4.0), Color(1, 1, 1, 0.35))
-	for sx in [-10.0, 0.0, 10.0]:
-		draw_line(Vector2(bc.x + sx - 3.0, bc.y - 6.0), Vector2(bc.x + sx + 3.0, bc.y + 6.0), Color("#a8621f"), 2.6, true)

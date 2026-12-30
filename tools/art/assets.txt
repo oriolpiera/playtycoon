@@ -25,6 +25,192 @@ customer_c_back | 512 | a cute chubby village customer seen from behind in three
 seller | 512 | a smiling market vendor wearing a blue cap and blue apron standing behind a small wooden counter, upper body, cute chunky cartoon character
 pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
 
+# Cafeteria Tycoon asset batch (loader wired in games/cafeteria/cafeteria_art.gd;
+# vector fallback remains active until these sprites are generated and copied to
+# games/cafeteria/assets/).
+espresso_machine | 512 | a shiny steel espresso machine with a warm cup on top, front panel gauge, portafilter and steam wand, cute chunky cartoon cafe prop
+cup | 512 | a takeaway white coffee cup on a saucer with a handle and brown coffee surface, cute miniature cafe prop
+barista_front | 512 | a friendly young cafe barista wearing a red apron and a tall white chef toque, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+barista_back | 512 | a friendly young cafe barista wearing a red apron and a tall white chef toque, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+picker_front | 512 | a friendly cafe helper wearing a green apron and a green cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+picker_back | 512 | a friendly cafe helper wearing a green apron and a green cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+barista_helper_front | 512 | a friendly cafe helper wearing an orange apron and an orange cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+barista_helper_back | 512 | a friendly cafe helper wearing an orange apron and an orange cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+cleaner_front | 512 | a friendly cafe cleaner wearing a blue apron and a blue cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+cleaner_back | 512 | a friendly cafe cleaner wearing a blue apron and a blue cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+cashier | 512 | a smiling cafe cashier wearing an orange cap standing behind a small wooden counter, upper body, cute chunky cartoon character
+counter | 768 | a cafe service counter with an orange and cream striped awning, glass display case with cups and croissants, wooden front and side posts, cute miniature cafe building
+cafe_facade | 1024 | a teal cafe storefront with a pitched roof, orange and cream striped awning over the door, round coffee cup sign on the gable and a warm lit window, cute miniature cafe building, front gable view with no side bays
+cafe_bay | 768 | a small teal cafe side annexe with a pitched roof, one glowing square window and cream corner trims, cute miniature cafe building
+grinder_table | 512 | a wooden cafe prep table with a metal coffee grinder on the left and a white bowl of brown coffee grounds on the right, cute miniature cafe prop
+pass_board | 512 | a round wooden pickup tray board with a light woven mat center for serving coffee cups, three-quarter top-down view, cute miniature cafe prop
+coffee_ripe | 512 | a cluster of glossy green coffee bushes covered in ripe red coffee cherries, cute miniature cafe crop prop
+coffee_grow | 512 | a cluster of young green coffee sprouts with small leaves, cute miniature cafe crop prop
+planter | 512 | a small wooden planter box with green leafy plants and red coffee cherries, cute miniature cafe decor prop
+
+# Hotel Tycoon asset batch (hotel_art.gd loads these from games/hotel/assets/ when generated)
+hotel_facade | 1024 | a charming small hotel facade with a purple pitched roof, blue-violet walls, white trim, a glowing HOTEL sign with a bed icon, wooden double entrance door and one lit window, cute miniature hotel building, front view, no side wings
+hotel_wing | 768 | a narrow matching hotel side wing annexe with a purple pitched roof, blue-violet wall and one glowing window, cute miniature hotel building matching the main facade
+reception_desk | 768 | a polished wooden hotel reception counter desk with a small brass service bell and a computer monitor on top, no people and no wall key board, cute miniature lobby prop
+tp_cart | 512 | a small housekeeping cart with white toilet paper rolls stacked on top, a beige linen bag and two wheels, cute miniature hotel prop
+manager_front | 512 | a friendly hotel manager wearing a white chef-style jacket, red apron and tall white chef toque, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager | 512 | a friendly hotel manager wearing a white chef-style jacket, red apron and tall white chef toque, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+manager_front_cleaner | 512 | a friendly hotel cleaner wearing a white jacket, green apron and green cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager_cleaner | 512 | a friendly hotel cleaner wearing a white jacket, green apron and green cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+manager_front_attendant | 512 | a friendly hotel attendant wearing a white jacket, orange apron and orange cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager_attendant | 512 | a friendly hotel attendant wearing a white jacket, orange apron and orange cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+manager_front_blue | 512 | a friendly hotel staff member wearing a white jacket, blue apron and blue cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+manager_blue | 512 | a friendly hotel staff member wearing a white jacket, blue apron and blue cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+guest_a | 512 | a cute chubby hotel guest wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+guest_a_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+guest_b | 512 | a cute chubby hotel guest wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+guest_b_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+guest_c | 512 | a cute chubby hotel guest wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+guest_c_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+
+# Car Wash Tycoon asset batch (wired behind carwash_art.gd; vector fallback until generated)
+# Characters default to front-facing; *_back sprites are shown when walking up.
+carwash_car | 512 | a cute compact cartoon car side profile facing left with glossy colorful paint and big friendly headlights, no driver, cute chunky game vehicle
+carwash_player | 512 | a cheerful car wash worker wearing blue overalls and a red cap, facing the camera in three-quarter front view, cute chunky cartoon character standing with arms at sides
+carwash_player_back | 512 | a cheerful car wash worker wearing blue overalls and a red cap, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+carwash_detailer | 512 | a friendly car wash detailer wearing green overalls and a green cap, facing the camera in three-quarter front view, holding a yellow sponge, cute chunky cartoon character
+carwash_detailer_back | 512 | a friendly car wash detailer wearing green overalls and a green cap, seen from behind in three-quarter rear view, holding a yellow sponge, cute chunky cartoon character
+carwash_attendant | 512 | a friendly car wash attendant wearing orange overalls and an orange cap, facing the camera in three-quarter front view, holding a white towel, cute chunky cartoon character
+carwash_attendant_back | 512 | a friendly car wash attendant wearing orange overalls and an orange cap, seen from behind in three-quarter rear view, holding a white towel, cute chunky cartoon character
+carwash_cashier | 512 | a friendly cashier wearing teal overalls and a teal visor, facing the camera in three-quarter front view, holding a gold coin, cute chunky cartoon character
+carwash_cashier_back | 512 | a friendly cashier wearing teal overalls and a teal visor, seen from behind in three-quarter rear view, holding a gold coin, cute chunky cartoon character
+carwash_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, holding a yellow wash ticket, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carwash_customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+carwash_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, holding a yellow wash ticket, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carwash_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+carwash_customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, holding a yellow wash ticket, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carwash_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+carwash_booth | 768 | a small blue toll booth with a yellow striped roof canopy, glass counter window and gold coin sign, cute miniature car wash pay booth
+carwash_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
+# Pizza Tycoon asset batch (name | size | description)
+# Not generated yet: games/pizzeria/pizzeria_art.gd keeps the vector fallback
+# active until these PNGs are dropped into games/pizzeria/assets/.
+
+pizzeria_chef | 512 | a friendly pizzaiolo chef wearing a tall white toque, white double-breasted jacket and red apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_front | 512 | a friendly pizzaiolo chef wearing a tall white toque, white double-breasted jacket and red apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_gardener | 512 | a friendly pizzaiolo chef wearing a white toque, white jacket and green apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_gardener_front | 512 | a friendly pizzaiolo chef wearing a white toque, white jacket and green apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_runner | 512 | a friendly pizzaiolo chef wearing a white toque, white jacket and orange apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+pizzeria_chef_runner_front | 512 | a friendly pizzaiolo chef wearing a white toque, white jacket and orange apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+pizzeria_cashier | 512 | a smiling cashier wearing a white chef toque and cream jacket behind a small wooden counter, upper body, cute chunky cartoon character
+pizzeria_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+pizzeria_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+pizzeria_customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+pizzeria_customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+pizzeria_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+pizzeria_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+pizzeria_oven | 512 | a rounded brick pizza oven with a glowing arched mouth, small fire inside and short chimney, cute miniature kitchen appliance
+pizzeria_pizza | 512 | a top-down round cooked pizza with golden crust, melted cheese and red pepperoni slices, cute miniature food prop
+pizzeria_prep_table | 512 | a chunky wooden kitchen prep table with a cutting board, empty tabletop space for a separately drawn sauce bowl, cute miniature furniture
+pizzeria_counter | 768 | a small pizzeria service counter with a green white and red striped awning, glass display case with pizzas and warm wooden base, cute miniature shop fixture
+pizzeria_tomato_ripe | 512 | a leafy tomato plant cluster with ripe bright red tomatoes, cute miniature garden crop
+pizzeria_tomato_grow | 512 | a cluster of young green tomato sprouts with small leaves, cute miniature garden crop
+pizzeria_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
+# Gas Station Tycoon asset batch (name | size | description)
+# Wired through games/gasstation/gasstation_art.gd into games/gasstation/assets/;
+# vector fallback stays active until the PNGs are generated and copied there.
+gas_kiosk | 768 | a small 3/4 view convenience store kiosk with a red striped awning, cream walls, a blue sign, and a counter window with colorful snack shelves, cute miniature gas station building
+gas_tanker | 768 | a cute blue and white fuel tanker truck with a rounded tank labeled FUEL, facing left in 3/4 view, miniature gas station prop
+gas_pump | 512 | a cute retro fuel pump pedestal with a red cap and blue screen on a pale concrete island slab, 3/4 view, miniature gas station prop
+gas_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+gas_worker_front | 512 | a friendly young gas station attendant with a red cap and blue overalls over a white shirt, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+gas_worker_back | 512 | a friendly young gas station attendant with a red cap and blue overalls over a white shirt, seen from behind in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+gas_attendant_front | 512 | a friendly gas station pump attendant with an orange cap and orange overalls over a white shirt holding a red fuel nozzle, facing the camera in three-quarter front view, cute chunky cartoon character
+gas_attendant_back | 512 | a friendly gas station pump attendant with an orange cap and orange overalls over a white shirt holding a red fuel nozzle, seen from behind in three-quarter rear view, cute chunky cartoon character
+gas_cashier_front | 512 | a cheerful gas station cashier with a teal cap and teal overalls holding a gold coin, facing the camera in three-quarter front view, cute chunky cartoon character
+gas_supplier_front | 512 | a friendly fuel supplier with a yellow cap and yellow overalls holding a red fuel can with a drop, facing the camera in three-quarter front view, cute chunky cartoon character
+gas_car | 512 | a cute compact side-profile car facing left, glossy red body with blue windows, rounded chunky shape, miniature cartoon vehicle
+
+# Carpentry Tycoon asset batch (loader: games/carpentry/carpentry_art.gd, sprites drop into games/carpentry/assets/)
+# Derived recolours (not generated, hue-shift carpentry_carpenter.png / carpentry_carpenter_front.png):
+#   carpentry_carpenter_logger, carpentry_carpenter_sawyer, carpentry_carpenter_runner,
+#   carpentry_carpenter_front_logger, carpentry_carpenter_front_sawyer, carpentry_carpenter_front_runner
+carpentry_timber_ripe | 512 | a freshly cut brown timber log resting beside a tree stump on a small earth patch, ready to harvest, cute miniature woodworking prop
+carpentry_timber_grow | 512 | a small green sapling sprouting from a fresh tree stump on a small earth patch, regrowing timber, cute miniature woodworking prop
+carpentry_workshop | 1024 | a cream plaster and dark timber carpentry workshop facade with an amber shingle roof, crossed-tool sign, green striped awning and open door, cute miniature building, front gable view with no side bays
+carpentry_workshop_bay | 768 | a small cream plaster and timber workshop side annexe bay with an amber shingle roof, one lit square window and green trim, cute miniature building
+carpentry_sawmill | 768 | a small wooden sawmill shed with a green pitched roof, open front and a big silver circular saw blade, stacked logs beside it, cute miniature workshop building
+carpentry_workbench | 512 | a sturdy wooden carpenter workbench with a vise, hanging wrench and sawdust, side three-quarter view, cute miniature workshop prop
+carpentry_carpenter | 512 | a friendly young carpenter wearing an orange leather apron, cream shirt and green cap, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+carpentry_carpenter_front | 512 | a friendly young carpenter wearing an orange leather apron, cream shirt and green cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+carpentry_cashier | 512 | a smiling workshop cashier wearing a green cap and green vest standing behind a small wooden counter, upper body, cute chunky cartoon character
+carpentry_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carpentry_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carpentry_customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+carpentry_customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+carpentry_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+carpentry_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+carpentry_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
+# Laundry Tycoon asset batch (vector fallback stays active until generated and
+# copied into games/laundry/assets/; loader: games/laundry/laundry_art.gd)
+laundry_worker | 512 | a friendly young laundromat worker wearing a teal apron and cap, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+laundry_worker_front | 512 | a friendly young laundromat worker wearing a teal apron and cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+laundry_customer_a | 512 | a cute chubby neighborhood customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+laundry_customer_b | 512 | a cute chubby neighborhood customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+laundry_customer_c | 512 | a cute chubby neighborhood customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+laundry_customer_a_back | 512 | a cute chubby neighborhood customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+laundry_customer_b_back | 512 | a cute chubby neighborhood customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+laundry_customer_c_back | 512 | a cute chubby neighborhood customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+laundry_cashier | 512 | a smiling laundromat cashier wearing a blue cap and blue apron standing behind a counter, upper body, cute chunky cartoon character
+laundry_facade | 1024 | a cute miniature laundromat storefront with cream walls, a teal pitched roof, teal and cream striped awning, round washing machine signboard, glass door and window, front gable view with no side bays
+laundry_facade_bay | 768 | a small cream laundromat annexe bay with a teal pitched roof, one blue glass window and white corner trims, cute miniature building
+laundry_basket | 512 | a round woven wicker laundry basket, empty inside, three-quarter front view, cute miniature laundromat prop
+laundry_soap_shelf | 512 | a wooden shelf rack holding three colorful detergent bottles with yellow caps and a few soap bubbles, cute miniature laundromat prop
+laundry_washer | 512 | a white front-loading washing machine with a round glass door and blue control panel, cute miniature laundromat appliance
+laundry_dryer | 512 | a cream front-loading tumble dryer with a round glass door and warm orange control panel, cute miniature laundromat appliance
+laundry_fold_table | 768 | a wooden folding table with neat stacks of folded white and light blue towels and a small shirt tag, cute miniature laundromat prop
+laundry_counter | 768 | a laundromat service counter with a teal and cream striped awning, glass display case and pale blue counter, no person, cute miniature laundromat fixture
+laundry_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+laundry_plant | 512 | a potted green leafy plant in a terracotta pot, cute miniature laundromat decor prop
+laundry_mop_bucket | 512 | a blue mop bucket with a wooden mop handle, cute miniature laundromat cleaning prop
+laundry_bundle_dirty | 512 | a tied dark purple laundry sack with a yellow drawstring, cute miniature laundromat prop
+laundry_bundle_wet | 512 | a dripping blue wet laundry bundle with water droplets, cute miniature laundromat prop
+laundry_bundle_dry | 512 | a fluffy cream dry laundry bundle with soft folds, cute miniature laundromat prop
+laundry_bundle_folded | 512 | a neat stack of folded white and light blue laundry tied with a golden ribbon, cute miniature laundromat prop
+# Derived worker recolours once generated: laundry_worker_picker / _runner / _folder
+# and laundry_worker_front_picker / _runner / _folder (hue-shifted apron/cap).
+
+# Bakery Tycoon asset batch (name | size | description)
+# Wired through games/bakery/bakery_art.gd with the vector pass as fallback.
+# Generated PNGs go in games/bakery/assets/ with these exact names.
+bakery_building | 1024 | a cream and rose bakery storefront with a pitched rose tiled roof, striped pink and cream awning, wooden door and warm glowing window, golden bread loaf sign in the gable, cute miniature shop building, front gable view with no side bays
+bakery_bay | 768 | a small cream bakery side bay annexe with a pitched rose roof, lit square window and cream corner trims, cute miniature shop building
+bakery_flour_sacks | 512 | two stacked cream flour sacks with blue stripe labels and open tops full of flour, cute miniature bakery prop
+bakery_prep_table | 512 | a wooden baker prep table with a mixing bowl of dough, dough balls and a rolling pin, cute miniature bakery prop
+bakery_proof_rack | 768 | a wooden proofing rack with warm wood slats and empty tray shelves, cute miniature bakery prop
+bakery_oven | 512 | a stone bakery oven with a rounded dome, arched mouth and chimney, cute miniature bakery prop
+bakery_dough_tray | 512 | a wooden proofing tray board with a pale floured center, empty, three-quarter top-down view, cute miniature bakery prop
+bakery_bread | 512 | a golden crusty bread loaf with scoring marks and soft highlight, cute miniature bakery prop
+bakery_counter | 1024 | a bakery display counter with a pink and cream striped scalloped awning, glass display case and warm wooden counter, cute miniature shop counter
+bakery_cashier | 512 | a friendly bakery cashier wearing a pink cap and cream apron standing behind a small counter, upper body, cute chunky cartoon character smiling
+bakery_baker | 512 | a friendly young baker wearing a tall white toque and rose pink apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+bakery_baker_front | 512 | a friendly young baker wearing a tall white toque and rose pink apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+bakery_helper | 512 | a friendly baker helper wearing a tall white toque and green apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+bakery_helper_front | 512 | a friendly baker helper wearing a tall white toque and green apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+bakery_packer | 512 | a friendly bakery packer wearing a tall white toque and orange apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
+bakery_packer_front | 512 | a friendly bakery packer wearing a tall white toque and orange apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
+bakery_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+bakery_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+bakery_customer_c | 512 | a cute chubby village customer wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+bakery_customer_a_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
+bakery_customer_b_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
+bakery_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+bakery_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
+
 # Supermarket Tycoon asset batch (name | size | description)
 # Wired behind games/supermarket/supermarket_art.gd; vector fallback stays active
 # until the sprites are generated into games/supermarket/assets/.

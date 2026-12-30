@@ -13,6 +13,7 @@ extends Node2D
 const Gen := preload("res://games/carwash/carwash_generator.gd")
 const Daily := preload("res://core/daily_seed.gd")
 const WorldView := preload("res://games/carwash/carwash_world_view.gd")
+const HudView := preload("res://games/carwash/carwash_hud_view.gd")
 const JoystickView := preload("res://scripts/world/joystick_view.gd")
 const WorkerView := preload("res://games/carwash/carwash_worker_view.gd")
 const CarView := preload("res://games/carwash/carwash_car_view.gd")
@@ -48,6 +49,7 @@ const PAD_EQUIP_POS := Vector2(345.0, 1450.0)
 const PAD_DETAILER_POS := Vector2(540.0, 1450.0)
 const PAD_ATTENDANT_POS := Vector2(735.0, 1450.0)
 const PAD_CASHIER_POS := Vector2(920.0, 1450.0)
+const CAMERA_ZOOM := 1.5
 
 var level: Dictionary = {}
 var mode := "daily"
@@ -108,12 +110,18 @@ var test_skip_reload := false
 var manual_sim := false
 
 # Views.
+var world_viewport: SubViewport
+var world_camera: Camera2D
+var world_ui: Node2D
+var viewport_rect: TextureRect
+var hud_view: Node2D
 var world_view: Node2D
 var npc_layer: Node2D
 var player_root: Node2D
 var player_view: Node2D
 var joystick_view: Node2D
 var fx_layer: Node2D
+var screen_fx_layer: Node2D
 var ui_layer: CanvasLayer
 var time_label: Label
 var progress_label: Label
@@ -307,25 +315,57 @@ func _build_scene() -> void:
 	backdrop.z_index = -100
 	add_child(backdrop)
 
+	# The playfield is a zoomed camera view inside a SubViewport so the lot
+	# scrolls with the player while the frame, HUD and joystick stay fixed.
+	world_viewport = SubViewport.new()
+	world_viewport.size = Vector2i(int(WorldView.PLAY_RECT.size.x), int(WorldView.PLAY_RECT.size.y))
+	world_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	world_viewport.disable_3d = true
+	add_child(world_viewport)
+
 	world_view = WorldView.new()
 	world_view.configure(max_bays_cap(), bays, equipment_level, queue_capacity(), _bay_info())
-	add_child(world_view)
+	world_viewport.add_child(world_view)
 
 	npc_layer = Node2D.new()
 	npc_layer.z_index = 7
-	add_child(npc_layer)
+	world_viewport.add_child(npc_layer)
 
 	player_root = Node2D.new()
 	player_root.z_index = 8
 	player_root.position = player_pos
-	add_child(player_root)
+	world_viewport.add_child(player_root)
 	player_view = WorkerView.new()
 	player_view.setup(114.0, 0)
 	player_root.add_child(player_view)
 
 	fx_layer = Node2D.new()
 	fx_layer.z_index = 30
-	add_child(fx_layer)
+	world_viewport.add_child(fx_layer)
+
+	world_ui = Node2D.new()
+	world_ui.z_index = 35
+	world_viewport.add_child(world_ui)
+
+	world_camera = Camera2D.new()
+	world_camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
+	world_camera.position = player_pos
+	# Include the worker's full drawing bounds at every edge of the playfield.
+	world_camera.limit_left = WorldView.PLAY_RECT.position.x
+	world_camera.limit_right = WorldView.PLAY_RECT.end.x
+	world_camera.limit_top = WorldView.PLAY_RECT.position.y - 32.0
+	world_camera.limit_bottom = WorldView.PLAY_RECT.end.y + 50.0
+	world_camera.position_smoothing_enabled = true
+	world_camera.position_smoothing_speed = 7.0
+	world_viewport.add_child(world_camera)
+	world_camera.make_current()
+
+	viewport_rect = _make_viewport_display()
+	add_child(viewport_rect)
+
+	screen_fx_layer = Node2D.new()
+	screen_fx_layer.z_index = 31
+	add_child(screen_fx_layer)
 
 	joystick_view = JoystickView.new()
 	joystick_view.z_index = 40
@@ -335,6 +375,8 @@ func _build_scene() -> void:
 	ui_layer = CanvasLayer.new()
 	ui_layer.layer = 10
 	add_child(ui_layer)
+	hud_view = HudView.new()
+	ui_layer.add_child(hud_view)
 
 	ui_layer.add_child(Style.make_title("CAR WASH TYCOON"))
 	ui_layer.add_child(Style.make_mode("DAILY" if mode == "daily" else "PRACTICE"))
@@ -360,6 +402,36 @@ func _build_scene() -> void:
 	cashier_pad_label = _pad_label()
 
 
+func _make_viewport_display() -> TextureRect:
+	var view_rect := TextureRect.new()
+	view_rect.texture = world_viewport.get_texture()
+	view_rect.position = WorldView.PLAY_RECT.position
+	view_rect.size = WorldView.PLAY_RECT.size
+	view_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	view_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	view_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+uniform vec2 rect_size = vec2(952.0, 1142.0);
+uniform float radius = 40.0;
+void fragment() {
+	vec2 p = UV * rect_size;
+	vec2 q = abs(p - rect_size * 0.5) - (rect_size * 0.5 - vec2(radius));
+	float dist = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+	float mask = 1.0 - smoothstep(-1.0, 0.0, dist);
+	vec4 c = texture(TEXTURE, UV);
+	COLOR = vec4(c.rgb, c.a * mask);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("rect_size", WorldView.PLAY_RECT.size)
+	mat.set_shader_parameter("radius", 40.0)
+	view_rect.material = mat
+	return view_rect
+
+
 func _stat_label(pos: Vector2, width: float, font_size: int = 38) -> Label:
 	var l := Ui.label("", font_size, Color("#ffffff"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -378,7 +450,7 @@ func _station_label(text: String, rect: Rect2, color: Color) -> Label:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_constant_override("outline_size", 6)
 	l.add_theme_color_override("font_outline_color", Style.HUD_OUTLINE)
-	ui_layer.add_child(l)
+	world_ui.add_child(l)
 	return l
 
 
@@ -389,7 +461,7 @@ func _pad_label() -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_constant_override("outline_size", 7)
 	l.add_theme_color_override("font_outline_color", Style.HUD_OUTLINE)
-	ui_layer.add_child(l)
+	world_ui.add_child(l)
 	return l
 
 
@@ -402,6 +474,7 @@ func _process(delta: float) -> void:
 	time_label.text = Ui.format_time(elapsed_ms)
 	if manual_sim:
 		return
+	world_camera.position = player_pos
 	_move_player(delta)
 	_update_workers(delta)
 	_update_cars(delta)
@@ -424,6 +497,10 @@ func _move_player(delta: float) -> void:
 		return
 	move_dir = joystick_knob / JOYSTICK_RADIUS
 	moving = true
+	if move_dir.y < -0.15:
+		player_view.set_facing("back")
+	elif move_dir.y > 0.15:
+		player_view.set_facing("front")
 	player_pos += move_dir * PLAYER_SPEED * delta
 	player_pos.x = clampf(player_pos.x, PLAY_MIN.x, PLAY_MAX.x)
 	player_pos.y = clampf(player_pos.y, PLAY_MIN.y, PLAY_MAX.y)
@@ -433,12 +510,14 @@ func _move_player(delta: float) -> void:
 func _animate_player(delta: float) -> void:
 	if moving:
 		walk_phase += delta * 13.0
-		player_view.position = Vector2(0.0, -absf(sin(walk_phase)) * 5.0)
-		player_view.rotation = sin(walk_phase) * 0.055
+		player_view.position = Vector2(-sin(walk_phase) * 2.0, -absf(sin(walk_phase)) * 6.0)
+		player_view.rotation = sin(walk_phase) * 0.085
+		player_view.scale = Vector2(1.0 + sin(walk_phase) * 0.04, 1.0 - sin(walk_phase) * 0.035)
 	else:
 		var k := minf(1.0, delta * 12.0)
 		player_view.position = player_view.position.lerp(Vector2.ZERO, k)
 		player_view.rotation = lerpf(player_view.rotation, 0.0, k)
+		player_view.scale = player_view.scale.lerp(Vector2.ONE, k)
 
 
 # --- joystick input --------------------------------------------------------
@@ -799,6 +878,7 @@ func _update_cars(delta: float) -> void:
 func _move_worker(w: Dictionary, delta: float, speed: float) -> void:
 	var view = w["view"]
 	var pos: Vector2 = w["pos"]
+	var start_pos := pos
 	var target: Vector2 = w["target"]
 	var step := speed * delta
 	var moved := false
@@ -810,11 +890,24 @@ func _move_worker(w: Dictionary, delta: float, speed: float) -> void:
 		moved = true
 	w["pos"] = pos
 	if moved:
-		w["phase"] = float(w["phase"]) + delta * 12.0
+		w["phase"] = float(w["phase"]) + delta * 13.0
 	if view != null and is_instance_valid(view):
-		var bob := -absf(sin(float(w["phase"]))) * 4.0 if moved else 0.0
-		view.position = pos + Vector2(0.0, bob)
-		view.rotation = sin(float(w["phase"])) * 0.05 if moved else 0.0
+		if moved:
+			var step_vec := pos - start_pos
+			if step_vec.y < -0.05:
+				view.set_facing("back")
+			elif step_vec.y > 0.05:
+				view.set_facing("front")
+			var phase := float(w["phase"])
+			var bob := -absf(sin(phase)) * 5.0
+			var sway := -sin(phase) * 2.0
+			view.position = pos + Vector2(sway, bob)
+			view.rotation = sin(phase) * 0.08
+			view.scale = Vector2(1.0 + sin(phase) * 0.04, 1.0 - sin(phase) * 0.035)
+		else:
+			view.position = pos
+			view.rotation = 0.0
+			view.scale = Vector2.ONE
 
 
 func _update_workers(delta: float) -> void:
@@ -836,7 +929,8 @@ func _update_workers(delta: float) -> void:
 		if target_bay >= 0:
 			w["target"] = world_view.station_point(target_bay, int(bay_stage[target_bay]))
 			w["has_target"] = true
-		_move_worker(w, delta, DETAILER_SPEED)
+		if bool(w["has_target"]):
+			_move_worker(w, delta, DETAILER_SPEED)
 	# Attendant walks toward bays it loads.
 	if attendant_hired:
 		var aw: Dictionary = workers["attendant"]
@@ -993,7 +1087,7 @@ func _float_text(text: String, pos: Vector2, color: Color) -> void:
 	l.size = Vector2(340.0, 46.0)
 	l.add_theme_constant_override("outline_size", 8)
 	l.add_theme_color_override("font_outline_color", Style.HUD_OUTLINE)
-	ui_layer.add_child(l)
+	world_ui.add_child(l)
 	var tw: Tween = l.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(l, "position", l.position + Vector2(0.0, -72.0), 0.65).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
@@ -1020,7 +1114,7 @@ func _win() -> void:
 	elapsed_ms = maxi(1, Time.get_ticks_msec() - start_ms)
 	time_label.text = Ui.format_time(elapsed_ms)
 	AudioManager.play("win")
-	Juice.confetti(fx_layer)
+	Juice.confetti(screen_fx_layer)
 
 	var lines: Array = ["%d coins earned  -  %d cars washed  -  %d bays" % [earned, cars_washed, bays]]
 	if mode == "daily":

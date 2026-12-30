@@ -4,6 +4,7 @@ extends Node2D
 ## or baked with a golden loaf waiting in the mouth.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/bakery/bakery_art.gd")
 
 var size := 82.0
 var state := "free"
@@ -68,6 +69,11 @@ func _draw() -> void:
 	var line := maxf(3.2, s * 0.05)
 	# Ground shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.40), Vector2(s * 0.40, s * 0.11), Color(0.14, 0.08, 0.04, 0.26))
+	var oven_art := Art.texture("bakery_oven")
+	if oven_art != null:
+		Art.draw_bottom_centered(self, oven_art, Vector2(0.0, s * 0.40), s * 0.95)
+		_draw_state_overlay(s)
+		return
 	# Stone base.
 	var base := Rect2(-s * 0.38, s * 0.02, s * 0.76, s * 0.34)
 	Style.gradient_round_rect(self, base.grow(line * 0.5), s * 0.08, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 6)
@@ -89,6 +95,10 @@ func _draw() -> void:
 	var chimney := Rect2(s * 0.18, -s * 0.42, s * 0.15, s * 0.22)
 	Style.gradient_round_rect(self, chimney.grow(line * 0.4), s * 0.035, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 	Style.gradient_round_rect(self, chimney, s * 0.035, Color("#b9825c"), Color("#875537"), 4)
+	_draw_state_overlay(s)
+
+
+func _draw_state_overlay(s: float) -> void:
 	if state == "baking":
 		# Warm fire inside the mouth.
 		Style.fill_ellipse(self, Vector2(0.0, s * 0.19), Vector2(s * 0.15, s * 0.08), Color("#ff7a22"))

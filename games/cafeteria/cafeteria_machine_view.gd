@@ -3,6 +3,7 @@ extends Node2D
 ## Vector-drawn espresso machine: idle hum, brew hop, low-grounds badge.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/cafeteria/cafeteria_art.gd")
 
 var size := 90.0
 var low_grounds := false
@@ -67,6 +68,12 @@ func _draw() -> void:
 	var line := maxf(3.5, s * 0.05)
 	# Ground shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.42), Vector2(s * 0.36, s * 0.09), Color(0.02, 0.02, 0.10, 0.26))
+	var art := Art.texture("espresso_machine")
+	if art != null:
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.42), s * 1.02)
+		if low_grounds:
+			_draw_low_grounds_badge(s)
+		return
 	# Drip tray.
 	var tray := Rect2(-s * 0.34, s * 0.24, s * 0.68, s * 0.16)
 	Style.gradient_round_rect(self, tray.grow(line * 0.5), s * 0.05, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
@@ -102,8 +109,12 @@ func _draw() -> void:
 	# Highlight.
 	Style.fill_ellipse(self, Vector2(-s * 0.16, -s * 0.18), Vector2(s * 0.08, s * 0.035), Color(1, 1, 1, 0.4))
 	if low_grounds:
-		var bc := Vector2(s * 0.22, -s * 0.52)
-		draw_circle(bc, s * 0.135, Style.OUTLINE_DEEP)
-		draw_circle(bc, s * 0.108, Color("#ff4d5e"))
-		Style.gradient_round_rect(self, Rect2(bc.x - s * 0.022, bc.y - s * 0.072, s * 0.044, s * 0.095), s * 0.022, Color.WHITE, Color("#ffe6e6"), 4)
-		draw_circle(Vector2(bc.x, bc.y + s * 0.056), s * 0.026, Color.WHITE)
+		_draw_low_grounds_badge(s)
+
+
+func _draw_low_grounds_badge(s: float) -> void:
+	var bc := Vector2(s * 0.22, -s * 0.52)
+	draw_circle(bc, s * 0.135, Style.OUTLINE_DEEP)
+	draw_circle(bc, s * 0.108, Color("#ff4d5e"))
+	Style.gradient_round_rect(self, Rect2(bc.x - s * 0.022, bc.y - s * 0.072, s * 0.044, s * 0.095), s * 0.022, Color.WHITE, Color("#ffe6e6"), 4)
+	draw_circle(Vector2(bc.x, bc.y + s * 0.056), s * 0.026, Color.WHITE)

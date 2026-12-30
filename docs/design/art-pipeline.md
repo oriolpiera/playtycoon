@@ -1,9 +1,11 @@
-# Farm Tycoon art pipeline
+# Tycoon art pipeline (Farm Tycoon + Car Wash Tycoon)
 
-Status: **phase 2 delivered** (AI sprite kit from local FLUX.2 klein 4B + BiRefNet,
-wired into the farm views behind `farm_art.gd`, with the phase 1 vector pass kept
-as fallback). Local FLUX pipeline runs on this laptop's CPU, see "Local FLUX
-pipeline" below.
+Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
+klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
+phase 1 vector pass kept as fallback). Hotel Tycoon has the matching loader,
+sprite hooks and asset list wired with the vector fallback live; its sprites drop
+into `games/hotel/assets/` when generated. Local FLUX pipeline runs on this
+laptop's CPU, see "Local FLUX pipeline" below.
 
 Goal: bring the farm prototype close to the look of casual mobile farm ads
 (3/4 isometric, lush, warm light, soft baked shadows, chunky readable characters,
@@ -121,6 +123,60 @@ corners alpha 0; contact sheet at `output_godot/contact_sheet.png`): `chicken`
 | `seller` | 110 px | vendor bust behind the counter |
 | `pad` | 150x90 | blue purchase pad base (arrow/label stay vector) |
 
+## Pizza Tycoon batch (prompts listed, generation pending)
+
+`games/pizzeria/pizzeria_art.gd` mirrors `farm_art.gd` (the `use_art` flag, texture
+cache and `draw_centered` / `draw_bottom_centered` helpers) and every pizzeria view
+keeps its vector pass as fallback. The 20 prompts are appended to
+`tools/art/assets.txt` with a `pizzeria_` prefix so they do not collide with the farm
+batch in `output_godot/`. They have not been generated yet: the local CPU pipeline
+needs roughly 7 minutes per 1024 px asset, so the full batch is impractical for this
+change. Drop generated PNGs into `games/pizzeria/assets/` (names in
+`games/pizzeria/assets/README.md`) and run Godot once to create `.import` sidecars.
+
+| Asset | Size target | Notes |
+|---|---:|---|
+| `pizzeria_chef` / `pizzeria_chef_front` | 130 px | player pizzaiolo, white toque + white jacket + red apron, back/front |
+| `pizzeria_chef_gardener` / `pizzeria_chef_gardener_front` | 110 px | helper variant, green apron, back/front |
+| `pizzeria_chef_runner` / `pizzeria_chef_runner_front` | 110 px | helper variant, orange apron, back/front |
+| `pizzeria_cashier` | 110 px | vendor bust behind the counter |
+| `pizzeria_customer_a/b/c` (+ `_back`) | 102 px | three queue villager variants, front/back |
+| `pizzeria_oven` | 104 px | rounded brick oven with glowing mouth |
+| `pizzeria_pizza` | 46 px | cooked pizza disc |
+| `pizzeria_prep_table` | 160 px | prep table; sauce bowl stays vector |
+| `pizzeria_counter` | 292 px | tricolore counter; cashier stays a separate layer |
+| `pizzeria_tomato_ripe` / `pizzeria_tomato_grow` | 78 px | garden plot crops |
+| `pizzeria_pad` | 92 px | blue purchase pad base (arrow/label stay vector) |
+
+## Gas Station Tycoon sprite kit (wired, vector fallback active)
+
+Status: `games/gasstation/gasstation_art.gd` is wired into the world view
+(kiosk, tanker, pump, pad), worker view (front/back variants) and car view with
+the same cache/`use_art` flag and `draw_centered` / `draw_bottom_centered`
+helpers as Farm Tycoon. The vector drawing remains the active fallback until
+sprites are generated and copied to `games/gasstation/assets/`.
+
+Asset list added to the bottom of `tools/art/assets.txt` (11 entries):
+
+| Asset | Size target | Notes |
+|---|---:|---|
+| `gas_kiosk` | 160 px tall | 3/4 convenience kiosk with red awning and snack counter window |
+| `gas_tanker` | 150 px tall | blue/white tanker truck facing left, tank labeled FUEL |
+| `gas_pump` | 180 px tall | retro pump pedestal on island slab (number/progress/beacon stay vector) |
+| `gas_pad` | 150x90 | blue purchase pad base (arrow/label stay vector) |
+| `gas_worker_front/back` | 130 px | player (red cap, blue overalls), front/back |
+| `gas_attendant_front/back` | 110 px | attendant (orange cap, fuel nozzle), front/back |
+| `gas_cashier_front` | 88 px | cashier (teal cap, coin) |
+| `gas_supplier_front` | 92 px | supplier (yellow cap, fuel can) |
+| `gas_car` | 110 px | side-profile car facing left (gauge/PAY bubble stay vector) |
+
+The local CPU FLUX.2 klein pipeline in `~/src/ComfyUI` is available but 11 new
+assets at ~2.5-7 min each are not practical for this change, so the asset
+prompts are documented and the fallback stays on. To activate later, run
+`tools/art/generate_assets.py --list tools/art/assets.txt`, copy the `gas_*`
+PNGs into `games/gasstation/assets/`, import them in Godot, and set
+`GasstationArt.use_art = false` to force the vector pass if needed.
+
 ## Ground and decor
 
 - Grass: generated tileable grass texture (or improved procedural gradient +
@@ -190,6 +246,185 @@ unchanged:
 Next candidates (phase 2): richer characters (shaded hats/clothes, carry props),
 pad icons, HUD restyle, then replace vector views with AI sprite kit or an isometric
 asset pack if/when available.
+
+## Cafeteria Tycoon sprite kit (loader wired, vector fallback active)
+
+`games/cafeteria/cafeteria_art.gd` mirrors `farm_art.gd` (texture cache,
+`use_art` flag, `draw_centered` / `draw_bottom_centered`) and points at
+`res://games/cafeteria/assets/`. The event prompts are recorded in
+`tools/art/assets.txt` under the Cafeteria section (25 sprites: espresso
+machine, cup, barista/picker/barista-helper/cleaner front+back, three
+customer variants front+back, cashier, counter, cafe facade and bay, grinder
+table, pass board, ripe/growing coffee plots and planter).
+
+The local FLUX.2 klein pipeline in `~/src/ComfyUI` is available on this
+machine, but a ~25 sprite batch at ~7 min/asset on CPU is ~3 hours, so the
+sprites were not generated for this change. The full vector pass remains the
+active rendering path and every view checks its sprite first, so PNGs can be
+generated and copied into `games/cafeteria/assets/` later without touching
+gameplay code. Expected keys and display heights are listed in
+`CafeteriaArt.TARGET_HEIGHT`; anchors are bottom-center for characters,
+buildings, counter, grinder, pass boards and coffee crops, centered for cup
+and planter. Reserved bay/table footprints and the fixed HUD pills stay vector.
+
+## Hotel Tycoon sprite kit (loader ready, vector fallback live)
+
+The hotel views are wired to the same swap layer as the farm, so generated
+sprites can drop in later without touching gameplay code. No hotel PNGs have been
+generated yet: the local CPU pipeline takes ~2-7 min per asset and the hotel kit
+needs 18 sprites, so the vector pass stays the shipped look for now.
+
+- `games/hotel/hotel_art.gd`: texture loader/cache with `use_art` flag (set
+  `HotelArt.use_art = false` to force vector) and `draw_bottom_centered` /
+  `draw_centered` helpers. It reads `res://games/hotel/assets/<name>.png`.
+- `tools/art/assets.txt`: batch descriptions for the 18 hotel assets.
+- Anchors / display heights (`TARGET_HEIGHT`): bottom-center at feet/base for
+  people, facade, wing, reception desk and TP cart; characters 130 px for
+  managers, 100 px for guests, facade 262, wing 205, reception desk 120, TP cart
+  128.
+- Hooks: `hotel_world_view.gd` swaps `hotel_facade` and `hotel_wing` (per hotel
+  level), `reception_desk` and `tp_cart`; `hotel_worker_view.gd` swaps the
+  manager variants (`manager` back / `manager_front` front, plus
+  `_cleaner`/`_attendant`/`_blue`); `hotel_customer_view.gd` swaps
+  `guest_a/b/c` front and `guest_a/b/c_back` back sprites. Rooms, pads, state
+  overlays, labels, world shadows and the HUD pills stay vector.
+- Directional facing and walk cycle work with or without sprites: moving up
+  shows the back view, moving down shows the front view, horizontal movement
+  keeps the current facing. The vector fallback has distinct back views (hair
+  back-of-head, no face); walking uses procedural stride bob, sway/rock and
+  squash in `hotel_game.gd` for the player, helpers, queue/leaver guests and
+  room-bound guests.
+- Assets to generate: `hotel_facade`, `hotel_wing`, `reception_desk`, `tp_cart`,
+  `manager_front`, `manager`, `manager_front_cleaner`, `manager_cleaner`,
+  `manager_front_attendant`, `manager_attendant`, `manager_front_blue`,
+  `manager_blue`, `guest_a`, `guest_a_back`, `guest_b`, `guest_b_back`,
+  `guest_c`, `guest_c_back`.
+- Verified: `smoke_hotel_game.tscn` OK (camera reveal, reserved expansion
+  slots, fixed HUD view, art fallback flag, facing/walk assertions, screen-space
+  win confetti).
+
+## Car Wash Tycoon batch (planned, vector fallback active)
+
+- `games/carwash/carwash_art.gd` mirrors `farm_art.gd`: `use_art` flag, texture
+  cache, `draw_centered` / `draw_bottom_centered`. Missing textures return null so
+  every view keeps its vector-drawn fallback.
+- Asset list lives in `tools/art/assets.txt` (`carwash_*` lines, 17 sprites):
+  `carwash_car`; `carwash_player`, `carwash_detailer`, `carwash_attendant`,
+  `carwash_cashier` and their `_back` variants; `carwash_customer_a/b/c` and
+  their `_back` variants; `carwash_booth`; `carwash_pad`.
+- Wiring: `carwash_car_view.gd` uses `carwash_car`; `carwash_worker_view.gd`
+  selects `carwash_<crew>` / `_back`; `carwash_customer_view.gd` selects
+  `carwash_customer_a/b/c` / `_back`; `carwash_world_view.gd` uses
+  `carwash_booth` and `carwash_pad`. Wash FX, ticket, shadows, halo/arrow and
+  progress bars stay vector.
+- Generation status: not generated yet. The local CPU FLUX pipeline takes
+  ~2-3 min per 512 px asset (~7 min at 1024), so a 17-sprite batch would take
+  ~40+ min of CPU time. Run `generate_assets.py --list tools/art/assets.txt`
+  (or filter the `carwash_*` lines), then copy the cutouts into
+  `games/carwash/assets/` with their `.import` files; no code changes needed.
+
+## Carpentry Tycoon sprite kit (loader wired, asset batch pending)
+
+Status: **loader and asset list delivered**, sprites not generated yet. The local
+FLUX.2 + BiRefNet pipeline is available, but the carpentry batch is deferred and
+the vector 2.5D views remain the active fallback.
+
+- `games/carpentry/carpentry_art.gd`: texture loader/cache with `use_art` flag,
+  `texture`, `clear_cache`, `draw_centered`, `draw_bottom_centered`; reads
+  `res://games/carpentry/assets/<name>.png`. Set `use_art = false` on the
+  preloaded art script to force the vector pass.
+- `tools/art/assets.txt`: carpentry section lists 16 base sprites with the same
+  `name | size | description` format. Names are prefixed `carpentry_` to avoid
+  clobbering farm outputs in `output_godot/`. Copy generated cutouts into
+  `games/carpentry/assets/` with the same file stems.
+- Pending assets: `carpentry_timber_ripe`, `carpentry_timber_grow`,
+  `carpentry_workshop`, `carpentry_workshop_bay`, `carpentry_sawmill`,
+  `carpentry_workbench`, `carpentry_carpenter`, `carpentry_carpenter_front`,
+  `carpentry_cashier`, `carpentry_customer_a/b/c`,
+  `carpentry_customer_a/b/c_back`, `carpentry_pad`.
+- Derived recolours (hue-shift the two carpenter sprites, not generated):
+  `carpentry_carpenter_logger/sawyer/runner` and
+  `carpentry_carpenter_front_logger/sawyer/runner` for helper variants 1/2/3.
+- Wired fallbacks: workshop facade/bays (reserved footprints stay vector),
+  sawmill shed (log pile/plank rack stay vector), workbench (progress bar/chair/
+  check badge stay vector), timber plots (regrow progress bar stays vector),
+  cashier, purchase pad (arrow/label stay vector), worker and customer views
+  (carried props, demand bubble and chair stay vector).
+- Target display sizes: workshop 302 px, workshop bay 205 px, sawmill 240 px,
+  workbench 94 px (84 * 1.12), timber plot ~86 px (90 * 0.96), carpenter 130 px
+  (114 * 1.14), cashier 140 px, customers 102 px, pad 92 px.
+
+## Laundry Tycoon sprite kit (planned, vector fallback active)
+
+Laundry Tycoon ports the same hybrid route with `games/laundry/laundry_art.gd`
+(texture loader/cache with `use_art` flag, `clear_cache`, `draw_centered` and
+`draw_bottom_centered` helpers, assets under `games/laundry/assets/`). No
+bitmap sprites have been generated yet, so the existing 2.5D vector pass is
+active; the loader and view swap paths are wired so PNGs can drop in without
+code changes. The local ComfyUI FLUX.2 klein + BiRefNet pipeline is available
+on this laptop, but a full batch would take hours on CPU, so it was left for a
+dedicated asset session.
+
+Asset descriptions (prefixed `laundry_` to avoid colliding with the farm
+batch in `output_godot/`) are appended to `tools/art/assets.txt`:
+
+| Asset | Size target | Notes |
+|---|---:|---|
+| `laundry_worker` / `laundry_worker_front` | 130 px | worker back/front, teal apron and cap; derived recolours `_picker` green, `_runner` orange, `_folder` purple for back and `laundry_worker_front_*` |
+| `laundry_customer_a/b/c` + `_back` | 100 px | three queue customer variants with back views |
+| `laundry_cashier` | 110 px | cashier bust behind the counter |
+| `laundry_facade` / `laundry_facade_bay` | 302 / 205 px | main storefront (no side bays) and expansion bay annexe |
+| `laundry_basket` | 96 px | empty wicker drop-off basket (dirty pile/refill bar stay vector) |
+| `laundry_soap_shelf` | 152 px | soap bottle shelf by the top-right wall |
+| `laundry_washer` / `laundry_dryer` | 104 / 112 px | front-load machines (state progress bars and ready badges stay vector) |
+| `laundry_fold_table` | 190 px | folding table with folded stacks (ready glow stays vector) |
+| `laundry_counter` | 272 px | service counter with awning and display case (folded bundles stay dynamic) |
+| `laundry_pad` | 92 px | blue purchase pad base (arrow/label stay vector) |
+| `laundry_plant`, `laundry_mop_bucket` | 100 / 96 px | decor props |
+| `laundry_bundle_dirty/wet/dry/folded` | 48 px | carried/display laundry bundles |
+
+Update `tools/art/assets.txt` entries first for any new style direction, then
+run `tools/art/generate_assets.py` for those `laundry_*` lines, copy the cropped
+RGBA PNGs (plus `.import` files, generated by Godot) into
+`games/laundry/assets/`, and verify with `tests/smoke_laundry_game.tscn`.
+Setting `LaundryArt.use_art = false` forces the vector pass for comparison.
+
+## Bakery Tycoon sprite kit (wired, assets pending)
+
+The Farm Tycoon improvements are ported to Bakery Tycoon with the same hybrid
+approach: `games/bakery/bakery_art.gd` is the texture loader/cache with a
+`use_art` flag plus `draw_centered` / `draw_bottom_centered` helpers, and every
+bakery view keeps its vector fallback. The AI sprites are **not generated
+yet** (the local CPU FLUX/BiRefNet batch takes several minutes per sprite), so
+`BakeryArt.texture()` returns null until PNGs are added to
+`games/bakery/assets/` and the vector pass remains the default look.
+
+The full prompt batch is in `tools/art/assets.txt` under the Bakery Tycoon
+section: `bakery_building`, `bakery_bay`, `bakery_flour_sacks`,
+`bakery_prep_table`, `bakery_proof_rack`, `bakery_oven`, `bakery_dough_tray`,
+`bakery_bread`, `bakery_counter`, `bakery_cashier`, `bakery_baker`,
+`bakery_baker_front`, `bakery_helper`, `bakery_helper_front`, `bakery_packer`,
+`bakery_packer_front`, `bakery_customer_a/b/c`, the matching `_back` customer
+variants and `bakery_pad`.
+
+Wiring anchors:
+
+- `bakery_world_view.gd`: building/bay bottom-center at the storefront base
+  (290/190 px heights), flour sacks 130 px, prep table 170 px, proof rack drawn
+  into the expanded rack rect, counter 260 px, cashier 130 px anchored behind
+  the counter, pad 92 px centered.
+- `bakery_worker_view.gd`: player `bakery_baker(_front)` 1.14x size, helper
+  `bakery_helper(_front)`, packer `bakery_packer(_front)`, cashier
+  `bakery_cashier`; procedural carry items stay vector.
+- `bakery_customer_view.gd`: `bakery_customer_a/b/c(_back)` 102 px, with the
+  vector demand bubble and held bread kept on top.
+- `bakery_dough_view.gd`: tray board sprite with vector dough/progress/badge
+  overlays; `bakery_oven_view.gd`: oven base sprite with vector fire/loaf/bar
+  overlays; `bakery_bread_view.gd`: counter loaf sprite.
+
+To enable the sprite pass once assets exist, copy the generated PNGs (and
+Godot `.import` files) into `games/bakery/assets/`; no code change is needed.
+Set `BakeryArt.use_art = false` to force the vector pass.
 
 ## Supermarket sprite kit (wired, assets pending)
 

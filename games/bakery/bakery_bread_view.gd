@@ -3,6 +3,7 @@ extends Node2D
 ## Vector-drawn golden bread loaf displayed on the bakery counter baskets.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/bakery/bakery_art.gd")
 
 var bread_size := 34.0
 
@@ -24,6 +25,10 @@ func _draw() -> void:
 	var line := maxf(2.4, s * 0.075)
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.30), Vector2(s * 0.48, s * 0.14), Color(0.14, 0.08, 0.04, 0.28))
+	var bread_art := Art.texture("bakery_bread")
+	if bread_art != null:
+		Art.draw_bottom_centered(self, bread_art, Vector2(0.0, s * 0.30), s * 0.66)
+		return
 	# Loaf body.
 	var loaf := Rect2(-s * 0.46, -s * 0.26, s * 0.92, s * 0.56)
 	Style.gradient_round_rect(self, loaf.grow(line * 0.5), s * 0.28, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 8)

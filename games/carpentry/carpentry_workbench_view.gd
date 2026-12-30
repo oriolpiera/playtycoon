@@ -4,6 +4,7 @@ extends Node2D
 ## finished chair waiting to be collected.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/carpentry/carpentry_art.gd")
 
 var size := 84.0
 var state := "idle"
@@ -54,6 +55,16 @@ func _draw() -> void:
 	var outline := Style.OUTLINE_DEEP
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.38), Vector2(s * 0.42, s * 0.12), Color(0.20, 0.10, 0.04, 0.26))
+	var art := Art.texture("carpentry_workbench")
+	if art != null:
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.40), s * 1.12)
+		if state == "crafting":
+			_draw_progress_bar(s)
+		elif state == "ready":
+			Style.fill_ellipse(self, Vector2(0.0, -s * 0.20), Vector2(s * 0.34, s * 0.26), Color(1.0, 0.86, 0.42, 0.30))
+			_draw_chair(Vector2(0.0, -s * 0.16), 0.72)
+			_draw_check_badge(s)
+		return
 	# Legs.
 	for lx in [-0.32, 0.22]:
 		var leg := Rect2(s * lx, s * 0.06, s * 0.10, s * 0.32)
@@ -88,24 +99,33 @@ func _draw() -> void:
 		# Sawdust specks.
 		for p in [Vector2(-0.30, -0.10), Vector2(0.22, -0.12), Vector2(0.12, -0.20)]:
 			draw_circle(Vector2(s * p.x, s * p.y), maxf(1.6, s * 0.022), Color(1.0, 0.92, 0.72, 0.75))
-		# Craft progress bar under the bench.
-		var bar := Rect2(-s * 0.38, s * 0.42, s * 0.76, 9.0)
-		Style.gradient_round_rect(self, bar.grow(2.0), 4.0, outline, outline, 4)
-		Style.gradient_round_rect(self, bar, 4.0, Color("#3d3a30"), Color("#27241c"), 4)
-		var fill := Rect2(bar.position.x + 2.0, bar.position.y + 2.0, (bar.size.x - 4.0) * progress, bar.size.y - 4.0)
-		if fill.size.x > 1.0:
-			Style.gradient_round_rect(self, fill, 3.0, Color("#ffb057"), Color("#e86a24"), 4)
+		_draw_progress_bar(s)
 	elif state == "ready":
 		# Warm glow around the finished chair.
 		Style.fill_ellipse(self, Vector2(0.0, -s * 0.20), Vector2(s * 0.34, s * 0.26), Color(1.0, 0.86, 0.42, 0.30))
 		_draw_chair(Vector2(0.0, -s * 0.16), 0.72)
-		# Check badge.
-		var badge := Vector2(s * 0.34, -s * 0.34)
-		draw_circle(badge, s * 0.14, outline)
-		draw_circle(badge, s * 0.11, Color("#4fbf68"))
-		draw_polyline(PackedVector2Array([
-			badge + Vector2(-s * 0.05, 0.0), badge + Vector2(-s * 0.012, s * 0.045), badge + Vector2(s * 0.06, -s * 0.05),
-		]), Color("#ffffff"), maxf(2.2, s * 0.03), true)
+		_draw_check_badge(s)
+
+
+func _draw_progress_bar(s: float) -> void:
+	# Craft progress bar under the bench.
+	var bar := Rect2(-s * 0.38, s * 0.42, s * 0.76, 9.0)
+	Style.gradient_round_rect(self, bar.grow(2.0), 4.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+	Style.gradient_round_rect(self, bar, 4.0, Color("#3d3a30"), Color("#27241c"), 4)
+	var fill := Rect2(bar.position.x + 2.0, bar.position.y + 2.0, (bar.size.x - 4.0) * progress, bar.size.y - 4.0)
+	if fill.size.x > 1.0:
+		Style.gradient_round_rect(self, fill, 3.0, Color("#ffb057"), Color("#e86a24"), 4)
+
+
+func _draw_check_badge(s: float) -> void:
+	# Check badge.
+	var outline := Style.OUTLINE_DEEP
+	var badge := Vector2(s * 0.34, -s * 0.34)
+	draw_circle(badge, s * 0.14, outline)
+	draw_circle(badge, s * 0.11, Color("#4fbf68"))
+	draw_polyline(PackedVector2Array([
+		badge + Vector2(-s * 0.05, 0.0), badge + Vector2(-s * 0.012, s * 0.045), badge + Vector2(s * 0.06, -s * 0.05),
+	]), Color("#ffffff"), maxf(2.2, s * 0.03), true)
 
 
 func _draw_chair(center: Vector2, scale_f: float) -> void:
