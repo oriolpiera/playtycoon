@@ -2,5 +2,30 @@
   "max_difficulty": 6,
   "daily_difficulty": 4,
   "tick_ms": 100,
-  "difficulties": []
+  "starting_money": 30,
+  "starting_washers": 1,
+  "starting_dryers": 2,
+  "starting_soap": 10,
+  "laundry_value": 10,
+  "soap_bag_size": 10,
+  "soap_bag_cost": 8,
+  "soap_restock_at": 2,
+  "carry_capacity": 4,
+  "picker_ticks": 2,
+  "runner_ticks": 2,
+  "folder_ticks": 2,
+  "cashier_ticks": 10,
+  "cost_growth": 1.25,
+  "laundry_upgrade_washers": 2,
+  "laundry_upgrade_dryers": 2,
+  "laundry_upgrade_slots": 2,
+  "laundry_upgrade_carry": 2,
+  "difficulties": [
+    { "level": 1, "wash_ticks": 40, "dry_ticks": 30, "display_capacity": 4, "washer_base_cost": 25, "max_washers": 3, "picker_cost": 35, "cashier_cost": 50, "laundry_upgrade_costs": [40, 70], "goal_coins": 100, "par_min_ticks": 150, "par_max_ticks": 800 },
+    { "level": 2, "wash_ticks": 36, "dry_ticks": 27, "display_capacity": 4, "washer_base_cost": 25, "max_washers": 4, "picker_cost": 45, "cashier_cost": 60, "laundry_upgrade_costs": [50, 100], "goal_coins": 400, "par_min_ticks": 350, "par_max_ticks": 1100 },
+    { "level": 3, "wash_ticks": 33, "dry_ticks": 25, "display_capacity": 5, "washer_base_cost": 26, "max_washers": 6, "picker_cost": 55, "cashier_cost": 75, "laundry_upgrade_costs": [80, 150], "goal_coins": 800, "par_min_ticks": 550, "par_max_ticks": 1400 },
+    { "level": 4, "wash_ticks": 30, "dry_ticks": 22, "display_capacity": 5, "washer_base_cost": 28, "max_washers": 7, "picker_cost": 65, "cashier_cost": 85, "laundry_upgrade_costs": [100, 190], "goal_coins": 1700, "par_min_ticks": 750, "par_max_ticks": 1900 },
+    { "level": 5, "wash_ticks": 27, "dry_ticks": 20, "display_capacity": 5, "washer_base_cost": 30, "max_washers": 8, "picker_cost": 75, "cashier_cost": 100, "laundry_upgrade_costs": [130, 240], "goal_coins": 3400, "par_min_ticks": 950, "par_max_ticks": 2700 },
+    { "level": 6, "wash_ticks": 24, "dry_ticks": 18, "display_capacity": 6, "washer_base_cost": 32, "max_washers": 9, "picker_cost": 85, "cashier_cost": 120, "laundry_upgrade_costs": [160, 300], "goal_coins": 6000, "par_min_ticks": 1150, "par_max_ticks": 3700 }
+  ]
 }
