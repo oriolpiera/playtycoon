@@ -3,6 +3,7 @@ extends Node2D
 ## Vector-drawn coffee cup on a saucer resting on the pickup bar.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/cafeteria/cafeteria_art.gd")
 
 var cup_size := 44.0
 
@@ -16,6 +17,10 @@ func _draw() -> void:
 	var s := cup_size
 	# Ground shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.40), Vector2(s * 0.38, s * 0.09), Color(0.02, 0.02, 0.10, 0.26))
+	var art := Art.texture("cup")
+	if art != null:
+		Art.draw_centered(self, art, Vector2(0.0, 0.0), s * 1.0)
+		return
 	# Saucer.
 	var sc := Vector2(0.0, s * 0.24)
 	Style.fill_ellipse(self, sc, Vector2(s * 0.44, s * 0.14), Style.OUTLINE_DEEP)
