@@ -1,0 +1,27 @@
+{
+  "max_difficulty": 6,
+  "daily_difficulty": 4,
+  "tick_ms": 100,
+  "starting_money": 30,
+  "starting_ovens": 1,
+  "starting_sauce": 10,
+  "pizza_value": 10,
+  "sauce_bag_size": 10,
+  "sauce_bag_cost": 8,
+  "sauce_restock_at": 2,
+  "tray_capacity": 6,
+  "gardener_ticks": 2,
+  "cashier_ticks": 10,
+  "oven_cost_growth": 1.25,
+  "kitchen_upgrade_ovens": 2,
+  "kitchen_upgrade_slots": 2,
+  "kitchen_upgrade_tray": 2,
+  "difficulties": [
+    { "level": 1, "bake_ticks": 50, "oven_capacity": 4, "oven_base_cost": 25, "max_ovens": 3, "gardener_cost": 35, "cashier_cost": 50, "kitchen_upgrade_costs": [40, 70], "goal_coins": 100, "par_min_ticks": 200, "par_max_ticks": 500 },
+    { "level": 2, "bake_ticks": 45, "oven_capacity": 4, "oven_base_cost": 25, "max_ovens": 4, "gardener_cost": 45, "cashier_cost": 60, "kitchen_upgrade_costs": [50, 100], "goal_coins": 400, "par_min_ticks": 450, "par_max_ticks": 850 },
+    { "level": 3, "bake_ticks": 40, "oven_capacity": 5, "oven_base_cost": 26, "max_ovens": 6, "gardener_cost": 55, "cashier_cost": 75, "kitchen_upgrade_costs": [80, 150], "goal_coins": 800, "par_min_ticks": 600, "par_max_ticks": 950 },
+    { "level": 4, "bake_ticks": 35, "oven_capacity": 5, "oven_base_cost": 28, "max_ovens": 7, "gardener_cost": 65, "cashier_cost": 85, "kitchen_upgrade_costs": [100, 190], "goal_coins": 1700, "par_min_ticks": 850, "par_max_ticks": 1250 },
+    { "level": 5, "bake_ticks": 30, "oven_capacity": 5, "oven_base_cost": 30, "max_ovens": 8, "gardener_cost": 75, "cashier_cost": 100, "kitchen_upgrade_costs": [130, 240], "goal_coins": 3400, "par_min_ticks": 1100, "par_max_ticks": 1600 },
+    { "level": 6, "bake_ticks": 25, "oven_capacity": 6, "oven_base_cost": 32, "max_ovens": 9, "gardener_cost": 85, "cashier_cost": 120, "kitchen_upgrade_costs": [160, 300], "goal_coins": 6000, "par_min_ticks": 1350, "par_max_ticks": 2000 }
+  ]
+}
