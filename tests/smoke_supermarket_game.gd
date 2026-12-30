@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/supermarket/supermarket_generator.gd")
 const WorldView := preload("res://games/supermarket/supermarket_world_view.gd")
+const Art := preload("res://games/supermarket/supermarket_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -19,8 +20,11 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_camera_follow()
 	await _test_warehouse_shelves_and_boxes()
 	await _test_shoppers_and_checkout()
+	await _test_customer_advance_walk_reset()
+	await _test_waiting_shopper_pose_reset()
 	await _test_pads_and_expand()
 	await _test_helpers()
 	await _test_normal_speed_rounds()
@@ -123,6 +127,11 @@ func _test_daily_and_joystick() -> void:
 	check(g.carry_cap() == 4, "base carry cap is 4")
 	check(g.queue_cap() == int(g.level["queue_capacity"]), "base queue cap from level")
 	check(g.player_pos == Vector2(500.0, 960.0), "player starts in the shop aisle")
+	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed in to reveal the world while walking")
+	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1180), "playfield renders through a viewport camera")
+	check(g.world_view.max_market_levels == g.market_upgrade_count(), "future market bay slots are tracked for reserved outlines")
+	check(g.hud_view != null and g.viewport_rect != null and g.world_ui != null, "fixed HUD and world label layers exist")
+	check(g.screen_fx_layer != null, "screen-space FX layer exists")
 	check(g.world_view.market_level == 0, "world view market level 0")
 	check(g.world_view.unlocked_shelf_slots() == g.max_shelves_cap(), "shelf slots mirror level cap")
 	check(g.world_view.shelf_center(0) == WorldView.SHELF_POSITIONS[0], "shelf center helper")
@@ -157,10 +166,93 @@ func _test_daily_and_joystick() -> void:
 	check(g.joystick_knob.length() <= 110.01 and g.joystick_knob.length() > 109.9, "diagonal knob clamped to radius")
 	g._move_player(3.0)
 	check(g.player_pos == Vector2(112.0, 440.0), "player clamped to playfield bounds")
+	# Facing: walking down shows the front, walking up shows the back.
+	g._joystick_drag(Vector2(540.0, 1300.0 + 110.0))
+	g._move_player(0.1)
+	await get_tree().process_frame
+	check(g.player_view.facing == "front", "walking down faces the camera")
+	check(g.player_view.last_drawn_facing == "front", "front vector pose is actually drawn")
+	g._joystick_drag(Vector2(540.0, 1300.0 - 110.0))
+	g._move_player(0.1)
+	await get_tree().process_frame
+	check(g.player_view.facing == "back", "walking up shows the back")
+	check(g.player_view.last_drawn_facing == "back", "back vector pose is actually drawn")
+	g._joystick_drag(Vector2(540.0 + 110.0, 1300.0))
+	g._move_player(0.1)
+	await get_tree().process_frame
+	check(g.player_view.facing == "back", "horizontal movement keeps current facing")
+	check(g.player_view.last_drawn_facing == "back", "horizontal movement keeps the back vector pose")
+	# Sprite loader toggles cleanly and missing sprites keep the vector fallback.
+	check(Art.use_art, "supermarket art loader enabled by default")
+	Art.use_art = false
+	check(Art.texture("supermarket_storefront") == null, "use_art flag disables sprite loading")
+	Art.use_art = true
+	check(Art.texture("__missing_supermarket_sprite__") == null, "missing sprite returns null for vector fallback")
+	Art.clear_cache()
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _test_camera_follow() -> void:
+	print("== supermarket smoke: camera follows player at shop edges ==")
+	_practice_session(55555)
+	var g: Node = await _spawn(_tiny_level())
+	g.manual_sim = false
+	g.world_camera.position_smoothing_enabled = false
+	var start_center: Vector2 = g.world_camera.get_screen_center_position()
+	var bounds := Vector2(g.world_viewport.size)
+	var zoom: float = g.world_camera.zoom.x
+	g._move_to(Vector2(112.0, 440.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_tl != start_center, "camera follows the player when walking")
+	_check_player_in_view(g, center_tl, bounds, zoom, "top-left")
+	g.moving = true
+	for phase in [PI * 0.5, PI * 1.5]:
+		g.walk_phase = phase
+		g._animate_player(0.0)
+		_check_player_in_view(g, center_tl, bounds, zoom, "top-left walking")
+	g.moving = false
+	g.player_view.position = Vector2.ZERO
+	g.player_view.rotation = 0.0
+	g.player_view.scale = Vector2.ONE
+	g._move_to(Vector2(968.0, 1530.0))
+	g._process(0.016)
+	await get_tree().process_frame
+	var center_br: Vector2 = g.world_camera.get_screen_center_position()
+	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the supermarket")
+	_check_player_in_view(g, center_br, bounds, zoom, "bottom-right")
+	g.moving = true
+	for phase in [PI * 0.5, PI * 1.5]:
+		g.walk_phase = phase
+		g._animate_player(0.0)
+		_check_player_in_view(g, center_br, bounds, zoom, "bottom-right walking")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _check_player_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	var local_rect: Rect2 = g.player_view.visual_local_rect()
+	var corners := [
+		local_rect.position,
+		Vector2(local_rect.end.x, local_rect.position.y),
+		local_rect.end,
+		Vector2(local_rect.position.x, local_rect.end.y),
+	]
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for corner in corners:
+		var world: Vector2 = g.player_pos + g.player_view.transform * (corner as Vector2)
+		var screen: Vector2 = (world - center) * zoom + bounds * 0.5
+		lo.x = minf(lo.x, screen.x)
+		lo.y = minf(lo.y, screen.y)
+		hi.x = maxf(hi.x, screen.x)
+		hi.y = maxf(hi.y, screen.y)
+	check(lo.x >= -0.01 and hi.x <= bounds.x + 0.01 and lo.y >= -0.01 and hi.y <= bounds.y + 0.01,
+		"manager fully visible at %s edge (l=%.1f t=%.1f r=%.1f b=%.1f)" % [edge, lo.x, lo.y, hi.x, hi.y])
 
 
 func _test_warehouse_shelves_and_boxes() -> void:
@@ -262,10 +354,17 @@ func _test_shoppers_and_checkout() -> void:
 			break
 	check(g.shoppers.size() == 1, "shopper spawned when shelves have stock")
 	check(g.shoppers[0]["target_shelf"] >= 0, "shopper picked a stocked shelf")
+	g._update_customers(0.1)
+	await get_tree().process_frame
+	check(g.shoppers[0]["view"].facing == "back", "shopper walking up an aisle shows the back")
+	check(g.shoppers[0]["view"].last_drawn_facing == "back", "shopper back vector pose is actually drawn")
 	g._update_customers(10.0)
+	await get_tree().process_frame
 	check(g.shoppers.is_empty() and g.queue.size() == 1, "shopper took an item and joined the queue")
 	check(g._total_shelf_stock() == total_stock - 1 and g.items_shopped == 1, "shelf stock decremented into queue")
 	check(g.queue[0]["view"].has_item, "shopper view carries the item")
+	check(g.queue[0]["view"].facing == "front", "shopper walking down to checkout faces the camera")
+	check(g.queue[0]["view"].last_drawn_facing == "front", "shopper front vector pose is actually drawn")
 	check(g.checkout_label.text == "QUEUE 1  SOLD 0", "queue label updates")
 	g._update_customers(10.0)
 	check(bool(g.queue[0]["arrived"]), "front shopper reached queue slot")
@@ -333,6 +432,68 @@ func _test_shoppers_and_checkout() -> void:
 	await get_tree().process_frame
 
 
+func _test_customer_advance_walk_reset() -> void:
+	print("== supermarket smoke: shopper walk pose resets after advancing ==")
+	_practice_session(22224)
+	var g: Node = await _spawn(_tiny_level({"shop_ticks": 50, "shelf_capacity": 2, "queue_capacity": 4}))
+	_stock_shelves(g, [2, 2])
+	g._spawn_shopper()
+	g._spawn_shopper()
+	g._update_customers(10.0)
+	check(g.queue.size() == 2, "two shoppers joined the queue")
+	var first: Dictionary = g.queue[0]
+	var second: Dictionary = g.queue[1]
+	first["pos"] = WorldView.QUEUE_SLOTS[0]
+	first["arrived"] = true
+	first["view"].position = first["pos"]
+	second["pos"] = WorldView.QUEUE_SLOTS[0] + Vector2(0.0, -260.0)
+	second["arrived"] = false
+	second["view"].position = second["pos"]
+	var second_view = second["view"]
+	g._update_queue(0.1)
+	check(second_view.facing == "front", "advancing shopper turns toward slot 0")
+	check(g._serve_ready_queue() == 1, "only the arrived shopper is served")
+	var saw_moving := false
+	for _i in 20:
+		g._update_queue(0.1)
+		if not bool(second["arrived"]):
+			saw_moving = true
+		if bool(second["arrived"]):
+			break
+	check(saw_moving, "second shopper walks to the front slot")
+	check(bool(second["arrived"]) and (second["pos"] as Vector2) == WorldView.QUEUE_SLOTS[0], "second shopper reaches slot 0")
+	check(absf(second_view.rotation) < 0.001, "advancing shopper rotation resets on arrival")
+	check(second_view.scale.is_equal_approx(Vector2(0.95, 0.95)), "advancing shopper scale resets on arrival")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_waiting_shopper_pose_reset() -> void:
+	print("== supermarket smoke: shopper pose resets when waiting at a full queue ==")
+	_practice_session(22225)
+	var g: Node = await _spawn(_tiny_level({"shop_ticks": 50, "shelf_capacity": 2, "queue_capacity": 2}))
+	_stock_shelves(g, [2, 2])
+	g.queue = [
+		{"view": null, "pos": WorldView.QUEUE_SLOTS[0], "arrived": true, "bob": 0.0},
+		{"view": null, "pos": WorldView.QUEUE_SLOTS[1], "arrived": true, "bob": 0.0},
+	]
+	g._spawn_shopper()
+	var view = g.shoppers[0]["view"]
+	for _i in 100:
+		g._update_shoppers(0.1)
+	check(g.shoppers.size() == 1, "shopper waits at the shelf while the checkout queue is full")
+	var shelf_idx := int(g.shoppers[0]["target_shelf"])
+	check((g.shoppers[0]["pos"] as Vector2).distance_to(g.world_view.shelf_front_point(shelf_idx)) < 0.01,
+		"waiting shopper reached the shelf front")
+	check(absf(view.rotation) < 0.001, "waiting shopper rotation resets at the shelf")
+	check(view.scale.is_equal_approx(Vector2(0.95, 0.95)), "waiting shopper scale resets at the shelf")
+	g._update_shoppers(0.1)
+	check(absf(view.rotation) < 0.001 and view.scale.is_equal_approx(Vector2(0.95, 0.95)),
+		"waiting shopper pose stays reset on later frames")
+	g.queue_free()
+	await get_tree().process_frame
+
+
 func _test_pads_and_expand() -> void:
 	print("== supermarket smoke: SHELF / EXPAND pads and capacities ==")
 	_practice_session(33333)
@@ -367,6 +528,7 @@ func _test_pads_and_expand() -> void:
 	check(g.max_shelves_cap() == 4 and g.carry_cap() == 5, "expansion raises shelf cap and carry cap")
 	check(g.shelf_capacity() == 3 and g.queue_cap() == 3, "expansion raises shelf capacity and queue cap")
 	check(g.world_view.unlocked_shelf_slots() == 4, "world view unlocks fourth shelf slot")
+	check(g.world_view.max_market_levels == g.market_upgrade_count(), "world view still tracks all reserved market bays")
 	check(g.pad_expand_pos() != expand_pad_before, "expand pad moves to the next bay footprint")
 	check(g.shelf_pad_label.visible and g.shelf_pad_label.text == "SHELF\n%d" % int((g.level["shelf_costs"] as Array)[3]), "shelf pad appears after expansion")
 	g._interact()
@@ -456,6 +618,17 @@ func _test_helpers() -> void:
 	check(not g2.stocker_pad_label.visible, "stocker pad disappears once hired")
 	g2._move_to(Vector2(500.0, 960.0))
 	g2._interact()
+	var st_view = g2.workers["stocker"]["view"]
+	g2._update_workers(0.1)
+	await get_tree().process_frame
+	check(st_view.facing == "back", "stocker walking up to warehouse shows the back")
+	check(st_view.last_drawn_facing == "back", "stocker back vector pose is actually drawn")
+	g2._update_workers(5.0)
+	check(absf(st_view.rotation) < 0.001 and st_view.scale.is_equal_approx(Vector2.ONE), "stocker pose resets on arrival")
+	g2._update_workers(0.1)
+	await get_tree().process_frame
+	check(st_view.facing == "front", "stocker walking down to a shelf faces the camera")
+	check(st_view.last_drawn_facing == "front", "stocker front vector pose is actually drawn")
 	var shelved_before: int = g2.items_shelved
 	for _i in 80:
 		g2._update_workers(5.0)
@@ -637,6 +810,7 @@ func _test_win_and_daily_save() -> void:
 			break
 	check(g.finished, "win when checkout revenue reaches the goal")
 	check(g.items_sold == 1 and g.earned == 10, "one item sold on the winning tick")
+	check(g.screen_fx_layer.get_child_count() > 0, "win confetti plays on the fixed screen-space FX layer")
 	check(not g._joystick_press(Vector2(540.0, 1300.0)), "joystick disabled after winning")
 	var q_before: int = g.queue.size()
 	g._world_tick()

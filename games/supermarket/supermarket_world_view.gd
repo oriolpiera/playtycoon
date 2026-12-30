@@ -6,11 +6,9 @@ extends Node2D
 ## with queue lane markers, in-world purchase pads and HUD stat pills.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/supermarket/supermarket_art.gd")
 
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
-const MONEY_PILL := Rect2(64.0, 288.0, 320.0, 84.0)
-const BOXES_PILL := Rect2(380.0, 288.0, 296.0, 84.0)
-const MARKET_PILL := Rect2(692.0, 288.0, 324.0, 84.0)
 const WAREHOUSE_POINT := Vector2(640.0, 540.0)
 const CHECKOUT_CENTER := Vector2(825.0, 1300.0)
 const CHECKOUT_DESK := Rect2(690.0, 1178.0, 270.0, 92.0)
@@ -33,6 +31,7 @@ const PRODUCT_COLORS := [
 ]
 
 var market_level := 0
+var max_market_levels := 0
 var shelves_info: Array = []
 var shelf_slots := 2
 var cashier_hired := false
@@ -40,15 +39,20 @@ var pads: Array = []
 var _pads_sig := ""
 
 
-func configure(p_market_level: int, p_shelves_info: Array, p_shelf_slots: int = 2) -> void:
+func configure(p_market_level: int, p_shelves_info: Array, p_shelf_slots: int = 2, p_max_market_levels: int = 0) -> void:
 	market_level = maxi(0, p_market_level)
+	max_market_levels = maxi(p_max_market_levels, market_level)
 	shelves_info = p_shelves_info.duplicate(true)
 	shelf_slots = maxi(0, p_shelf_slots)
 	queue_redraw()
 
 
-func set_market(p_market_level: int, p_shelves_info: Array, p_shelf_slots: int = -1) -> void:
+func set_market(p_market_level: int, p_shelves_info: Array, p_shelf_slots: int = -1, p_max_market_levels: int = -1) -> void:
 	market_level = maxi(0, p_market_level)
+	if p_max_market_levels >= 0:
+		max_market_levels = maxi(p_max_market_levels, market_level)
+	else:
+		max_market_levels = maxi(max_market_levels, market_level)
 	shelves_info = p_shelves_info.duplicate(true)
 	if p_shelf_slots >= 0:
 		shelf_slots = p_shelf_slots
@@ -101,34 +105,32 @@ func _draw() -> void:
 	_draw_shelves()
 	_draw_checkout()
 	_draw_pads()
-	_draw_stat_pills()
 
 
 # --- ground ----------------------------------------------------------------
 
 func _draw_playfield() -> void:
-	var rect := PLAY_RECT
-	var radius := 40.0
-	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 8.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.35), Color(0.02, 0.02, 0.10, 0.22), 8)
+	# Overscan the shop floor past the playfield so the camera can include the
+	# manager's full sprite near the edges without showing empty space.
+	var rect := PLAY_RECT.grow(80.0)
+	var radius := 56.0
 	Style.gradient_round_rect(self, rect, radius, Color("#f3ead8"), Color("#cdbb9b"), 8)
-	# Fresh supermarket checker tiles inset from the rounded border.
+	# Fresh supermarket checker tiles across the shop floor.
 	var tile := 72.0
-	var cols := 13
-	var rows := 16
+	var cols := int(ceil(rect.size.x / tile))
+	var rows := int(ceil(rect.size.y / tile))
 	for row in rows:
 		for col in cols:
 			if (row + col) % 2 == 0:
 				continue
-			var tx := rect.position.x + 18.0 + float(col) * tile
-			var ty := rect.position.y + 20.0 + float(row) * tile
-			if tx + tile > rect.end.x - 18.0 or ty + tile > rect.end.y - 20.0:
+			var tx := rect.position.x + 10.0 + float(col) * tile
+			var ty := rect.position.y + 10.0 + float(row) * tile
+			if tx + tile > rect.end.x - 10.0 or ty + tile > rect.end.y - 10.0:
 				continue
 			draw_rect(Rect2(tx, ty, tile, tile), Color(0.24, 0.45, 0.32, 0.10))
 	Style.fill_ellipse(self, Vector2(260.0, 620.0), Vector2(220.0, 140.0), Color(1.0, 0.98, 0.76, 0.10), 36)
 	Style.fill_ellipse(self, Vector2(820.0, 980.0), Vector2(210.0, 150.0), Color(1.0, 0.98, 0.76, 0.08), 36)
 	Style.fill_ellipse(self, Vector2(540.0, 1280.0), Vector2(260.0, 120.0), Color(0.20, 0.12, 0.04, 0.08), 36)
-	Style.outline_round_rect(self, rect, radius, Style.OUTLINE_DEEP, 6.0, 8)
-	Style.outline_round_rect(self, rect.grow(-8.0), radius - 7.0, Color(1, 1, 1, 0.22), 3.0, 8)
 
 
 func _draw_decor() -> void:
@@ -186,6 +188,20 @@ func _draw_pot(center: Vector2, scale_f: float) -> void:
 func _draw_market_wall() -> void:
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(214.0, 678.0), Vector2(186.0, 20.0), Color(0.02, 0.02, 0.10, 0.30))
+
+	for k in range(market_level + 1, max_market_levels + 1):
+		_draw_market_bay_slot(k)
+	var storefront_art := Art.texture("supermarket_storefront")
+	if storefront_art != null:
+		var bay_art := Art.texture("supermarket_bay")
+		for k in range(1, market_level + 1):
+			var wx := 368.0 + float(k - 1) * 88.0
+			if bay_art != null:
+				Art.draw_bottom_centered(self, bay_art, Vector2(wx + 42.0, 676.0), 205.0)
+			else:
+				_draw_market_bay(wx, k)
+		Art.draw_bottom_centered(self, storefront_art, Vector2(210.0, 676.0), 290.0)
+		return
 
 	# Side bays added by each market tier (drawn first, attached to the right).
 	for k in range(1, market_level + 1):
@@ -266,6 +282,31 @@ func _draw_market_wall() -> void:
 		Style.gradient_round_rect(self, Rect2(bx, 620.0, 12.0, 12.0), 3.0, Color("#c99a62"), Color("#8a5a30"), 3)
 
 
+## Reserved footprint for a market bay that has not been built yet.
+func _draw_market_bay_slot(k: int) -> void:
+	var wx := 368.0 + float(k - 1) * 88.0
+	var slot := Rect2(wx + 2.0, 496.0, 96.0, 180.0)
+	Style.gradient_round_rect(self, slot, 18.0, Color(0.85, 0.90, 0.95, 0.08), Color(0.65, 0.72, 0.82, 0.06), 6)
+	Style.outline_round_rect(self, slot, 18.0, Color(0.85, 0.92, 1.0, 0.42), 3.5, 8)
+	var cx := slot.position.x + slot.size.x * 0.5
+	var plus_c := Vector2(cx, slot.position.y + 26.0)
+	draw_circle(plus_c, 19.0, Color(0.10, 0.16, 0.22, 0.26))
+	draw_circle(plus_c, 16.0, Color(0.85, 0.92, 1.0, 0.20))
+	draw_line(plus_c + Vector2(-8.0, 0.0), plus_c + Vector2(8.0, 0.0), Color(1, 1, 1, 0.55), 3.5, true)
+	draw_line(plus_c + Vector2(0.0, -8.0), plus_c + Vector2(0.0, 8.0), Color(1, 1, 1, 0.55), 3.5, true)
+	_text_centered("BAY %d" % k, Vector2(cx, slot.position.y + slot.size.y - 10.0), 18, Color(0.90, 0.96, 1.0, 0.62))
+
+
+func _text_centered(text: String, baseline_center: Vector2, font_size: int, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(baseline_center.x - width * 0.5, baseline_center.y)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.03, 0.05, 0.14, 0.75))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
 func _draw_market_bay(wx: float, k: int) -> void:
 	var outline := Style.OUTLINE_DEEP
 	var side := PackedVector2Array([
@@ -310,6 +351,10 @@ func _draw_warehouse() -> void:
 	var c := WAREHOUSE_POINT
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, c + Vector2(0.0, 44.0), Vector2(118.0, 22.0), Color(0.02, 0.02, 0.10, 0.26))
+	var warehouse_art := Art.texture("supermarket_warehouse")
+	if warehouse_art != null:
+		Art.draw_bottom_centered(self, warehouse_art, Vector2(c.x, c.y + 48.0), 170.0)
+		return
 	# Wooden pallet floor.
 	var pallet := Rect2(c.x - 110.0, c.y + 18.0, 220.0, 30.0)
 	Style.gradient_round_rect(self, pallet.grow(3.0), 8.0, outline, outline, 4)
@@ -350,18 +395,22 @@ func _draw_shelves() -> void:
 	for i in unlocked:
 		var c := shelf_center(i)
 		if i >= built:
-			_draw_unbuilt_shelf(c)
+			_draw_unbuilt_shelf(i, c)
 		else:
 			var info: Dictionary = shelves_info[i]
 			_draw_shelf(c, int(info.get("stock", 0)), int(info.get("capacity", 4)))
 
 
-func _draw_unbuilt_shelf(c: Vector2) -> void:
+func _draw_unbuilt_shelf(index: int, c: Vector2) -> void:
 	var r := Rect2(c - SHELF_HALF, SHELF_HALF * 2.0)
 	Style.gradient_round_rect(self, r, 12.0, Color(0.18, 0.35, 0.25, 0.10), Color(0.12, 0.28, 0.20, 0.08), 6)
 	Style.outline_round_rect(self, r, 12.0, Color(0.20, 0.40, 0.30, 0.30), 3.0, 6)
-	draw_line(c + Vector2(-22.0, 0.0), c + Vector2(22.0, 0.0), Color(0.20, 0.40, 0.30, 0.30), 5.0, true)
-	draw_line(c + Vector2(0.0, -20.0), c + Vector2(0.0, 20.0), Color(0.20, 0.40, 0.30, 0.30), 5.0, true)
+	var plus_c := Vector2(c.x, c.y - 10.0)
+	draw_circle(plus_c, 16.0, Color(0.10, 0.16, 0.22, 0.18))
+	draw_circle(plus_c, 13.0, Color(0.85, 0.92, 1.0, 0.14))
+	draw_line(plus_c + Vector2(-7.0, 0.0), plus_c + Vector2(7.0, 0.0), Color(1, 1, 1, 0.50), 3.2, true)
+	draw_line(plus_c + Vector2(0.0, -7.0), plus_c + Vector2(0.0, 7.0), Color(1, 1, 1, 0.50), 3.2, true)
+	_text_centered("SHELF %d" % (index + 1), Vector2(c.x, c.y + SHELF_HALF.y - 8.0), 16, Color(0.85, 0.94, 1.0, 0.62))
 
 
 func _draw_shelf(c: Vector2, stock: int, capacity: int) -> void:
@@ -425,22 +474,12 @@ func _draw_checkout() -> void:
 
 	# Cashier behind the desk once hired.
 	if cashier_hired:
-		var hc := Vector2(desk.position.x + desk.size.x * 0.5, desk.position.y - 26.0)
-		# Torso.
-		var torso := Rect2(hc.x - 28.0, hc.y + 18.0, 56.0, 42.0)
-		Style.gradient_round_rect(self, torso.grow(3.0), 12.0, outline, outline, 6)
-		Style.gradient_round_rect(self, torso, 12.0, Color("#fffdf6"), Color("#e3d6bd"), 6)
-		var vest := Rect2(hc.x - 20.0, hc.y + 22.0, 40.0, 34.0)
-		Style.gradient_round_rect(self, vest, 8.0, Color("#e89a45"), Color("#ad5f1c"), 4)
-		# Head and cap.
-		draw_circle(hc, 22.0, outline)
-		Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
-		var cap := Rect2(hc.x - 16.0, hc.y - 26.0, 32.0, 12.0)
-		Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
-		Style.gradient_round_rect(self, cap, 5.0, Color("#e89a45"), Color("#bd6b24"), 4)
-		draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
-		draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
-		draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+		_draw_cashier(desk)
+
+	var checkout_art := Art.texture("supermarket_checkout")
+	if checkout_art != null:
+		Art.draw_bottom_centered(self, checkout_art, Vector2(desk.position.x + desk.size.x * 0.5, desk.end.y + 4.0), 210.0)
+		return
 
 	# Counter body.
 	Style.gradient_round_rect(self, Rect2(desk.position + Vector2(0.0, 8.0), desk.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.20), 6)
@@ -473,9 +512,35 @@ func _draw_checkout() -> void:
 	draw_arc(Vector2(bag.position.x + 13.0, bag.position.y), 8.0, PI, TAU, 8, outline, 3.0, true)
 
 
+func _draw_cashier(desk: Rect2) -> void:
+	var cashier_art := Art.texture("supermarket_cashier")
+	var cx := desk.position.x + desk.size.x * 0.5
+	if cashier_art != null:
+		Art.draw_bottom_centered(self, cashier_art, Vector2(cx, desk.position.y + 46.0), 150.0)
+		return
+	var outline := Style.OUTLINE_DEEP
+	var hc := Vector2(cx, desk.position.y - 26.0)
+	# Torso.
+	var torso := Rect2(hc.x - 28.0, hc.y + 18.0, 56.0, 42.0)
+	Style.gradient_round_rect(self, torso.grow(3.0), 12.0, outline, outline, 6)
+	Style.gradient_round_rect(self, torso, 12.0, Color("#fffdf6"), Color("#e3d6bd"), 6)
+	var vest := Rect2(hc.x - 20.0, hc.y + 22.0, 40.0, 34.0)
+	Style.gradient_round_rect(self, vest, 8.0, Color("#e89a45"), Color("#ad5f1c"), 4)
+	# Head and cap.
+	draw_circle(hc, 22.0, outline)
+	Style.gradient_circle(self, hc, 18.0, Color("#ffe2c4"), Color("#f2bd91"))
+	var cap := Rect2(hc.x - 16.0, hc.y - 26.0, 32.0, 12.0)
+	Style.gradient_round_rect(self, cap.grow(2.5), 5.0, outline, outline, 4)
+	Style.gradient_round_rect(self, cap, 5.0, Color("#e89a45"), Color("#bd6b24"), 4)
+	draw_circle(hc + Vector2(-6.0, -1.0), 2.5, outline)
+	draw_circle(hc + Vector2(6.0, -1.0), 2.5, outline)
+	draw_arc(hc + Vector2(0.0, 4.0), 5.5, 0.25, PI - 0.25, 10, outline, 2.4, true)
+
+
 # --- purchase pads ---------------------------------------------------------
 
 func _draw_pads() -> void:
+	var pad_art := Art.texture("supermarket_pad")
 	for p in pads:
 		var c: Vector2 = p["center"]
 		var enabled := bool(p["affordable"])
@@ -483,19 +548,23 @@ func _draw_pads() -> void:
 		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 10.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.24), 8)
 		if enabled:
 			Style.outline_round_rect(self, Rect2(c.x - half.x - 6.0, c.y - half.y - 6.0, PAD_SIZE.x + 12.0, PAD_SIZE.y + 12.0), 22.0, Color(0.45, 0.75, 1.0, 0.28), 6.0, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
-		var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
-		var bottom := Color("#1f74e8") if enabled else Color("#234f96")
-		Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
-		Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
-		var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
-		Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
-		Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
-				draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
-				draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
+		if pad_art != null:
+			var mod := Color(1, 1, 1, 1) if enabled else Color(0.72, 0.78, 0.92, 1.0)
+			Art.draw_centered(self, pad_art, c + Vector2(0.0, 4.0), 92.0, mod)
+		else:
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y + 9.0, PAD_SIZE.x, PAD_SIZE.y), 18.0, Color("#123f8b") if enabled else Color("#1b2f5c"), Color("#0b2757") if enabled else Color("#142347"), 8)
+			var top := Color("#4fb3ff") if enabled else Color("#3a76c9")
+			var bottom := Color("#1f74e8") if enabled else Color("#234f96")
+			Style.gradient_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, top, bottom, 8)
+			Style.outline_round_rect(self, Rect2(c.x - half.x, c.y - half.y, PAD_SIZE.x, PAD_SIZE.y), 18.0, Style.OUTLINE_DEEP, 4.5, 8)
+			var rim := Color("#c4e6ff") if enabled else Color("#8fb8ea")
+			Style.outline_round_rect(self, Rect2(c.x - half.x + 5.0, c.y - half.y + 5.0, PAD_SIZE.x - 10.0, PAD_SIZE.y - 10.0), 14.0, rim, 2.5, 8)
+			Style.gradient_round_rect(self, Rect2(c.x - half.x + 14.0, c.y - half.y + 7.0, PAD_SIZE.x - 28.0, 14.0), 7.0, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.02), 4)
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var rv := c + Vector2(sx * (half.x - 13.0), sy * (half.y - 13.0))
+					draw_circle(rv, 3.4, Style.OUTLINE_DEEP)
+					draw_circle(rv, 2.4, Color("#d7ecff") if enabled else Color("#b9d4f2"))
 		var ac := Vector2(c.x, c.y - half.y - 22.0)
 		var arrow := PackedVector2Array([
 			ac + Vector2(-26.0, -20.0), ac + Vector2(26.0, -20.0), ac + Vector2(0.0, 6.0),
@@ -507,39 +576,3 @@ func _draw_pads() -> void:
 		draw_colored_polygon(arrow, Color("#ffffff") if enabled else Color("#cfe0f7"))
 		if enabled:
 			Style.fill_ellipse(self, ac + Vector2(-8.0, -16.0), Vector2(8.0, 3.0), Color(1, 1, 1, 0.65))
-
-
-# --- HUD stat pills --------------------------------------------------------
-
-func _draw_stat_pills() -> void:
-	for pill in [MONEY_PILL, BOXES_PILL, MARKET_PILL]:
-		var rect: Rect2 = pill
-		Style.glossy_pill(self, rect, rect.size.y * 0.5, Color("#2d376c"), Color("#1c234e"), Color("#6273b0"), 0.10)
-
-	# Coin icon.
-	var cc := Vector2(MONEY_PILL.position.x + 48.0, MONEY_PILL.position.y + 42.0)
-	draw_circle(cc, 29.0, Style.OUTLINE_DEEP)
-	Style.gradient_circle(self, cc, 24.0, Color("#ffe27a"), Color("#e8a318"))
-	draw_arc(cc, 15.0, 0.0, TAU, 24, Color("#b8780d"), 4.0, true)
-	Style.fill_ellipse(self, cc + Vector2(-7.0, -8.0), Vector2(7.0, 5.0), Color(1, 1, 1, 0.6))
-
-	# Cardboard box icon.
-	var bc := Vector2(BOXES_PILL.position.x + 48.0, BOXES_PILL.position.y + 44.0)
-	var box := Rect2(bc.x - 21.0, bc.y - 16.0, 42.0, 36.0)
-	Style.gradient_round_rect(self, box.grow(4.0), 8.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, box, 8.0, Color("#d9a86c"), Color("#9d6b38"), 4)
-	draw_line(Vector2(bc.x, bc.y - 14.0), Vector2(bc.x, bc.y + 16.0), Color("#f6e1b8"), 6.0, true)
-	draw_line(Vector2(box.position.x + 6.0, bc.y - 4.0), Vector2(box.end.x - 6.0, bc.y - 4.0), Color(1, 1, 1, 0.26), 3.0, true)
-	Style.fill_ellipse(self, Vector2(box.position.x + 8.0, box.position.y + 18.0), Vector2(7.0, 4.0), Color("#56c271"))
-
-	# Shopping basket icon for the market level pill.
-	var mc := Vector2(MARKET_PILL.position.x + 50.0, MARKET_PILL.position.y + 44.0)
-	draw_polyline(PackedVector2Array([mc + Vector2(-24.0, -10.0), mc + Vector2(-14.0, -10.0), mc + Vector2(-9.0, 12.0), mc + Vector2(19.0, 12.0), mc + Vector2(24.0, -6.0), mc + Vector2(-12.0, -6.0)]), Style.OUTLINE_DEEP, 8.0, true)
-	draw_polyline(PackedVector2Array([mc + Vector2(-24.0, -10.0), mc + Vector2(-14.0, -10.0), mc + Vector2(-9.0, 12.0), mc + Vector2(19.0, 12.0), mc + Vector2(24.0, -6.0), mc + Vector2(-12.0, -6.0)]), Color("#7fd3ff"), 4.0, true)
-	draw_circle(mc + Vector2(-3.0, 20.0), 5.0, Style.OUTLINE_DEEP)
-	draw_circle(mc + Vector2(-3.0, 20.0), 3.0, Color("#d7ecff"))
-	draw_circle(mc + Vector2(15.0, 20.0), 5.0, Style.OUTLINE_DEEP)
-	draw_circle(mc + Vector2(15.0, 20.0), 3.0, Color("#d7ecff"))
-	draw_circle(mc + Vector2(-2.0, -10.0), 5.0, Color("#ff6b6b"))
-	draw_circle(mc + Vector2(7.0, -11.0), 4.6, Color("#ffd45e"))
-	draw_circle(mc + Vector2(13.0, -9.0), 4.2, Color("#7bd06a"))
