@@ -533,15 +533,18 @@ func _interact() -> void:
 				_finish_room_tp(i)
 				break
 	# 3. Purchase pads: edge-triggered purchases while standing on a pad.
-	if pad_build.entered(player_pos, pad_build_pos(), PAD_RADIUS):
+	# Hidden pads (maxed/capped/already hired) must not react to foot traffic.
+	if pad_build.entered(player_pos, pad_build_pos(), PAD_RADIUS) and next_room_cost() >= 0:
 		_try_build_room()
-	if pad_expand.entered(player_pos, pad_expand_pos(), PAD_RADIUS):
+	if pad_expand.entered(player_pos, pad_expand_pos(), PAD_RADIUS) and next_expand_cost() >= 0:
 		_try_expand_hotel()
-	if pad_cleaner.entered(player_pos, pad_cleaner_pos(), PAD_RADIUS):
+	if pad_cleaner.entered(player_pos, pad_cleaner_pos(), PAD_RADIUS) \
+			and not bool((workers["cleaner"] as Dictionary)["hired"]):
 		_try_hire_cleaner()
-	if pad_attendant.entered(player_pos, pad_attendant_pos(), PAD_RADIUS):
+	if pad_attendant.entered(player_pos, pad_attendant_pos(), PAD_RADIUS) \
+			and not bool((workers["attendant"] as Dictionary)["hired"]):
 		_try_hire_attendant()
-	if pad_reception.entered(player_pos, pad_reception_pos(), PAD_RADIUS):
+	if pad_reception.entered(player_pos, pad_reception_pos(), PAD_RADIUS) and not receptionist_hired:
 		_try_hire_receptionist()
 
 	_sync_labels()

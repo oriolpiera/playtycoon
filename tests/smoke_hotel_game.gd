@@ -85,6 +85,13 @@ func _find_menu(root: Node) -> Node:
 	return null
 
 
+func _has_ui_label(game: Node, needle: String) -> bool:
+	for c in game.ui_layer.get_children():
+		if c is Label and (c as Label).text.contains(needle):
+			return true
+	return false
+
+
 func _practice_session(seed_value: int) -> void:
 	GameSession.game_id = "hotel"
 	GameSession.mode = "practice"
@@ -257,7 +264,13 @@ func _test_pads_and_dynamic_map() -> void:
 	check(g.attendant_pad_label.visible and g.attendant_pad_label.text == "ATTENDANT\n40", "attendant pad label")
 	check(g.reception_pad_label.visible and g.reception_pad_label.text == "RECEPTION\n40", "reception pad label")
 	check(g.world_view.pads.size() == 4, "four purchase pads visible")
-	# Buy a room after expanding: BUILD appears.
+	# Hidden BUILD pad at base cap does not react.
+	g._move_to(g.pad_build_pos())
+	g._interact()
+	check(g.rooms == 2 and g.money == 200 and not _has_ui_label(g, "EXPAND FIRST"), "hidden BUILD pad stays silent at base")
+	g._move_to(Vector2(500.0, 790.0))
+	g._interact()
+	# First expansion.
 	var expand_pad_before: Vector2 = g.pad_expand_pos()
 	g._move_to(expand_pad_before)
 	g._interact()
@@ -270,6 +283,7 @@ func _test_pads_and_dynamic_map() -> void:
 	check(g.world_view.pads.size() == 5, "five purchase pads after expansion")
 	g._interact()
 	check(g.hotel_level == 1 and g.money == 180, "no repeat expansion while lingering")
+	# Build rooms up to the expansion cap.
 	g._move_to(g.pad_build_pos())
 	g._interact()
 	var cost2 := int((g.level["room_costs"] as Array)[2])
@@ -280,12 +294,16 @@ func _test_pads_and_dynamic_map() -> void:
 	g._interact()
 	g._move_to(g.pad_build_pos())
 	g._interact()
+	check(g.rooms == 4 and g.room_states.size() == 4, "fourth room built")
+	check(not g.build_pad_label.visible, "build pad hides at the current expansion cap")
+	# Hidden BUILD pad at the cap does not react.
+	var money_at_cap: int = g.money
 	g._move_to(Vector2(500.0, 790.0))
 	g._interact()
 	g._move_to(g.pad_build_pos())
 	g._interact()
-	check(g.rooms == 4 and g.room_states.size() == 4, "fourth room built")
-	check(not g.build_pad_label.visible, "build pad hides at the current expansion cap")
+	check(g.money == money_at_cap and not _has_ui_label(g, "EXPAND FIRST"), "hidden BUILD pad stays silent at cap")
+	# Second expansion.
 	g._move_to(Vector2(500.0, 790.0))
 	g._interact()
 	g._move_to(g.pad_expand_pos())
@@ -294,6 +312,13 @@ func _test_pads_and_dynamic_map() -> void:
 	check(g.play_max_y() == 1530.0, "max playable y reaches the full playfield")
 	check(not g.expand_pad_label.visible, "expand pad hides when maxed")
 	check(g.build_pad_label.visible, "build pad returns at the higher cap")
+	# Hidden EXPAND pad at max level does not react.
+	var money_at_max: int = g.money
+	g._move_to(Vector2(500.0, 790.0))
+	g._interact()
+	g._move_to(g.pad_expand_pos())
+	g._interact()
+	check(g.money == money_at_max and not _has_ui_label(g, "HOTEL MAX"), "hidden EXPAND pad stays silent at max level")
 	# TP pickup fills the upgraded carrying capacity.
 	g._move_to(g.TP_STOCK_POINT)
 	g._interact()
