@@ -673,7 +673,7 @@ func _process(delta: float) -> void:
 	_update_customers(delta)
 	_interact()
 	_animate_player(delta)
-	carry_label.position = player_root.position + Vector2(-90.0, -118.0)
+	_update_carry_label()
 	tick_accum_ms += delta * 1000.0
 	var tick_ms := float(int(level["tick_ms"]))
 	var guard := 0
@@ -982,6 +982,29 @@ func _move_to(pos: Vector2) -> void:
 	player_pos = pos
 	if player_root != null:
 		player_root.position = pos
+	_update_carry_label()
+
+
+## Keep the player carry badge above the baker but fully inside the camera's
+## visible world rect (clamped to the camera limits) at every playfield edge.
+func _update_carry_label() -> void:
+	if carry_label == null or world_viewport == null or world_camera == null or player_root == null:
+		return
+	var target := player_root.position + Vector2(-90.0, -118.0)
+	var zoom := maxf(0.01, world_camera.zoom.x)
+	var half_view := Vector2(world_viewport.size) / (2.0 * zoom)
+	var center := Vector2(
+		clampf(player_root.position.x, world_camera.limit_left + half_view.x, world_camera.limit_right - half_view.x),
+		clampf(player_root.position.y, world_camera.limit_top + half_view.y, world_camera.limit_bottom - half_view.y))
+	var vis_left := center.x - half_view.x
+	var vis_right := center.x + half_view.x
+	var vis_top := center.y - half_view.y
+	var vis_bottom := center.y + half_view.y
+	var label_size := carry_label.size
+	var margin := 6.0
+	target.x = clampf(target.x, vis_left + margin, maxf(vis_left + margin, vis_right - label_size.x - margin))
+	target.y = clampf(target.y, vis_top + margin, maxf(vis_top + margin, vis_bottom - label_size.y - margin))
+	carry_label.position = target
 
 
 func _interact() -> void:

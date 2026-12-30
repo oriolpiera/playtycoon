@@ -215,14 +215,27 @@ func _test_camera_follow() -> void:
 	var center_tl: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_tl != start_center, "camera follows the player when walking")
 	_check_player_in_view(g, center_tl, bounds, zoom, "top-left")
+	_check_carry_badge_in_view(g, center_tl, bounds, zoom, "top-left")
 	g._move_to(Vector2(968.0, 1530.0))
 	g._process(0.016)
 	await get_tree().process_frame
 	var center_br: Vector2 = g.world_camera.get_screen_center_position()
 	check(center_br.x > center_tl.x and center_br.y > center_tl.y, "camera pans across the bakery")
 	_check_player_in_view(g, center_br, bounds, zoom, "bottom-right")
+	_check_carry_badge_in_view(g, center_br, bounds, zoom, "bottom-right")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _check_carry_badge_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
+	var pos: Vector2 = g.carry_label.position
+	var size: Vector2 = g.carry_label.size
+	var left := (pos.x - center.x) * zoom + bounds.x * 0.5
+	var top := (pos.y - center.y) * zoom + bounds.y * 0.5
+	var right := (pos.x + size.x - center.x) * zoom + bounds.x * 0.5
+	var bottom := (pos.y + size.y - center.y) * zoom + bounds.y * 0.5
+	check(left >= -0.01 and right <= bounds.x + 0.01 and top >= -0.01 and bottom <= bounds.y + 0.01,
+		"carry badge fully visible at %s edge (l=%.1f r=%.1f t=%.1f b=%.1f)" % [edge, left, right, top, bottom])
 
 
 func _check_player_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
