@@ -296,14 +296,31 @@ func _walk_until(g: Node, target: Vector2, timeout_ms: int) -> Dictionary:
 
 
 func _animated_worker_screen_bounds(g: Node, center: Vector2, bounds: Vector2, zoom: float) -> Rect2:
-	# Conservative vector bounds of the worker drawing, transformed by the
+	# Conservative bounds of the worker drawing, built from the currently
+	# selected sprite texture (or the vector fallback) and transformed by the
 	# live walk animation (bob, sway, rotation and squash).
-	var s := 114.0
-	var local_corners := [
-		Vector2(-s * 0.30, -s * 0.56), Vector2(s * 0.30, -s * 0.56),
-		Vector2(s * 0.30, s * 0.56), Vector2(-s * 0.30, s * 0.56),
-	]
-	var xf: Transform2D = g.player_view.transform
+	var view = g.player_view
+	var s: float = view.size
+	var local_corners: Array = []
+	var art: Texture2D = null
+	if view.facing == "back":
+		art = Art.texture("carwash_player_back")
+	if art == null:
+		art = Art.texture("carwash_player")
+	if art != null:
+		var art_h := s * 1.14
+		var art_w := art_h * float(art.get_width()) / float(art.get_height())
+		var anchor_y := s * 0.46
+		local_corners = [
+			Vector2(-art_w * 0.5, anchor_y - art_h), Vector2(art_w * 0.5, anchor_y - art_h),
+			Vector2(art_w * 0.5, anchor_y), Vector2(-art_w * 0.5, anchor_y),
+		]
+	else:
+		local_corners = [
+			Vector2(-s * 0.30, -s * 0.56), Vector2(s * 0.30, -s * 0.56),
+			Vector2(s * 0.30, s * 0.56), Vector2(-s * 0.30, s * 0.56),
+		]
+	var xf: Transform2D = view.transform
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
 	for corner in local_corners:
