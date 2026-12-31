@@ -61,7 +61,9 @@ Drive the pizzaiolo with the **virtual joystick**:
   hires the tomato worker, `RUNNER` the pizza deliverer, `CASHIER` the counter server.
 
 Economy/level generation comes from `PizzeriaGenerator` (`data/pizzeria/difficulty.json`,
-same 6-level ladder and par contract as Farm). See `docs/design/pizzeria.md`.
+same 6-level ladder and par contract as Farm). The generated 20-sprite AI kit lives in
+`games/pizzeria/assets/` behind `pizzeria_art.gd` (`use_art` flag, vector fallback when
+a texture is missing). See `docs/design/pizzeria.md`.
 
 ## Cafeteria Tycoon (third game, prototype)
 
@@ -102,7 +104,9 @@ Drive the hotel manager with the **virtual joystick**:
   rooms to waiting guests automatically.
 
 Economy/level generation comes from `HotelGenerator` (`data/hotel/difficulty.json`, same
-6-level ladder and par contract). See `docs/design/hotel.md`.
+6-level ladder and par contract). The generated 18-sprite isometric kit lives in
+`games/hotel/assets/` behind `hotel_art.gd` (set `HotelArt.use_art = false` to compare with
+the vector fallback). See `docs/design/hotel.md` and `docs/design/art-pipeline.md`.
 
 ## Car Wash Tycoon (fifth game, prototype)
 
@@ -171,6 +175,9 @@ Drive the market manager with the **virtual joystick**:
   boxes from the warehouse to shelves (and auto-buys batches when low); `CASHIER`
   serves the checkout queue automatically.
 
+The market uses the committed isometric AI sprite kit in
+`games/supermarket/assets/` (with the 2.5D vector pass as fallback).
+
 Economy/level generation comes from `SupermarketGenerator`
 (`data/supermarket/difficulty.json`, same 6-level ladder and par contract). See
 `docs/design/supermarket.md`.
@@ -188,7 +195,9 @@ Drive the carpenter with the **virtual joystick**:
   `SAWYER` saws planks, `RUNNER` delivers furniture and `CASHIER` serves the queue.
 
 Economy/level generation comes from `CarpentryGenerator` (`data/carpentry/difficulty.json`).
-See `docs/design/carpentry.md`.
+Isometric AI sprites live in `games/carpentry/assets/` and swap in behind
+`carpentry_art.gd`; missing textures keep the vector fallback. See
+`docs/design/carpentry.md`.
 
 ## Laundry Tycoon (ninth game, prototype)
 
@@ -201,6 +210,8 @@ Drive the laundromat attendant with the **virtual joystick**:
 - **Purchase pads**: `MACHINE` buys the next washer, `EXPAND` adds washers, dryers,
   display capacity and carry, while `PICKER`, `RUNNER`, `FOLDER` and `CASHIER` automate
   the four stages.
+- **Sprite kit**: AI-generated isometric sprites in `games/laundry/assets/` with the
+  existing 2.5D vector pass as automatic fallback (`docs/design/art-pipeline.md`).
 
 Economy/level generation comes from `LaundryGenerator` (`data/laundry/difficulty.json`).
 See `docs/design/laundry.md`.
@@ -218,6 +229,9 @@ Drive the station attendant with the **virtual joystick**:
   a bonus and `SUPPLIER` restocks the tanker automatically.
 
 Economy/level generation comes from `GasstationGenerator` (`data/gasstation/difficulty.json`).
+The 11-asset AI sprite kit (kiosk, tanker, pump, pad, crew front/back, car) lives in
+`games/gasstation/assets/` and is wired behind `gasstation_art.gd` with the vector pass
+kept as fallback (`GasstationArt.use_art = false` forces vector).
 See `docs/design/gasstation.md`.
 
 ## Run
@@ -296,9 +310,11 @@ games/carpentry/      carpentry_world_view.gd, carpentry_game.gd, carpentry_plot
                       carpentry_workbench_view.gd, carpentry_worker_view.gd,
                       carpentry_customer_view.gd, level economy: carpentry_* modules
 games/laundry/        laundry_world_view.gd, laundry_game.gd, laundry_bundle_view.gd,
-                      laundry_worker_view.gd, laundry_customer_view.gd, level economy: laundry_* modules
+                      laundry_worker_view.gd, laundry_customer_view.gd, assets/ (AI sprite kit),
+                      level economy: laundry_* modules
 games/gasstation/     gasstation_world_view.gd, gasstation_game.gd, gasstation_car_view.gd,
-                      gasstation_worker_view.gd, level economy: gasstation_* modules
+                      gasstation_worker_view.gd, gasstation_art.gd,
+                      assets/ (11 sprite PNGs + .import), level economy: gasstation_* modules
 data/farm/            difficulty.json (6 levels; daily default 4, practice default 3)
 data/pizzeria/        difficulty.json (6 levels; daily default 4, practice default 3)
 data/cafeteria/       difficulty.json (6 levels; daily default 4, practice default 3)

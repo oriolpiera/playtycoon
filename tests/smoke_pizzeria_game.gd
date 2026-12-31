@@ -10,6 +10,16 @@ const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
 const PIZZERIA_SCENE := "res://games/pizzeria/pizzeria_game.tscn"
 const HUD_START := 30
+const EXPECTED_ART := [
+	"pizzeria_chef", "pizzeria_chef_front",
+	"pizzeria_chef_gardener", "pizzeria_chef_gardener_front",
+	"pizzeria_chef_runner", "pizzeria_chef_runner_front",
+	"pizzeria_cashier",
+	"pizzeria_customer_a", "pizzeria_customer_b", "pizzeria_customer_c",
+	"pizzeria_customer_a_back", "pizzeria_customer_b_back", "pizzeria_customer_c_back",
+	"pizzeria_oven", "pizzeria_pizza", "pizzeria_prep_table", "pizzeria_counter",
+	"pizzeria_tomato_ripe", "pizzeria_tomato_grow", "pizzeria_pad",
+]
 
 var _failures := 0
 
@@ -20,6 +30,7 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_vector_fallback()
 	await _test_camera_follow()
 	await _test_tomatoes_to_sauce()
 	await _test_pizzas_and_customer_queue()
@@ -179,19 +190,63 @@ func _test_daily_and_joystick() -> void:
 	g._move_player(0.1)
 	check(g.player_view.facing == "back", "horizontal movement keeps the current facing")
 	check(g.player_view.has_method("set_facing"), "player view exposes directional facing")
-	# Art loader: sprite flag falls back to the vector pass while no PNGs exist.
+	# Art loader: the generated sprite kit loads when use_art is on, while the
+	# flag off and missing textures keep the vector fallback.
 	var prev_use_art: bool = Art.use_art
 	Art.clear_cache()
-	Art.use_art = false
-	check(Art.texture("pizzeria_chef") == null, "art loader forces vector fallback when use_art is off")
-	Art.use_art = prev_use_art
+	check(Art.use_art, "pizzeria art loader defaults to use_art on")
+	check(EXPECTED_ART.size() == 20, "pizzeria sprite kit expects 20 assets")
 	var assets_list := FileAccess.get_file_as_string("res://tools/art/assets.txt")
-	check(assets_list.contains("pizzeria_chef_front") and assets_list.contains("pizzeria_customer_a_back"), "pizzeria sprite prompts are listed in tools/art/assets.txt")
+	var missing_art: Array = []
+	var missing_prompts: Array = []
+	for asset_name in EXPECTED_ART:
+		var tex: Texture2D = Art.texture(asset_name)
+		var import_path := "res://games/pizzeria/assets/%s.png.import" % asset_name
+		if tex == null or tex.get_width() <= 0 or tex.get_height() <= 0:
+			missing_art.append(asset_name)
+		elif not Art.TARGET_HEIGHT.has(asset_name) or not FileAccess.file_exists(import_path):
+			missing_art.append(asset_name + "(meta)")
+		if not assets_list.contains(asset_name):
+			missing_prompts.append(asset_name)
+	check(missing_art.is_empty(), "all pizzeria sprites load with target heights and .import sidecars (%s)" % ", ".join(missing_art))
+	check(missing_prompts.is_empty(), "every pizzeria sprite prompt is listed in tools/art/assets.txt (%s)" % ", ".join(missing_prompts))
+	check(Art.texture("__missing_pizzeria_sprite__") == null, "missing pizzeria sprite falls back to vector")
+	Art.use_art = false
+	Art.clear_cache()
+	var leaked_art: Array = []
+	for asset_name in EXPECTED_ART:
+		if Art.texture(asset_name) != null:
+			leaked_art.append(asset_name)
+	check(leaked_art.is_empty(), "art loader forces vector fallback when use_art is off (%s)" % ", ".join(leaked_art))
+	Art.use_art = prev_use_art
+	Art.clear_cache()
 	check(ResourceLoader.exists("res://games/pizzeria/pizzeria_art.gd") and ResourceLoader.exists("res://games/pizzeria/pizzeria_hud_view.gd"), "sprite loader and HUD view scripts exist")
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _test_vector_fallback() -> void:
+	print("== pizzeria smoke: vector fallback with use_art off ==")
+	_practice_session(55556)
+	Art.use_art = false
+	Art.clear_cache()
+	var g: Node = await _spawn(_tiny_level({"bake_ticks": 1}))
+	check(g.player_view != null and g.world_view != null, "views still build on the vector fallback path")
+	g._move_to(g.world_view.plot_center(0))
+	g._interact()
+	check(g.carry_tomatoes == 1, "vector fallback still harvests tomatoes")
+	g._move_to(WorldView.PREP_CENTER)
+	g._interact()
+	check(g.sauce == 11 and g.carry_tomatoes == 0, "vector fallback still turns tomatoes into sauce")
+	g._move_to(Vector2(560.0, 760.0))
+	g._world_tick()
+	check(g.ready_pizzas == [0] and g.pizza_views.has(0), "vector fallback still bakes a pizza on the pass")
+	g.queue_free()
+	await get_tree().process_frame
+	Art.use_art = true
+	Art.clear_cache()
 
 
 func _test_camera_follow() -> void:

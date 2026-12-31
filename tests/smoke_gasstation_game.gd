@@ -4,6 +4,7 @@ extends Node
 
 const Gen := preload("res://games/gasstation/gasstation_generator.gd")
 const WorldView := preload("res://games/gasstation/gasstation_world_view.gd")
+const WorkerView := preload("res://games/gasstation/gasstation_worker_view.gd")
 const Art := preload("res://games/gasstation/gasstation_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
@@ -278,6 +279,42 @@ func _test_facing_and_walk() -> void:
 	check(Art.texture("gas_worker_front") == null, "use_art flag disables sprite lookup")
 	Art.use_art = true
 	check(Art.texture("definitely_missing_asset") == null, "missing sprite falls back to vector")
+	# Committed gas station sprite kit resolves every target key.
+	var sprite_keys := [
+		"gas_kiosk", "gas_tanker", "gas_pump", "gas_pad", "gas_worker_front",
+		"gas_worker_back", "gas_attendant_front", "gas_attendant_back",
+		"gas_cashier_front", "gas_supplier_front", "gas_car",
+	]
+	Art.clear_cache()
+	for key in sprite_keys:
+		check(ResourceLoader.exists("res://games/gasstation/assets/%s.png" % key), "sprite file exists: %s" % key)
+		check(Art.texture(key) != null, "sprite loads when present: %s" % key)
+	for key in Art.TARGET_HEIGHT:
+		check(sprite_keys.has(key), "TARGET_HEIGHT key has a sprite asset: %s" % key)
+	# Worker views pick the right directional key while falling back on use_art.
+	var wv_probe = WorkerView.new()
+	wv_probe.setup(114.0, 0)
+	wv_probe.set_facing("front")
+	check(wv_probe._art_key() == "gas_worker_front", "player front sprite key")
+	wv_probe.set_facing("back")
+	check(wv_probe._art_key() == "gas_worker_back", "player back sprite key")
+	wv_probe.free()
+	wv_probe = WorkerView.new()
+	wv_probe.setup(96.0, 1)
+	wv_probe.set_facing("front")
+	check(wv_probe._art_key() == "gas_attendant_front", "attendant front sprite key")
+	wv_probe.set_facing("back")
+	check(wv_probe._art_key() == "gas_attendant_back", "attendant back sprite key")
+	wv_probe.free()
+	wv_probe = WorkerView.new()
+	wv_probe.setup(76.0, 2)
+	check(wv_probe._art_key() == "gas_cashier_front", "cashier sprite key")
+	wv_probe.free()
+	wv_probe = WorkerView.new()
+	wv_probe.setup(80.0, 3)
+	check(wv_probe._art_key() == "gas_supplier_front", "supplier sprite key")
+	wv_probe.free()
+	Art.clear_cache()
 	Art.use_art = previous
 	g.queue_free()
 	await get_tree().process_frame

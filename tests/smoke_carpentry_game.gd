@@ -9,6 +9,17 @@ const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
 const CARPENTRY_SCENE := "res://games/carpentry/carpentry_game.tscn"
+const EXPECTED_ASSETS := [
+	"carpentry_timber_ripe", "carpentry_timber_grow",
+	"carpentry_workshop", "carpentry_workshop_bay", "carpentry_sawmill",
+	"carpentry_workbench", "carpentry_carpenter", "carpentry_carpenter_front",
+	"carpentry_carpenter_logger", "carpentry_carpenter_sawyer", "carpentry_carpenter_runner",
+	"carpentry_carpenter_front_logger", "carpentry_carpenter_front_sawyer",
+	"carpentry_carpenter_front_runner", "carpentry_cashier",
+	"carpentry_customer_a", "carpentry_customer_b", "carpentry_customer_c",
+	"carpentry_customer_a_back", "carpentry_customer_b_back", "carpentry_customer_c_back",
+	"carpentry_pad",
+]
 
 var _failures := 0
 
@@ -143,6 +154,21 @@ func _test_daily_and_joystick() -> void:
 	Art.use_art = true
 	Art.clear_cache()
 	check(Art.texture("__missing_carpentry_asset__") == null, "missing sprite falls back to vector art")
+	for asset_name in EXPECTED_ASSETS:
+		var asset_path := "res://games/carpentry/assets/%s.png" % asset_name
+		check(ResourceLoader.exists(asset_path), "%s sprite exists" % asset_name)
+		var tex := Art.texture(asset_name)
+		check(tex != null and tex.get_width() > 0 and tex.get_height() > 0, "%s sprite loads" % asset_name)
+		check(Art.TARGET_HEIGHT.has(asset_name), "%s has a target height" % asset_name)
+	for variant in range(4):
+		var suffix: String = ["", "_logger", "_sawyer", "_runner"][variant]
+		g.player_view.variant = variant
+		g.player_view.facing = "back"
+		check(g.player_view._art_key() == "carpentry_carpenter" + suffix, "variant %d back art key" % variant)
+		g.player_view.facing = "front"
+		check(g.player_view._art_key() == "carpentry_carpenter_front" + suffix, "variant %d front art key" % variant)
+	g.player_view.variant = 0
+	g.player_view.set_facing("front")
 	check(g.world_view.plot_center(0) == WorldView.PLOT_POSITIONS[0], "plot center helper")
 	check(g.world_view.workbench_center(0) == WorldView.WORKBENCH_POSITIONS[0], "workbench center helper")
 	check(g.world_view.workbench_center(1) != g.world_view.workbench_center(0), "workbench slots laid out separately")

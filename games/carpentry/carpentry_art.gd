@@ -5,14 +5,31 @@ extends RefCounted
 ## and the texture exists in res://games/carpentry/assets/.
 
 const DIR := "res://games/carpentry/assets/"
-# Display heights track docs/design/art-pipeline.md size targets.
+# Display heights track the anchors used by the views and
+# docs/design/art-pipeline.md size targets.
 const TARGET_HEIGHT := {
+	"carpentry_timber_ripe": 88.0,
+	"carpentry_timber_grow": 85.0,
+	"carpentry_workshop": 302.0,
+	"carpentry_workshop_bay": 205.0,
+	"carpentry_sawmill": 240.0,
+	"carpentry_workbench": 94.0,
 	"carpentry_carpenter": 130.0,
 	"carpentry_carpenter_front": 130.0,
-	"carpentry_cashier": 110.0,
+	"carpentry_carpenter_logger": 105.0,
+	"carpentry_carpenter_sawyer": 105.0,
+	"carpentry_carpenter_runner": 105.0,
+	"carpentry_carpenter_front_logger": 105.0,
+	"carpentry_carpenter_front_sawyer": 105.0,
+	"carpentry_carpenter_front_runner": 105.0,
+	"carpentry_cashier": 140.0,
 	"carpentry_customer_a": 102.0,
 	"carpentry_customer_b": 102.0,
 	"carpentry_customer_c": 102.0,
+	"carpentry_customer_a_back": 102.0,
+	"carpentry_customer_b_back": 102.0,
+	"carpentry_customer_c_back": 102.0,
+	"carpentry_pad": 92.0,
 }
 
 static var use_art := true

@@ -1,9 +1,9 @@
 # Pizza Tycoon
 
 Status: movement prototype (joystick + tomato garden, camera reveal, reserved kitchen
-bays, directional characters, AI-ready sprite layer, daily + practice, headless smoke
-tests). Game id `pizzeria`, title `PIZZA TYCOON`. Shares the tycoon loop of Farm Tycoon
-with a pizzeria skin and an explicit oven cooking timer.
+bays, directional characters, generated AI sprite kit with vector fallback, daily +
+practice, headless smoke tests). Game id `pizzeria`, title `PIZZA TYCOON`. Shares the
+tycoon loop of Farm Tycoon with a pizzeria skin and an explicit oven cooking timer.
 
 ## 1. Movement loop
 
@@ -53,9 +53,14 @@ with a pizzeria skin and an explicit oven cooking timer.
   horizontal movement keeps the current facing; walking adds procedural stride
   bob/sway/rock/squash for the player, helpers and queue/leaver customers.
 - **Sprite kit with vector fallback**: `pizzeria_art.gd` mirrors `farm_art.gd`
-  (`use_art` flag, texture cache, centered/bottom-centered draw helpers). Prompts are
-  listed in `tools/art/assets.txt` and `games/pizzeria/assets/README.md`; while the PNGs
-  are not generated the vector pass draws everything unchanged.
+  (`use_art` flag, texture cache, centered/bottom-centered draw helpers) and loads the
+  20 generated RGBA sprites in `games/pizzeria/assets/` (`TARGET_HEIGHT` documents every
+  stem; prompts in `tools/art/assets.txt`). Sprites cover the player/helpers/customers
+  (front/back), oven, pizza, prep table (+ rescaled vector sauce bowl), counter,
+  cashier, ripe/growing tomato crops and purchase pads; every view falls back to its
+  vector pass when a texture is missing or `PizzeriaArt.use_art = false`. Badges,
+  demand bubbles, held pizza boxes, pad arrows/labels and station labels stay vector
+  and draw above the sprites.
 - **Win confetti**: plays on a fixed screen-space FX layer outside the world viewport.
 
 Constants: 1080x1920 portrait layout, playfield `(112,440)-(968,1530)`, player speed
@@ -126,7 +131,8 @@ touching the other.
 - `games/pizzeria/pizzeria_hud_view.gd`: fixed screen-space money / sauce / kitchen
   pills.
 - `games/pizzeria/pizzeria_art.gd`: sprite loader/cache with `use_art` flag and draw
-  helpers; `games/pizzeria/assets/README.md` lists the drop-in PNG names.
+  helpers; `games/pizzeria/assets/` holds the 20 generated RGBA sprites and `.import`
+  sidecars (names listed in `games/pizzeria/assets/README.md`).
 - `games/pizzeria/pizzeria_oven_view.gd`, `pizzeria_pizza_view.gd`,
   `pizzeria_worker_view.gd` (chef/player + gardener/runner variants, directional
   facing), `pizzeria_customer_view.gd` (directional facing, pizza demand bubble + pizza
@@ -141,8 +147,9 @@ touching the other.
 - `tests/smoke_pizzeria_game.tscn`: daily load/joystick + facing, camera follow and
   full-sprite visibility at playfield edges, tomatoes -> sauce, oven bake + pass +
   counter + queue, customer walk-pose reset on queue advance, OVEN/KITCHEN pads and
-  reserved kitchen bay slots, art fallback + asset-list wiring, gardener/runner/cashier
-  automation, win + screen-space confetti + daily save, practice + difficulty menu.
+  reserved kitchen bay slots, all 20 sprite/import/loader assertions + `use_art = false`
+  vector-fallback gameplay pass, gardener/runner/cashier automation, win + screen-space
+  confetti + daily save, practice + difficulty menu.
 - `tests/test_schedule.gd`: both games registered, daily rotation alternates, both
   locked seeds stable.
 
@@ -150,5 +157,5 @@ touching the other.
 
 Multiple pizza types/recipes, bought ingredients (flour/cheese), burnt pizzas, table
 service with tips, delivery riders, new audio infrastructure (placeholder SFX reused),
-AI bitmap art (vector 2.5D drawing only), movement-level deterministic replay (the pure
+movement-level deterministic replay (the pure
 economy layer generates par/solution exactly as in Farm).

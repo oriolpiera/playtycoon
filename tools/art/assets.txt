@@ -95,8 +95,9 @@ carwash_booth | 768 | a small blue toll booth with a yellow striped roof canopy,
 carwash_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
 
 # Pizza Tycoon asset batch (name | size | description)
-# Not generated yet: games/pizzeria/pizzeria_art.gd keeps the vector fallback
-# active until these PNGs are dropped into games/pizzeria/assets/.
+# Generated (seed 42) and committed under games/pizzeria/assets/ with .import
+# sidecars; pizzeria_art.gd uses them with the vector pass as fallback.
+# Helper variants (gardener/runner, front+back) are generated directly.
 
 pizzeria_chef | 512 | a friendly pizzaiolo chef wearing a tall white toque, white double-breasted jacket and red apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
 pizzeria_chef_front | 512 | a friendly pizzaiolo chef wearing a tall white toque, white double-breasted jacket and red apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
@@ -155,8 +156,9 @@ carpentry_customer_b_back | 512 | a cute chubby village customer seen from behin
 carpentry_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
 carpentry_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
 
-# Laundry Tycoon asset batch (vector fallback stays active until generated and
-# copied into games/laundry/assets/; loader: games/laundry/laundry_art.gd)
+# Laundry Tycoon asset batch (24 base sprites generated and committed in
+# games/laundry/assets/; vector fallback stays active when a sprite is missing;
+# loader: games/laundry/laundry_art.gd)
 laundry_worker | 512 | a friendly young laundromat worker wearing a teal apron and cap, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
 laundry_worker_front | 512 | a friendly young laundromat worker wearing a teal apron and cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
 laundry_customer_a | 512 | a cute chubby neighborhood customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
@@ -181,8 +183,9 @@ laundry_bundle_dirty | 512 | a tied dark purple laundry sack with a yellow draws
 laundry_bundle_wet | 512 | a dripping blue wet laundry bundle with water droplets, cute miniature laundromat prop
 laundry_bundle_dry | 512 | a fluffy cream dry laundry bundle with soft folds, cute miniature laundromat prop
 laundry_bundle_folded | 512 | a neat stack of folded white and light blue laundry tied with a golden ribbon, cute miniature laundromat prop
-# Derived worker recolours once generated: laundry_worker_picker / _runner / _folder
-# and laundry_worker_front_picker / _runner / _folder (hue-shifted apron/cap).
+# Derived worker recolours (hue-shifted apron/cap, not generated):
+# laundry_worker_picker / _runner / _folder and
+# laundry_worker_front_picker / _runner / _folder.
 
 # Bakery Tycoon asset batch (name | size | description)
 # Wired through games/bakery/bakery_art.gd with the vector pass as fallback.
@@ -212,8 +215,12 @@ bakery_customer_c_back | 512 | a cute chubby village customer seen from behind i
 bakery_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
 
 # Supermarket Tycoon asset batch (name | size | description)
-# Wired behind games/supermarket/supermarket_art.gd; vector fallback stays active
-# until the sprites are generated into games/supermarket/assets/.
+# Wired behind games/supermarket/supermarket_art.gd; generated PNGs go in
+# games/supermarket/assets/ with these exact names and the vector pass stays as
+# fallback when a texture is missing.
+# Derived recolours (not generated, hue-shift supermarket_manager.png /
+# supermarket_manager_front.png): supermarket_manager_stocker,
+# supermarket_manager_front_stocker (blue apron/cap for the stocker).
 supermarket_storefront | 1024 | a cute miniature green supermarket storefront with cream trim, a golden shingled pitched roof, a shopping cart sign on the gable, a striped yellow-and-cream awning, glass door and display window, front gable view with no side bays, cute cartoon tycoon game building
 supermarket_bay | 768 | a small green supermarket storefront side bay with cream corner trims, a golden pitched roof band, one glowing square window and a striped awning, cute miniature tycoon game building
 supermarket_warehouse | 768 | a warehouse pallet stacked with cardboard boxes and a blue tote crate on a wooden pallet, cute miniature supermarket stock prop, three-quarter view

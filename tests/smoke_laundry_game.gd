@@ -5,10 +5,24 @@ extends Node
 const Gen := preload("res://games/laundry/laundry_generator.gd")
 const WorldView := preload("res://games/laundry/laundry_world_view.gd")
 const Art := preload("res://games/laundry/laundry_art.gd")
+const WorkerView := preload("res://games/laundry/laundry_worker_view.gd")
+const CustomerView := preload("res://games/laundry/laundry_customer_view.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
 const LAUNDRY_SCENE := "res://games/laundry/laundry_game.tscn"
+const EXPECTED_SPRITES := [
+	"laundry_worker", "laundry_worker_front",
+	"laundry_worker_picker", "laundry_worker_runner", "laundry_worker_folder",
+	"laundry_worker_front_picker", "laundry_worker_front_runner", "laundry_worker_front_folder",
+	"laundry_customer_a", "laundry_customer_b", "laundry_customer_c",
+	"laundry_customer_a_back", "laundry_customer_b_back", "laundry_customer_c_back",
+	"laundry_cashier", "laundry_facade", "laundry_facade_bay",
+	"laundry_basket", "laundry_soap_shelf", "laundry_washer", "laundry_dryer",
+	"laundry_fold_table", "laundry_counter", "laundry_pad",
+	"laundry_plant", "laundry_mop_bucket",
+	"laundry_bundle_dirty", "laundry_bundle_wet", "laundry_bundle_dry", "laundry_bundle_folded",
+]
 
 var _failures := 0
 
@@ -257,9 +271,48 @@ func _test_art_and_worker_facing() -> void:
 	check(Art.texture("definitely_missing_laundry_sprite") == null, "missing laundry sprite falls back to vector")
 	Art.use_art = false
 	check(Art.texture("laundry_washer") == null, "use_art=false forces the vector fallback")
+	var fallback_worker = WorkerView.new()
+	fallback_worker.setup(114.0, 1)
+	fallback_worker.set_facing("back")
+	check(fallback_worker._art_texture() == null, "worker view uses vector fallback when use_art=false")
+	var fallback_customer = CustomerView.new()
+	fallback_customer.setup(3)
+	fallback_customer.set_facing("back")
+	check(fallback_customer._art_texture() == null, "customer view uses vector fallback when use_art=false")
+	fallback_worker.free()
+	fallback_customer.free()
 	Art.use_art = true
 	Art.clear_cache()
 	check(Art.TARGET_HEIGHT.has("laundry_worker") and Art.DIR == "res://games/laundry/assets/", "sprite loader targets the laundry asset folder")
+	# Asset-aware checks: the committed laundry kit exists, imports cleanly and
+	# has transparent alpha corners (with a usable resolution).
+	for stem in EXPECTED_SPRITES:
+		check(Art.TARGET_HEIGHT.has(stem), "target height documented for %s" % stem)
+		var tex: Texture2D = Art.texture(stem)
+		check(tex != null, "sprite asset loads: %s" % stem)
+		if tex != null:
+			check(tex.get_width() >= 32 and tex.get_height() >= 32, "sprite resolution usable: %s" % stem)
+		var img := Image.load_from_file(ProjectSettings.globalize_path("res://games/laundry/assets/%s.png" % stem))
+		check(img != null and not img.is_empty(), "sprite PNG exists: %s" % stem)
+		if img != null and not img.is_empty():
+			var corners := [img.get_pixel(0, 0).a, img.get_pixel(img.get_width() - 1, 0).a, img.get_pixel(0, img.get_height() - 1).a, img.get_pixel(img.get_width() - 1, img.get_height() - 1).a]
+			check(corners.max() < 0.06, "sprite corners transparent: %s (%s)" % [stem, str(corners)])
+	var picker_view = WorkerView.new()
+	picker_view.setup(114.0, 1)
+	picker_view.set_facing("back")
+	var picker_tex: Texture2D = picker_view._art_texture()
+	check(picker_tex != null and picker_tex.resource_path.ends_with("laundry_worker_picker.png"), "picker back view uses the derived recolour")
+	picker_view.set_facing("front")
+	var picker_front_tex: Texture2D = picker_view._art_texture()
+	check(picker_front_tex != null and picker_front_tex.resource_path.ends_with("laundry_worker_front_picker.png"), "picker front view uses the derived recolour")
+	picker_view.free()
+	var customer_probe = CustomerView.new()
+	customer_probe.setup(0)
+	customer_probe.art_key = "laundry_customer_c"
+	customer_probe.set_facing("back")
+	var customer_back_tex: Texture2D = customer_probe._art_texture()
+	check(customer_back_tex != null and customer_back_tex.resource_path.ends_with("laundry_customer_c_back.png"), "customer back view uses its back sprite")
+	customer_probe.free()
 	var g: Node = await _spawn(_tiny_level({"starting_money": 500, "goal_coins": 100000}))
 	# Hire the picker and exercise worker facing / walk pose through _move_worker.
 	g._move_to(g.pad_picker_pos())

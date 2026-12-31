@@ -36,6 +36,7 @@ var shelves_info: Array = []
 var shelf_slots := 2
 var cashier_hired := false
 var pads: Array = []
+var last_drawn_art: Array[String] = []
 var _pads_sig := ""
 
 
@@ -98,6 +99,7 @@ func unlocked_shelf_slots() -> int:
 
 
 func _draw() -> void:
+	last_drawn_art.clear()
 	_draw_playfield()
 	_draw_decor()
 	_draw_market_wall()
@@ -193,10 +195,14 @@ func _draw_market_wall() -> void:
 		_draw_market_bay_slot(k)
 	var storefront_art := Art.texture("supermarket_storefront")
 	if storefront_art != null:
+		if not last_drawn_art.has("supermarket_storefront"):
+			last_drawn_art.append("supermarket_storefront")
 		var bay_art := Art.texture("supermarket_bay")
 		for k in range(1, market_level + 1):
 			var wx := 368.0 + float(k - 1) * 88.0
 			if bay_art != null:
+				if not last_drawn_art.has("supermarket_bay"):
+					last_drawn_art.append("supermarket_bay")
 				Art.draw_bottom_centered(self, bay_art, Vector2(wx + 42.0, 676.0), 205.0)
 			else:
 				_draw_market_bay(wx, k)
@@ -353,6 +359,7 @@ func _draw_warehouse() -> void:
 	Style.fill_ellipse(self, c + Vector2(0.0, 44.0), Vector2(118.0, 22.0), Color(0.02, 0.02, 0.10, 0.26))
 	var warehouse_art := Art.texture("supermarket_warehouse")
 	if warehouse_art != null:
+		last_drawn_art.append("supermarket_warehouse")
 		Art.draw_bottom_centered(self, warehouse_art, Vector2(c.x, c.y + 48.0), 170.0)
 		return
 	# Wooden pallet floor.
@@ -478,6 +485,8 @@ func _draw_checkout() -> void:
 
 	var checkout_art := Art.texture("supermarket_checkout")
 	if checkout_art != null:
+		if not last_drawn_art.has("supermarket_checkout"):
+			last_drawn_art.append("supermarket_checkout")
 		Art.draw_bottom_centered(self, checkout_art, Vector2(desk.position.x + desk.size.x * 0.5, desk.end.y + 4.0), 210.0)
 		return
 
@@ -516,7 +525,13 @@ func _draw_cashier(desk: Rect2) -> void:
 	var cashier_art := Art.texture("supermarket_cashier")
 	var cx := desk.position.x + desk.size.x * 0.5
 	if cashier_art != null:
-		Art.draw_bottom_centered(self, cashier_art, Vector2(cx, desk.position.y + 46.0), 150.0)
+		if not last_drawn_art.has("supermarket_cashier"):
+			last_drawn_art.append("supermarket_cashier")
+		# The generated cashier bust carries a small counter block and the
+		# checkout sprite includes the register/counter, so anchor the bust at
+		# the desk top: the lower block stays hidden behind checkout while the
+		# head and shoulders read above the register.
+		Art.draw_bottom_centered(self, cashier_art, Vector2(cx, desk.position.y + 1.0), 150.0)
 		return
 	var outline := Style.OUTLINE_DEEP
 	var hc := Vector2(cx, desk.position.y - 26.0)
@@ -541,6 +556,8 @@ func _draw_cashier(desk: Rect2) -> void:
 
 func _draw_pads() -> void:
 	var pad_art := Art.texture("supermarket_pad")
+	if pad_art != null and not pads.is_empty() and not last_drawn_art.has("supermarket_pad"):
+		last_drawn_art.append("supermarket_pad")
 	for p in pads:
 		var c: Vector2 = p["center"]
 		var enabled := bool(p["affordable"])

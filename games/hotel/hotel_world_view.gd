@@ -207,10 +207,6 @@ func _draw_facade() -> void:
 	var r := FACADE_RECT
 	Style.fill_ellipse(self, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 8.0), Vector2(r.size.x * 0.5, 16.0), Color(0.05, 0.05, 0.15, 0.26))
 
-	# Reserved footprints for facade wings not built yet.
-	for k in reserved_wing_levels():
-		_draw_facade_wing_slot(k)
-
 	# Side wings added by each hotel level.
 	var wing_art := Art.texture("hotel_wing")
 	for k in range(1, hotel_level + 1):
@@ -223,6 +219,9 @@ func _draw_facade() -> void:
 	var facade_art := Art.texture("hotel_facade")
 	if facade_art != null:
 		Art.draw_bottom_centered(self, facade_art, Vector2(r.position.x + r.size.x * 0.5, r.end.y), 262.0)
+		# Reserved footprints stay on top so wing sprites never hide their labels.
+		for k in reserved_wing_levels():
+			_draw_facade_wing_slot(k)
 		return
 
 	# Main facade wall with gable.
@@ -280,6 +279,9 @@ func _draw_facade() -> void:
 	Style.gradient_round_rect(self, win, 6.0, Color("#ffeaa8"), Color("#d99a3c"), 4)
 	draw_line(Vector2(win.position.x + 23.0, win.position.y + 2.0), Vector2(win.position.x + 23.0, win.position.y + 42.0), outline, 3.0, true)
 	draw_line(Vector2(win.position.x + 2.0, win.position.y + 22.0), Vector2(win.position.x + 44.0, win.position.y + 22.0), outline, 3.0, true)
+	# Reserved footprints stay on top so wing sprites never hide their labels.
+	for k in reserved_wing_levels():
+		_draw_facade_wing_slot(k)
 
 
 func _draw_facade_wing(wx: float, k: int) -> void:
@@ -346,6 +348,7 @@ func _draw_reception() -> void:
 	var outline := Style.OUTLINE_DEEP
 	var r := RECEPTION_DESK
 	var cx := r.position.x + r.size.x * 0.5
+	var desk_art := Art.texture("reception_desk")
 	# Back wall board with key hooks.
 	var board := Rect2(cx - 92.0, r.position.y - 46.0, 184.0, 52.0)
 	Style.gradient_round_rect(self, board.grow(3.5), 10.0, outline, outline, 4)
@@ -354,11 +357,13 @@ func _draw_reception() -> void:
 		var kx := board.position.x + 20.0 + float(i) * 28.0
 		draw_circle(Vector2(kx, board.position.y + 24.0), 5.0, Color("#ffd45e"))
 		draw_line(Vector2(kx, board.position.y + 28.0), Vector2(kx, board.position.y + 38.0), Color("#ffd45e"), 3.5, true)
-	# Receptionist behind the desk once hired.
+	# Receptionist behind the desk once hired. With the desk sprite the vector
+	# bust shifts left so the monitor does not hide it.
 	if receptionist_hired:
-		var hc := Vector2(cx, r.position.y - 8.0)
-		Style.gradient_round_rect(self, Rect2(cx - 27.0, hc.y + 20.0, 54.0, 28.0), 8.0, outline, outline, 4)
-		Style.gradient_round_rect(self, Rect2(cx - 23.0, hc.y + 22.0, 46.0, 24.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
+		var rc_x := cx - (44.0 if desk_art != null else 0.0)
+		var hc := Vector2(rc_x, r.position.y - 8.0)
+		Style.gradient_round_rect(self, Rect2(rc_x - 27.0, hc.y + 20.0, 54.0, 28.0), 8.0, outline, outline, 4)
+		Style.gradient_round_rect(self, Rect2(rc_x - 23.0, hc.y + 22.0, 46.0, 24.0), 7.0, Color("#fffdf6"), Color("#e3d6bd"), 4)
 		draw_circle(hc, 21.0, outline)
 		Style.gradient_circle(self, hc, 17.0, Color("#ffe2c4"), Color("#f2bd91"))
 		var cap := Rect2(hc.x - 16.0, hc.y - 24.0, 32.0, 12.0)
@@ -368,7 +373,6 @@ func _draw_reception() -> void:
 		draw_circle(hc + Vector2(6.0, -1.0), 2.4, outline)
 		draw_arc(hc + Vector2(0.0, 4.0), 5.2, 0.25, PI - 0.25, 10, outline, 2.4, true)
 	# Desk body with top and front panel (AI sprite when available).
-	var desk_art := Art.texture("reception_desk")
 	if desk_art != null:
 		Art.draw_bottom_centered(self, desk_art, Vector2(cx, r.end.y + 8.0), 120.0)
 	else:

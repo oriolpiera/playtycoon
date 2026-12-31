@@ -486,6 +486,13 @@ func _draw_washers() -> void:
 		var state := str(info.get("state", "empty"))
 		var progress := float(info.get("progress", 0.0))
 		_draw_washer(c, state, progress, i)
+	# Draw progress bars and ready badges after every machine sprite so a
+	# neighbouring row can never hide another washer's state overlay.
+	for i in washers:
+		var info2: Dictionary = {}
+		if i < washer_states.size():
+			info2 = washer_states[i]
+		_draw_washer_badges(washer_center(i), str(info2.get("state", "empty")), float(info2.get("progress", 0.0)))
 
 
 func _draw_washer(c: Vector2, state: String, progress: float, idx: int) -> void:
@@ -494,7 +501,6 @@ func _draw_washer(c: Vector2, state: String, progress: float, idx: int) -> void:
 	var washer_art := Art.texture("laundry_washer")
 	if washer_art != null:
 		Art.draw_centered(self, washer_art, c, 104.0, Color(1, 1, 1, 1) if state != "empty" else Color(0.86, 0.90, 0.94, 1.0))
-		_draw_washer_badges(c, state, progress)
 		return
 	var body := Rect2(c.x - 44.0, c.y - 32.0, 88.0, 66.0)
 	Style.gradient_round_rect(self, body.grow(3.0), 13.0, outline, outline, 6)
@@ -534,7 +540,6 @@ func _draw_washer(c: Vector2, state: String, progress: float, idx: int) -> void:
 		draw_colored_polygon(PackedVector2Array([drop + Vector2(-4.5, -1.0), drop + Vector2(0.0, -9.0), drop + Vector2(4.5, -1.0)]), Color("#3f9fe0"))
 	else:
 		draw_circle(door_c + Vector2(-6.0, -6.0), 4.5, Color(1, 1, 1, 0.18))
-	_draw_washer_badges(c, state, progress)
 
 
 func _draw_washer_badges(c: Vector2, state: String, progress: float) -> void:
@@ -569,6 +574,13 @@ func _draw_dryers() -> void:
 		var state := str(info.get("state", "empty"))
 		var progress := float(info.get("progress", 0.0))
 		_draw_dryer(c, state, progress, i)
+	# Same overlay pass as the washer bank: keep state gauges/badges visible
+	# above every overlapping dryer sprite.
+	for i in dryers:
+		var info2: Dictionary = {}
+		if i < dryer_states.size():
+			info2 = dryer_states[i]
+		_draw_dryer_badges(dryer_center(i), str(info2.get("state", "empty")), float(info2.get("progress", 0.0)))
 
 
 func _draw_dryer(c: Vector2, state: String, progress: float, idx: int) -> void:
@@ -577,7 +589,6 @@ func _draw_dryer(c: Vector2, state: String, progress: float, idx: int) -> void:
 	var dryer_art := Art.texture("laundry_dryer")
 	if dryer_art != null:
 		Art.draw_centered(self, dryer_art, c, 112.0, Color(1, 1, 1, 1) if state != "empty" else Color(0.86, 0.90, 0.94, 1.0))
-		_draw_dryer_badges(c, state, progress)
 		return
 	var body := Rect2(c.x - 50.0, c.y - 38.0, 100.0, 78.0)
 	Style.gradient_round_rect(self, body.grow(3.0), 15.0, outline, outline, 6)
@@ -616,7 +627,6 @@ func _draw_dryer(c: Vector2, state: String, progress: float, idx: int) -> void:
 			draw_rect(r2, Color("#3f9fe0") if layer == 0 else Color("#7fb8e0"))
 	else:
 		draw_circle(door_c + Vector2(-7.0, -7.0), 5.0, Color(1, 1, 1, 0.16))
-	_draw_dryer_badges(c, state, progress)
 
 
 func _draw_dryer_badges(c: Vector2, state: String, progress: float) -> void:
