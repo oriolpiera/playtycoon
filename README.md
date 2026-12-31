@@ -122,7 +122,10 @@ Drive the car wash crew with the **virtual joystick**:
   drawn as outlines and become full wash lanes when bought.
 
 Economy/level generation comes from `CarwashGenerator` (`data/carwash/difficulty.json`,
-6-level ladder, daily default 4, practice default 3). See `docs/design/carwash.md`.
+6-level ladder, daily default 4, practice default 3). The 17-sprite isometric art
+kit lives in `games/carwash/assets/` and loads behind `CarwashArt`;
+set `CarwashArt.use_art = false` to force the vector pass. See
+`docs/design/carwash.md` and `docs/design/art-pipeline.md`.
 
 ## Bakery Tycoon (sixth game, prototype)
 
@@ -246,7 +249,7 @@ godot --headless --path . tests/smoke_farm_game.tscn        # joystick math, whe
 godot --headless --path . tests/smoke_pizzeria_game.tscn    # tomatoes->sauce->pizza->serve, pads, workers, win/save, practice, menu
 godot --headless --path . tests/smoke_cafeteria_game.tscn   # beans->grounds->coffee, tables & cleaning, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_hotel_game.tscn       # reception rental, room cleaning + toilet paper, dynamic map, pads, helpers, win/save, practice, menu
-godot --headless --path . tests/smoke_carwash_game.tscn     # car queue, 4-stage wash workflow, bays/equipment pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_carwash_game.tscn     # sprite kit/fallback, car queue, 4-stage wash workflow, bays/equipment pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_bakery_game.tscn      # dough->proof->oven->baskets, display/queue selling, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_supermarket_game.tscn # warehouse boxes -> shelf stock, shoppers -> checkout queue, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_carpentry_game.tscn   # logs->planks->furniture crafting chain, pads, helpers, win/save, practice, menu
