@@ -150,8 +150,9 @@ tools/publish_release.sh --no-tests 1.0.1  # skip local test gate (not recommend
 ```
 
 The version must be `X.Y.Z` (tag `vX.Y.Z`) and must not exist locally or on origin.
-The workflow itself sets `version/code = GITHUB_RUN_NUMBER` in CI; the commit made by the
-tool keeps the local preset in sync for local builds (`version/code` incremented by 1).
+The committed `version/code` in `export_presets.cfg` is the single source of truth: every
+release PR/tool run increments it by 1 and CI builds with that committed value, so the
+Android version code increases monotonically regardless of the workflow entry point.
 
 ## 3. Release from GitHub Actions (remote)
 
@@ -174,7 +175,7 @@ base64 -w0 ~/.android-keys/playonceaday-release.jks | pbcopy   # or paste into t
 ### Trigger a release
 
 ```bash
-# tag v1.0.0 triggers the workflow; version/name = 1.0.0, version/code = GITHUB_RUN_NUMBER
+# tag v1.0.0 triggers the workflow; version/name = 1.0.0, version/code = committed preset value
 git tag v1.0.0
 git push origin v1.0.0
 ```
@@ -185,8 +186,8 @@ On a `v*` tag the workflow:
    `build-tools;36.1.0`), Godot 4.8 and the export templates (cached);
 2. configures Godot Editor Settings for SDK/JDK paths;
 3. decodes the keystore from `ANDROID_KEYSTORE_BASE64` into `$RUNNER_TEMP`;
-4. patches `version/name` (from the tag) and `version/code` (`GITHUB_RUN_NUMBER`) and runs
-   `tools/build_android_release.sh`;
+4. patches `version/name` (from the tag, or the `version_name` override) and runs
+   `tools/build_android_release.sh` using the committed `version/code`;
 5. uploads the APK as the `android-release-apk` artifact and attaches it to the GitHub Release
    for the tag.
 
@@ -203,7 +204,7 @@ Manual runs upload the artifact but do not create a tag/release.
 | `missing platform-tools` | install `platform-tools` |
 | `keystore check failed (path/alias/password)` | check `GODOT_ANDROID_KEYSTORE_RELEASE_PATH/_USER/_PASSWORD`; keystore and key password must match |
 | `Release keystore incorrectly configured` during export | same as above; prefer env vars over committed values |
-| `version/code ... already used` (Play) | bump `version/code` (`--bump` or new CI run) |
+| `version/code ... already used` (Play) | bump `version/code` via release PR/`--bump` |
 
 ## 5. Files
 
@@ -220,5 +221,5 @@ Keep these invariants when releasing:
 
 - the package stays `com.oriolpiera.playtycoon`;
 - releases are signed with the same release keystore (otherwise Android rejects the in-place update);
-- `version/code` increases on every release (`tools/publish_release.sh` and the workflow both bump it);
+- `version/code` increases on every release (the Release workflow and `tools/publish_release.sh` both bump the committed preset value used by CI);
 - the release keeps a single `.apk` asset attached to a public GitHub Release.

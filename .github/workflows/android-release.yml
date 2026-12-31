@@ -164,20 +164,21 @@ jobs:
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
         run: |
           set -euo pipefail
-          if [ -n "$INPUT_TAG" ]; then
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            VERSION_NAME="$INPUT_VERSION_NAME"
+          elif [ -n "$INPUT_TAG" ]; then
             VERSION_NAME="${INPUT_TAG#v}"
           elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VERSION_NAME="${GITHUB_REF_NAME#v}"
-          elif [ -n "$INPUT_VERSION_NAME" ]; then
-            VERSION_NAME="$INPUT_VERSION_NAME"
           else
             VERSION_NAME="0.0.0-${GITHUB_SHA::7}"
           fi
-          VERSION_CODE="${GITHUB_RUN_NUMBER}"
 
-          # Keep export_presets.cfg as the single source of truth read by the script.
+          # Keep export_presets.cfg as the single source of truth read by the
+          # script. version/code is committed by the release PR/script so it
+          # increases monotonically across tag and reusable-workflow builds.
+          VERSION_CODE="$(grep -m1 '^version/code=' export_presets.cfg | cut -d= -f2)"
           sed -i "s/^version\/name=.*/version\/name=\"${VERSION_NAME}\"/" export_presets.cfg
-          sed -i "s/^version\/code=.*/version\/code=${VERSION_CODE}/" export_presets.cfg
           echo "Building ${VERSION_NAME} (code ${VERSION_CODE})"
 
           tools/build_android_release.sh
