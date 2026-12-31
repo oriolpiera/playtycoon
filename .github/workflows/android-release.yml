@@ -10,6 +10,25 @@ on:
         description: "Version name override (default: tag without leading v, or 0.0.0-<sha>)"
         required: false
         default: ""
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag to build and attach to the GitHub Release (e.g. v0.13.0)"
+        required: false
+        type: string
+        default: ""
+      version_name:
+        description: "Version name override; defaults to the tag without leading v"
+        required: false
+        type: string
+        default: ""
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
+      ANDROID_KEY_ALIAS:
+        required: true
 
 permissions:
   contents: write
@@ -26,6 +45,9 @@ jobs:
         # v6.0.3+ supports SHA-256 repositories (this repo uses SHA-256 object ids).
         uses: actions/checkout@v7
         with:
+          # Reusable-workflow calls pass the release tag explicitly; tags and
+          # workflow_dispatch check out the ref that triggered the run.
+          ref: ${{ inputs.tag || github.ref }}
           # Fetch all refs by refname: the default shallow tag fetch asks the
           # remote for "+<sha256>:refs/tags/<tag>", which GitHub rejects.
           fetch-depth: 0
@@ -138,10 +160,13 @@ jobs:
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/keys/release.jks
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEY_ALIAS }}
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          INPUT_TAG: ${{ inputs.tag }}
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
         run: |
           set -euo pipefail
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+          if [ -n "$INPUT_TAG" ]; then
+            VERSION_NAME="${INPUT_TAG#v}"
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VERSION_NAME="${GITHUB_REF_NAME#v}"
           elif [ -n "$INPUT_VERSION_NAME" ]; then
             VERSION_NAME="$INPUT_VERSION_NAME"
@@ -165,8 +190,9 @@ jobs:
           if-no-files-found: error
 
       - name: Attach APK to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: build/android/*.apk
           generate_release_notes: true

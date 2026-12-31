@@ -109,12 +109,35 @@ tools/build_android_release.sh --bump --version-name 1.0.1
 > Debug builds are `godot --headless --export-debug "Android" <file>` — do not ship them
 > (they keep the remote debugger and debug checks enabled).
 
-### 2.1 One-command publish (recommended)
+### 2.1 One-click GitHub Actions release (recommended)
+
+Workflow: `.github/workflows/release.yml`, triggered manually from
+**Actions → Release → Run workflow** with a `version` input (`X.Y.Z`). It:
+
+1. validates the version format and that tag `vX.Y.Z` does not exist yet;
+2. installs Godot 4.8, imports the project and runs the full local test gate;
+3. bumps `version/name` + `version/code` in `export_presets.cfg`, commits
+   `chore(release): vX.Y.Z` on a `release/vX.Y.Z` branch, opens a PR and merges it
+   (required by the protected `main` ruleset);
+4. creates and pushes tag `vX.Y.Z` on the merged commit;
+5. calls the reusable `Android Release` workflow to build the signed APK and attach it
+   to the GitHub Release.
+
+Optional `dry_run: true` runs only validation and tests without committing, tagging or
+building. The workflow needs `contents: write` + `pull-requests: write` permissions and
+the repo setting **Allow GitHub Actions to create and approve pull requests** enabled.
+The Android signing secrets described below are used by the called build workflow.
+
+### 2.2 One-command local publish (may be blocked on protected main)
 
 `tools/publish_release.sh` runs the whole release flow: clean-tree/branch/secret
 checks, the local test gate, bumps `version/name` + `version/code` in `export_presets.cfg`,
 commits `chore(release): vX.Y.Z`, pushes `main`, creates and pushes tag `vX.Y.Z`, watches
 the Android Release workflow, and verifies the APK attached to the GitHub Release.
+
+> `main` is protected by a ruleset that requires changes to go through a pull request,
+> so the script's direct `git push origin main` is rejected. Use the **Release** workflow
+> above (or open/merge the release PR first) when main is protected.
 
 ```bash
 # from a clean main checkout, secrets already configured:

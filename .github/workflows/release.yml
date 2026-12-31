@@ -1,0 +1,132 @@
+name: Release
+
+# One-click release: validates the version, runs the full local test gate,
+# bumps export_presets.cfg through a pull request (required by the main
+# ruleset), tags the merged commit, then calls Android Release to build the
+# signed APK and attach it to the GitHub Release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version X.Y.Z (tag will be vX.Y.Z)"
+        required: true
+        type: string
+      dry_run:
+        description: "Run validation/tests only (no commit, PR, tag or APK)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  GODOT_VERSION: "4.8-stable"
+
+jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Install Godot 4.8
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -sSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          rm -rf /tmp/godot_dl && mkdir -p /tmp/godot_dl
+          unzip -q /tmp/godot.zip -d /tmp/godot_dl
+          install -m 755 "/tmp/godot_dl/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Import project
+        run: |
+          set -euo pipefail
+          godot --headless --path . --import
+
+      - name: Validate version and run test gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git checkout -B main
+          VERSION="${{ inputs.version }}"
+          VERSION="${VERSION#v}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || {
+            echo "::error::Invalid version '$VERSION' (expected X.Y.Z, e.g. 0.13.0)"
+            exit 1
+          }
+          tools/publish_release.sh --dry-run "$VERSION"
+
+      - name: Bump version, merge release PR and tag
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          VERSION="${VERSION#v}"
+          TAG="v${VERSION}"
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run requested; skipping version bump, PR, merge and tag."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          CUR_CODE="$(grep -m1 '^version/code=' export_presets.cfg | cut -d= -f2)"
+          NEW_CODE=$((CUR_CODE + 1))
+          sed -i "s/^version\/name=.*/version\/name=\"${VERSION}\"/" export_presets.cfg
+          sed -i "s/^version\/code=.*/version\/code=${NEW_CODE}/" export_presets.cfg
+          echo "Bumping ${VERSION} (version/code ${CUR_CODE} -> ${NEW_CODE})"
+
+          BRANCH="release/v${VERSION}"
+          git checkout -b "$BRANCH"
+          git add export_presets.cfg
+          git commit -m "chore(release): v${VERSION}"
+          git push origin "HEAD:${BRANCH}"
+
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "chore(release): v${VERSION}" \
+            --body "Release v${VERSION}: bumps \`export_presets.cfg\` to version/name ${VERSION} and version/code ${NEW_CODE}. The full local test gate passed before this PR was opened."
+          gh pr merge "$BRANCH" --squash --delete-branch
+
+          for _ in $(seq 1 15); do
+            git fetch origin main --tags
+            git checkout -q main
+            git reset --hard -q origin/main
+            if grep -q "^version/name=\"${VERSION}\"$" export_presets.cfg; then
+              break
+            fi
+            sleep 2
+          done
+          grep -q "^version/name=\"${VERSION}\"$" export_presets.cfg || {
+            echo "::error::Release PR was not visible on main"
+            exit 1
+          }
+
+          git tag "$TAG"
+          git push origin "$TAG"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+  build-release-apk:
+    needs: prepare-release
+    if: needs.prepare-release.outputs.tag != ''
+    uses: ./.github/workflows/android-release.yml
+    with:
+      tag: ${{ needs.prepare-release.outputs.tag }}
+    secrets: inherit

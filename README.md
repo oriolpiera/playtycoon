@@ -371,14 +371,16 @@ Model weights, settings, timings and per-game asset lists are documented in [`do
 
 ### Android release
 
-Same one-command flow as Play Once a Day on `main`:
+The recommended flow is the one-click **Actions → Release → Run workflow** action (`.github/workflows/release.yml`): enter the `X.Y.Z` version, and it validates it, runs the full test gate, bumps `export_presets.cfg` through a release PR (required by the protected `main` ruleset), merges and tags `vX.Y.Z`, then calls `Android Release` to build the signed APK and publish the GitHub Release. Optional `dry_run` runs only validation and tests.
+
+Local alternative on an unprotected checkout:
 
 ```bash
 export GODOT_BIN="$HOME/.local/bin/godot"
 tools/publish_release.sh -y 0.1.0
 ```
 
-- `tools/publish_release.sh <version>` runs the local test gate, bumps `version/name`/`version/code` in `export_presets.cfg`, commits, tags `v<version>`, pushes, then watches the `Android Release` workflow and verifies the APK on the GitHub Release. Options: `--dry-run`, `--no-tests`, `-y`/`--yes`.
+- `tools/publish_release.sh <version>` runs the local test gate, bumps `version/name`/`version/code` in `export_presets.cfg`, commits, tags `v<version>`, pushes, then watches the `Android Release` workflow and verifies the APK on the GitHub Release. Options: `--dry-run`, `--no-tests`, `-y`/`--yes`. On protected `main` the direct push is rejected; use the **Release** workflow instead.
 - `tools/build_android_release.sh [--bump] [--version-name NAME]` builds a signed APK locally for the `Android` export preset; output goes to `build/android/playtycoon-v<version>-b<version_code>-<shortsha>.apk`.
 - `.github/workflows/android-release.yml` runs on pushed `v*` tags (or `workflow_dispatch` with an optional `version_name` override), builds the signed APK and attaches it to the GitHub Release. It needs the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` repo secrets.
 - Releases are Obtainium-compatible automatically: each `v*` tag publishes one APK asset on GitHub Releases with the same package, same signing key and an increasing `version/code`, so Obtainium can offer in-place updates. No extra workflow step is needed.
@@ -419,7 +421,7 @@ Full setup (Godot templates, SDK, keystore, local build and publish checks): [`d
 - **Bugs & feature requests:** open a [GitHub Issue](https://github.com/oriolpiera/playtycoon/issues).
 - **Pull requests:** branch from `main`, keep changes focused, and use conventional commit messages (`feat(...)`, `fix(...)`, `docs(...)`, `chore(...)`, …).
 - **Tests:** run the relevant generator test(s) and smoke test(s) locally before pushing. CI (`.github/workflows/tests.yml`) imports the project, runs every `tests/test_*.gd` and `tests/smoke_*.tscn` headless on pushes to `main`, pull requests, and manual dispatches, then posts a test summary table on the PR.
-- **Releases:** version bumps and APKs are produced by the `Android Release` workflow on `v*` tags; use `tools/publish_release.sh` as described above.
+- **Releases:** trigger **Actions → Release → Run workflow** with the new `X.Y.Z` version; it bumps/tests/opens-and-merges the release PR, tags `vX.Y.Z`, and calls `Android Release` to build the signed APK and GitHub Release. `tools/publish_release.sh` works too on unprotected checkouts.
 - **Art changes:** keep the `use_art` fallback working and update the relevant design doc and `tools/art/assets.txt` when adding sprites.
 
 ## License
