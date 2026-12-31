@@ -168,6 +168,9 @@ Drive the market manager with the **virtual joystick**:
   boxes from the warehouse to shelves (and auto-buys batches when low); `CASHIER`
   serves the checkout queue automatically.
 
+The market uses the committed isometric AI sprite kit in
+`games/supermarket/assets/` (with the 2.5D vector pass as fallback).
+
 Economy/level generation comes from `SupermarketGenerator`
 (`data/supermarket/difficulty.json`, same 6-level ladder and par contract). See
 `docs/design/supermarket.md`.

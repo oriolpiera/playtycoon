@@ -4,6 +4,8 @@ extends Node
 
 const Gen := preload("res://games/supermarket/supermarket_generator.gd")
 const WorldView := preload("res://games/supermarket/supermarket_world_view.gd")
+const WorkerView := preload("res://games/supermarket/supermarket_worker_view.gd")
+const CustomerView := preload("res://games/supermarket/supermarket_customer_view.gd")
 const Art := preload("res://games/supermarket/supermarket_art.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
@@ -20,6 +22,7 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_art_assets_and_fallback()
 	await _test_camera_follow()
 	await _test_warehouse_shelves_and_boxes()
 	await _test_shoppers_and_checkout()
@@ -193,6 +196,78 @@ func _test_daily_and_joystick() -> void:
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
 	await get_tree().process_frame
+
+
+func _test_art_assets_and_fallback() -> void:
+	print("== supermarket smoke: sprite assets and vector fallback ==")
+	var expected_assets := [
+		"supermarket_storefront", "supermarket_bay", "supermarket_warehouse",
+		"supermarket_checkout", "supermarket_cashier", "supermarket_pad",
+		"supermarket_manager", "supermarket_manager_front",
+		"supermarket_manager_stocker", "supermarket_manager_front_stocker",
+		"supermarket_customer_a", "supermarket_customer_b", "supermarket_customer_c",
+		"supermarket_customer_a_back", "supermarket_customer_b_back", "supermarket_customer_c_back",
+	]
+	Art.use_art = true
+	Art.clear_cache()
+	for key in expected_assets:
+		check(Art.TARGET_HEIGHT.has(key), "%s has a target display height" % key)
+		check(ResourceLoader.exists(Art.DIR + key + ".png"), "%s sprite PNG exists" % key)
+		var tex := Art.texture(key)
+		check(tex != null, "%s sprite loads" % key)
+		if tex != null:
+			check(tex.get_width() > 0 and tex.get_height() > 0, "%s sprite has pixels" % key)
+	check(Art.texture("__missing_supermarket_sprite__") == null, "missing sprite returns null for vector fallback")
+
+	# Vector fallback renders every view when the sprite flag is off.
+	Art.use_art = false
+	Art.clear_cache()
+	check(Art.texture("supermarket_storefront") == null, "use_art off disables committed sprite lookup")
+	var world = WorldView.new()
+	world.configure(2, [{"stock": 2, "capacity": 4}, {"stock": 1, "capacity": 4}], 4, 2)
+	world.set_cashier(true)
+	world.set_pads([
+		{"id": "shelf", "center": Vector2(600.0, 1240.0), "affordable": true},
+		{"id": "expand", "center": Vector2(498.0, 624.0), "affordable": false},
+	])
+	add_child(world)
+	var worker = WorkerView.new()
+	worker.setup(114.0, 0)
+	add_child(worker)
+	var stocker = WorkerView.new()
+	stocker.setup(96.0, 1)
+	add_child(stocker)
+	var customer = CustomerView.new()
+	customer.setup(3)
+	customer.set_has_item(true)
+	customer.set_waiting(true)
+	customer.set_facing("back")
+	add_child(customer)
+	await get_tree().process_frame
+	world.queue_redraw()
+	worker.queue_redraw()
+	stocker.queue_redraw()
+	customer.queue_redraw()
+	await get_tree().process_frame
+	check(customer.last_drawn_facing == "back", "vector fallback still tracks facing")
+
+	# Sprite pass draws the same views with directional facing intact.
+	Art.use_art = true
+	Art.clear_cache()
+	worker.set_facing("back")
+	worker.queue_redraw()
+	customer.set_facing("front")
+	customer.queue_redraw()
+	await get_tree().process_frame
+	check(worker.last_drawn_facing == "back" and customer.last_drawn_facing == "front",
+		"sprite pass tracks directional facing")
+	world.queue_free()
+	worker.queue_free()
+	stocker.queue_free()
+	customer.queue_free()
+	await get_tree().process_frame
+	Art.use_art = true
+	Art.clear_cache()
 
 
 func _test_camera_follow() -> void:

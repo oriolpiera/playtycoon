@@ -516,7 +516,11 @@ func _draw_cashier(desk: Rect2) -> void:
 	var cashier_art := Art.texture("supermarket_cashier")
 	var cx := desk.position.x + desk.size.x * 0.5
 	if cashier_art != null:
-		Art.draw_bottom_centered(self, cashier_art, Vector2(cx, desk.position.y + 46.0), 150.0)
+		# The generated cashier bust carries a small counter block and the
+		# checkout sprite includes the register/counter, so anchor the bust at
+		# the desk top: the lower block stays hidden behind checkout while the
+		# head and shoulders read above the register.
+		Art.draw_bottom_centered(self, cashier_art, Vector2(cx, desk.position.y + 1.0), 150.0)
 		return
 	var outline := Style.OUTLINE_DEEP
 	var hc := Vector2(cx, desk.position.y - 26.0)
