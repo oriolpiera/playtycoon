@@ -198,6 +198,8 @@ Drive the laundromat attendant with the **virtual joystick**:
 - **Purchase pads**: `MACHINE` buys the next washer, `EXPAND` adds washers, dryers,
   display capacity and carry, while `PICKER`, `RUNNER`, `FOLDER` and `CASHIER` automate
   the four stages.
+- **Sprite kit**: AI-generated isometric sprites in `games/laundry/assets/` with the
+  existing 2.5D vector pass as automatic fallback (`docs/design/art-pipeline.md`).
 
 Economy/level generation comes from `LaundryGenerator` (`data/laundry/difficulty.json`).
 See `docs/design/laundry.md`.
@@ -293,7 +295,8 @@ games/carpentry/      carpentry_world_view.gd, carpentry_game.gd, carpentry_plot
                       carpentry_workbench_view.gd, carpentry_worker_view.gd,
                       carpentry_customer_view.gd, level economy: carpentry_* modules
 games/laundry/        laundry_world_view.gd, laundry_game.gd, laundry_bundle_view.gd,
-                      laundry_worker_view.gd, laundry_customer_view.gd, level economy: laundry_* modules
+                      laundry_worker_view.gd, laundry_customer_view.gd, assets/ (AI sprite kit),
+                      level economy: laundry_* modules
 games/gasstation/     gasstation_world_view.gd, gasstation_game.gd, gasstation_car_view.gd,
                       gasstation_worker_view.gd, level economy: gasstation_* modules
 data/farm/            difficulty.json (6 levels; daily default 4, practice default 3)

@@ -1,10 +1,10 @@
 # Laundry Tycoon
 
 Status: movement prototype (joystick + multi-stage laundry chain + helper
-automations, daily + practice, headless smoke tests). Game id `laundry`, title
-`LAUNDRY TYCOON`. Builds on the shared tycoon loop and introduces **two
-sequential timed machines (washer -> dryer)** plus **folding** between the
-renewable dirty drop-off and the customer counter.
+automations, daily + practice, AI sprite kit with vector fallback, headless
+smoke tests). Game id `laundry`, title `LAUNDRY TYCOON`. Builds on the shared
+tycoon loop and introduces **two sequential timed machines (washer -> dryer)**
+plus **folding** between the renewable dirty drop-off and the customer counter.
 
 ## 1. Movement loop
 
@@ -92,9 +92,14 @@ level (`cashier_ticks`).
   reading `games/laundry/assets/<name>.png`. World facade/bays, baskets, soap shelf,
   washers/dryers, folding table, counter/cashier, pads, plants, bundles, worker
   variants and customers all try sprites first and fall back to the existing 2.5D
-  vector drawing when the texture is absent. The sprite descriptions and size targets
-  are listed in `tools/art/assets.txt` and `docs/design/art-pipeline.md`; no bitmap
-  assets are committed yet, so the vector pass is active.
+  vector drawing when the texture is absent. The committed kit has 24 base sprites
+  plus 6 hue-shifted worker recolours (picker/runner/folder, back and front);
+  carried bundles also use the bundle sprites when present. State gauges, ready
+  badges, pads/arrows, labels, demand bubbles and held items are drawn on top of
+  the sprites or kept in their existing overlay layers. Sprite descriptions and
+  size targets live in `tools/art/assets.txt` and
+  `docs/design/art-pipeline.md`; set `LaundryArt.use_art = false` to force the
+  vector pass.
 - **Directional facing and walk cycle**: moving up shows the back (`facing = "back"`),
   moving down shows the front (`"front"`), horizontal movement keeps the current
   facing (player, picker/runner/folder helpers and queue/leaver customers; the cashier
@@ -150,7 +155,9 @@ growth 1.25, upgrade bonuses +2 washers cap / +2 dryers / +2 folded slots /
   `laundry_customer_view.gd` (folded laundry bubble, front/back facing, sprite
   fallback), `laundry_bundle_view.gd` (dirty/wet/dry/folded items, sprite
   fallback), `laundry_art.gd` (sprite loader/cache with `use_art` flag),
-  `laundry_hud_view.gd` (fixed screen-space stat pills).
+  `laundry_hud_view.gd` (fixed screen-space stat pills),
+  `games/laundry/assets/` (24 generated RGBA PNGs + 6 derived recolours and
+  their Godot `.import` sidecars).
 - `data/laundry/difficulty.json`; registry entry `LAUNDRY TYCOON`; ten-game
   rotation history in `data/schedule.json` from 2027-01-01.
 - `tests/test_laundry_generator.gd`: rules/policy/generator/validator suite
@@ -158,15 +165,17 @@ growth 1.25, upgrade bonuses +2 washers cap / +2 dryers / +2 folded slots /
   2026-12-28 -> `2022554255`.
 - `tests/smoke_laundry_game.tscn`: daily load/joystick + fixed HUD / viewport
   assertions + facing, camera follow and full-worker visibility at playfield
-  edges, sprite loader vector fallback, helper/customer facing and walk pose,
-  reserved facade bay slots appearing/disappearing, full dirty -> wash -> dry
-  -> fold -> sell chain, full-carry basket return recovery and queue arrival
-  gating, MACHINE/EXPAND pads and expanded dryers/carry,
-  picker/runner/folder/cashier automation, win + screen confetti + daily save,
-  practice + menu.
+  edges, sprite loader vector fallback plus asset-aware checks for every
+  committed sprite (load/import/resolution/transparent corners/derived
+  recolours), helper/customer facing and walk pose, reserved facade bay slots
+  appearing/disappearing, full dirty -> wash -> dry -> fold -> sell chain,
+  full-carry basket return recovery and queue arrival gating, MACHINE/EXPAND
+  pads and expanded dryers/carry, picker/runner/folder/cashier automation,
+  win + screen confetti + daily save, practice + menu.
 
 ## 4. Out of scope (v1)
 
 Ironing/pressing, express/dry-clean tiers, detergent brands, garment sorting,
-machine breakdowns, new audio infrastructure (placeholder SFX reused), AI
-bitmap art (vector 2.5D drawing only).
+machine breakdowns, new audio infrastructure (placeholder SFX reused),
+multi-frame sprite animation (the kit uses single frames with procedural
+motion).
