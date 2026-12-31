@@ -106,10 +106,11 @@ tycoon loop and introduces a **three-stage crafting chain**
   texture loader/cache (`use_art` flag, `texture`, `clear_cache`,
   `draw_centered`, `draw_bottom_centered`) reading
   `res://games/carpentry/assets/<name>.png`. Every view keeps its vector
-  drawing and only switches to a sprite when the texture exists. The pending
-  sprite list is documented in `tools/art/assets.txt` and
-  `docs/design/art-pipeline.md`; no carpentry sprites are generated yet, so the
-  vector fallback is what renders today.
+  drawing and only switches to a sprite when the texture exists. The 16 base
+  sprites and 6 hue-shifted helper recolours are committed under
+  `games/carpentry/assets/` (twin of the `tools/art/assets.txt` Carpentry
+  section, documented in `docs/design/art-pipeline.md`); set
+  `CarpentryArt.use_art = false` to force the vector pass.
 - **Directional facing + walk cycle**: the player, logger/runner helpers and
   queue/leaving customers track `facing` (`front`/`back`): moving up shows the
   back, moving down shows the front, horizontal movement keeps the current
@@ -181,8 +182,10 @@ registry `practice_difficulty 3`. Common constants: `starting_money 30`,
   `carpentry_worker_view.gd` (player, logger, sawyer, runner variants + carried
   logs/planks/furniture + front/back facing) and `carpentry_customer_view.gd`
   (chair demand bubble + front/back facing).
-- `tools/art/assets.txt`: carpentry sprite batch entries (pending generation);
-  `docs/design/art-pipeline.md` lists the same kit.
+- `games/carpentry/assets/`: generated RGBA sprites (PNG + Godot `.import`
+  sidecars), including the derived logger/sawyer/runner recolours;
+  `tools/art/assets.txt` holds their prompts and `docs/design/art-pipeline.md`
+  records generation sizes and pipeline notes.
 - `data/carpentry/difficulty.json`; registry entry `CARPENTRY TYCOON`; the
   10-game rotation segment from 2027-01-01 already includes `carpentry` in
   `data/schedule.json` (slot 8, `carpentry` day 2027-01-09).
@@ -198,7 +201,6 @@ registry `practice_difficulty 3`. Common constants: `starting_money 30`,
 
 Multiple furniture recipes/prices, order types beyond chairs, furniture quality
 or fail/burn states, dynamic map growth (fixed workshop floor with facade bays),
-XP/progression, new audio infrastructure (placeholder SFX reused). AI bitmap
-art generation is deferred for this game: the sprite loader/cache and asset list
-are wired, and the vector 2.5D drawing stays as the active fallback until the
-carpentry sprites are generated.
+XP/progression, new audio infrastructure (placeholder SFX reused). AI bitmap art
+is generated and wired behind `carpentry_art.gd`; missing textures keep the
+vector 2.5D fallback.

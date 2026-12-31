@@ -187,7 +187,9 @@ Drive the carpenter with the **virtual joystick**:
   `SAWYER` saws planks, `RUNNER` delivers furniture and `CASHIER` serves the queue.
 
 Economy/level generation comes from `CarpentryGenerator` (`data/carpentry/difficulty.json`).
-See `docs/design/carpentry.md`.
+Isometric AI sprites live in `games/carpentry/assets/` and swap in behind
+`carpentry_art.gd`; missing textures keep the vector fallback. See
+`docs/design/carpentry.md`.
 
 ## Laundry Tycoon (ninth game, prototype)
 

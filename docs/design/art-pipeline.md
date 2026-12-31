@@ -352,36 +352,53 @@ needs 18 sprites, so the vector pass stays the shipped look for now.
   (or filter the `carwash_*` lines), then copy the cutouts into
   `games/carwash/assets/` with their `.import` files; no code changes needed.
 
-## Carpentry Tycoon sprite kit (loader wired, asset batch pending)
+## Carpentry Tycoon sprite kit (generated and committed, vector fallback live)
 
-Status: **loader and asset list delivered**, sprites not generated yet. The local
-FLUX.2 + BiRefNet pipeline is available, but the carpentry batch is deferred and
-the vector 2.5D views remain the active fallback.
+Status: **generated and wired**. All 16 base sprites were generated with the
+local FLUX.2 klein 4B + BiRefNet pipeline (seed 42, listed sizes) and committed
+into `games/carpentry/assets/` with Godot `.import` sidecars, plus 6
+hue-shifted helper recolours (22 PNGs total). Every cutout has transparent
+corners (alpha 0), 36-50% transparent pixels and 49-63% opaque pixels. The
+vector 2.5D pass remains as the fallback when a texture is missing and can be
+forced with `CarpentryArt.use_art = false`.
 
 - `games/carpentry/carpentry_art.gd`: texture loader/cache with `use_art` flag,
-  `texture`, `clear_cache`, `draw_centered`, `draw_bottom_centered`; reads
-  `res://games/carpentry/assets/<name>.png`. Set `use_art = false` on the
-  preloaded art script to force the vector pass.
-- `tools/art/assets.txt`: carpentry section lists 16 base sprites with the same
-  `name | size | description` format. Names are prefixed `carpentry_` to avoid
-  clobbering farm outputs in `output_godot/`. Copy generated cutouts into
-  `games/carpentry/assets/` with the same file stems.
-- Pending assets: `carpentry_timber_ripe`, `carpentry_timber_grow`,
-  `carpentry_workshop`, `carpentry_workshop_bay`, `carpentry_sawmill`,
-  `carpentry_workbench`, `carpentry_carpenter`, `carpentry_carpenter_front`,
-  `carpentry_cashier`, `carpentry_customer_a/b/c`,
-  `carpentry_customer_a/b/c_back`, `carpentry_pad`.
-- Derived recolours (hue-shift the two carpenter sprites, not generated):
+  `texture`, `clear_cache`, `draw_centered`, `draw_bottom_centered`, and a
+  `TARGET_HEIGHT` table covering every base and derived sprite; reads
+  `res://games/carpentry/assets/<name>.png`.
+- `tools/art/assets.txt`: carpentry section lists the 16 base prompts with the
+  `name | size | description` format (`carpentry_` prefix to avoid clobbering
+  farm outputs in `output_godot/`). Generated assets: `carpentry_timber_ripe`
+  437x358 (512 gen), `carpentry_timber_grow` 323x392 (512), `carpentry_workshop`
+  755x920 (1024), `carpentry_workshop_bay` 582x643 (768), `carpentry_sawmill`
+  613x658 (768), `carpentry_workbench` 418x432 (512), `carpentry_carpenter`
+  251x452 (512), `carpentry_carpenter_front` 265x459 (512), `carpentry_cashier`
+  345x493 (512), `carpentry_customer_a/b/c` 269x449 / 297x452 / 293x439 (512),
+  `carpentry_customer_a/b/c_back` 254x435 / 257x443 / 255x416 (512) and
+  `carpentry_pad` 493x365 (512).
+- Derived recolours (same dimensions as their source; hue-shifted orange apron
+  and green cap only, keeping skin/shirt/belt/boots/trousers): logger green
+  apron, sawyer blue apron+cap, runner amber apron+cap as
   `carpentry_carpenter_logger/sawyer/runner` and
-  `carpentry_carpenter_front_logger/sawyer/runner` for helper variants 1/2/3.
-- Wired fallbacks: workshop facade/bays (reserved footprints stay vector),
-  sawmill shed (log pile/plank rack stay vector), workbench (progress bar/chair/
-  check badge stay vector), timber plots (regrow progress bar stays vector),
-  cashier, purchase pad (arrow/label stay vector), worker and customer views
-  (carried props, demand bubble and chair stay vector).
-- Target display sizes: workshop 302 px, workshop bay 205 px, sawmill 240 px,
-  workbench 94 px (84 * 1.12), timber plot ~86 px (90 * 0.96), carpenter 130 px
-  (114 * 1.14), cashier 140 px, customers 102 px, pad 92 px.
+  `carpentry_carpenter_front_logger/sawyer/runner`.
+- Wiring: workshop facade/bays (reserved footprints and labels stay vector),
+  sawmill shed (dynamic log pile/plank rack stay vector), workbench sprite
+  (crafting progress bar, ready glow/chair/check badge stay vector), timber plot
+  sprites (regrow progress bar stays vector), cashier behind vector counter,
+  purchase pad sprite (arrow/glow/label stay vector), worker view (front/back
+  recolours + carried logs/planks/furniture stay vector) and customer view
+  (front/back sprites + demand bubble, held chair and queue markers stay
+  vector).
+- Display sizes / anchors: workshop 302 px and bay 205 px bottom-centered at
+  the facade base, sawmill 240 px bottom-centered at the shed base, workbench
+  94 px (84 * 1.12), timber plot 88 px ripe / up to 85 px growing (92 * 0.96 /
+  92 * 0.92), carpenter 130 px player / 105 px helpers (114 * 1.14 / 92 * 1.14),
+  cashier 140 px behind the counter, customers 102 px, pad 92 px centered.
+- Verified: `tests/smoke_carpentry_game.tscn` now asserts all 22 expected
+  sprite files exist/load and variant art keys match, while keeping the
+  `use_art = false` and missing-asset vector fallback checks;
+  `tests/test_carpentry_generator.gd` still 859 checks OK; preview captured via
+  `tools/capture_preview.tscn`.
 
 ## Laundry Tycoon sprite kit (planned, vector fallback active)
 
