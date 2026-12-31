@@ -281,6 +281,7 @@ func _test_reserved_slots_and_art() -> void:
 		else:
 			check(Art.texture(key) == null, "missing sprite returns null: %s" % key)
 	print("  cafeteria sprite assets present: %d/%d" % [present, keys.size()])
+	check(present == keys.size(), "all cafeteria sprites are present")
 	check(Art.texture("not_a_real_cafeteria_sprite") == null, "unknown sprite falls back to vector")
 	Art.use_art = false
 	for key_v in keys:
