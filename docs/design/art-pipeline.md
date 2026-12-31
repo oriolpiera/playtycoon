@@ -77,6 +77,13 @@ Repo files:
   then auto-crops with 16 px margin into `output_godot/`.
 - `tools/art/assets.txt` — batch list (`name | size | description`, size is the
   generation square resolution).
+- `tools/art/workflow_logo_api.json` — opaque square logo workflow (same FLUX.2
+  klein backbone, no BiRefNet cutout).
+- `tools/art/generate_logo.py` — logo runner: saves the full-bleed 1024×1024
+  square to `assets/logo/` (use `--prompt`, `--name`, `--seed`, `--size`,
+  `--variations`). The shipped app icon (`assets/logo/icon.png`) came from this
+  pipeline; platform assets (`icon_192.png`, adaptive foreground/background
+  432×432) are derived from it with PIL.
 
 Usage:
 

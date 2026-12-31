@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/icon.png" alt="Play Tycoon logo" width="140">
+</p>
+
 <h1 align="center">Play Tycoon</h1>
 
 <h3 align="center">Daily tycoon mini-games you move around with a virtual joystick.</h3>
