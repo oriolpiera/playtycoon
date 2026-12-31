@@ -261,7 +261,7 @@ func _draw_kiosk() -> void:
 	var kiosk_art := Art.texture("gas_kiosk")
 	if kiosk_art != null:
 		Art.draw_bottom_centered(self, kiosk_art, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 4.0), 160.0)
-		_draw_kiosk_lamp(r)
+		_draw_kiosk_lamp(Vector2(r.position.x + r.size.x - 50.0, r.position.y + 22.0))
 		return
 	# Building body.
 	Style.gradient_round_rect(self, r.grow(3.5), 14.0, outline, outline, 6)
@@ -294,13 +294,13 @@ func _draw_kiosk() -> void:
 	Style.gradient_round_rect(self, ledge.grow(2.5), 7.0, outline, outline, 4)
 	Style.gradient_round_rect(self, ledge, 7.0, Color("#d9a95e"), Color("#9d6a2b"), 4)
 	# Register lamp showing whether the cashier is hired.
-	_draw_kiosk_lamp(r)
+	_draw_kiosk_lamp(Vector2(r.end.x - 18.0, r.position.y + 8.0))
 	_text_centered("PAY", Vector2(r.position.x + 30.0, r.end.y + 2.0), 14, Color("#fff8dd"))
 
 
-func _draw_kiosk_lamp(r: Rect2) -> void:
-	draw_circle(Vector2(r.end.x - 18.0, r.position.y + 8.0), 6.5, Style.OUTLINE_DEEP)
-	draw_circle(Vector2(r.end.x - 18.0, r.position.y + 8.0), 4.5, Color("#7dff9e") if cashier_hired else Color("#b9c4d6"))
+func _draw_kiosk_lamp(at: Vector2) -> void:
+	draw_circle(at, 6.5, Style.OUTLINE_DEEP)
+	draw_circle(at, 4.5, Color("#7dff9e") if cashier_hired else Color("#b9c4d6"))
 
 
 # --- tanker ----------------------------------------------------------------
@@ -313,7 +313,8 @@ func _draw_tanker() -> void:
 	var tanker_art := Art.texture("gas_tanker")
 	if tanker_art != null:
 		Art.draw_bottom_centered(self, tanker_art, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 4.0), 150.0)
-		_draw_tanker_gauge(tank)
+		# Keep the gauge on the white tank section, clear of the supplier sprite.
+		_draw_tanker_gauge(Rect2(tank.position.x - 6.0, tank.position.y - 68.0, tank.size.x, tank.size.y))
 		_draw_tanker_lamp(r)
 		return
 	# Chassis.

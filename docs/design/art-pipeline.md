@@ -179,34 +179,63 @@ Verified: `tests/test_pizzeria_generator.gd` 729 checks OK,
 assertions and a `use_art = false` vector-fallback gameplay pass), and visual QA
 previews of start, kitchen, garden, counter/queue, prep table and vector fallback.
 
-## Gas Station Tycoon sprite kit (wired, vector fallback active)
+## Gas Station Tycoon sprite kit (generated and committed)
 
-Status: `games/gasstation/gasstation_art.gd` is wired into the world view
-(kiosk, tanker, pump, pad), worker view (front/back variants) and car view with
-the same cache/`use_art` flag and `draw_centered` / `draw_bottom_centered`
-helpers as Farm Tycoon. The vector drawing remains the active fallback until
-sprites are generated and copied to `games/gasstation/assets/`.
+Status: **sprite kit generated and committed** in `games/gasstation/assets/`
+(11 RGBA PNGs + Godot `.import` sidecars), wired through
+`games/gasstation/gasstation_art.gd` (texture cache, `use_art` flag,
+`draw_centered` / `draw_bottom_centered`). Every view still keeps its vector
+drawing as fallback when `use_art = false` or a texture is missing.
 
-Asset list added to the bottom of `tools/art/assets.txt` (11 entries):
+Generated with the local CPU FLUX.2 klein 4B + BiRefNet pipeline (seed 42,
+same prompts as `tools/art/assets.txt`), auto-cropped to the alpha bbox with a
+16 px margin. All 11 cutouts have `corner_alpha = [0, 0, 0, 0]` and 34.9-55.0%
+transparent pixels. Batch results (`output_godot/gasstation/`, copied to
+`games/gasstation/assets/`):
 
-| Asset | Size target | Notes |
-|---|---:|---|
-| `gas_kiosk` | 160 px tall | 3/4 convenience kiosk with red awning and snack counter window |
-| `gas_tanker` | 150 px tall | blue/white tanker truck facing left, tank labeled FUEL |
-| `gas_pump` | 180 px tall | retro pump pedestal on island slab (number/progress/beacon stay vector) |
-| `gas_pad` | 150x90 | blue purchase pad base (arrow/label stay vector) |
-| `gas_worker_front/back` | 130 px | player (red cap, blue overalls), front/back |
-| `gas_attendant_front/back` | 110 px | attendant (orange cap, fuel nozzle), front/back |
-| `gas_cashier_front` | 88 px | cashier (teal cap, coin) |
-| `gas_supplier_front` | 92 px | supplier (yellow cap, fuel can) |
-| `gas_car` | 110 px | side-profile car facing left (gauge/PAY bubble stay vector) |
+| Asset | Gen | Cutout | Transparency | Notes |
+|---|---:|---|---:|---|
+| `gas_kiosk` | 768 | 527x619 | 34.9% | 3/4 kiosk with red awning and snack window |
+| `gas_tanker` | 768 | 622x550 | 44.5% | blue/white FUEL tanker (includes a small pump prop in the foreground) |
+| `gas_pump` | 512 | 203x368 | 38.9% | retro pump pedestal on pale concrete slab |
+| `gas_pad` | 512 | 493x365 | 45.8% | glossy blue purchase pad base |
+| `gas_worker_front` | 512 | 256x460 | 45.6% | player: red cap, blue overalls |
+| `gas_worker_back` | 512 | 248x456 | 48.6% | player back view |
+| `gas_attendant_front` | 512 | 260x449 | 47.2% | attendant: orange cap, red fuel nozzle |
+| `gas_attendant_back` | 512 | 279x440 | 55.0% | attendant back view |
+| `gas_cashier_front` | 512 | 251x453 | 45.1% | cashier: teal cap, gold coin |
+| `gas_supplier_front` | 512 | 288x436 | 47.0% | supplier: yellow cap, red fuel can |
+| `gas_car` | 512 | 462x345 | 45.1% | glossy red compact car facing left |
 
-The local CPU FLUX.2 klein pipeline in `~/src/ComfyUI` is available but 11 new
-assets at ~2.5-7 min each are not practical for this change, so the asset
-prompts are documented and the fallback stays on. To activate later, run
-`tools/art/generate_assets.py --list tools/art/assets.txt`, copy the `gas_*`
-PNGs into `games/gasstation/assets/`, import them in Godot, and set
-`GasstationArt.use_art = false` to force the vector pass if needed.
+No derived recolours are needed: each role already has its own prompt/sprite.
+Asset list in `tools/art/assets.txt` matches the 11 files.
+
+Wiring and anchors:
+
+- `gasstation_world_view.gd`: kiosk bottom-center at `KIOSK_RECT` base (160 px
+  tall), tanker bottom-center at `TANKER_RECT` base (150 px tall), pump
+  bottom-center at the pump island base (180 px tall), pad centered on the
+  pad center at 92 px (dimmed modulate when unaffordable). The kiosk hire lamp
+  moves with the sprite roof; the tanker gauge is drawn on the white tank
+  section clear of the supplier sprite.
+- `gasstation_worker_view.gd`: player `gas_worker_front/back` (1.14x, ~130 px),
+  attendant `gas_attendant_front/back` (~110 px), cashier `gas_cashier_front`
+  (~88 px), supplier `gas_supplier_front` (~92 px), bottom-center at feet.
+  Moving up picks the back sprite, moving down the front, horizontal movement
+  keeps the current facing; cashier and supplier stay front.
+- `gasstation_car_view.gd`: `gas_car` bottom-center at 110 px, facing left;
+  fuel gauge and PAY coin bubble stay vector overlays drawn above the sprite.
+- Vector keeps: ground/forecourt/queue road, reserved pump outlines, pump
+  number badge, pump fill progress bar, pump ready beacon, pad arrow/glow/
+  label, kiosk/tanker/pad world labels, helper hire labels, HUD pills,
+  floating feedback text and win confetti.
+- `gasstation_art.gd`: `TARGET_HEIGHT` covers all 11 keys; set
+  `GasstationArt.use_art = false` to force the vector pass.
+- Verified: `tests/smoke_gasstation_game.tscn` OK (includes asset-aware checks
+  for all 11 files/keys, worker direction keys and the `use_art` / missing
+  asset vector fallbacks), `tests/test_gasstation_generator.gd` 746 checks OK,
+  and `tools/capture_preview.tscn` visual QA of the full forecourt with
+  sprites and vector fallback.
 
 ## Ground and decor
 
