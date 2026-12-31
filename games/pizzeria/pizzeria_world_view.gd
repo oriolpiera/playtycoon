@@ -395,7 +395,9 @@ func _draw_prep_table() -> void:
 	var prep_art := Art.texture("pizzeria_prep_table")
 	if prep_art != null:
 		Art.draw_bottom_centered(self, prep_art, Vector2(c.x, c.y + 58.0), 160.0)
-		_draw_sauce_bowl(Vector2(c.x + 44.0, c.y - 2.0), outline)
+		# The tabletop sprite is narrower than the vector table: keep the dynamic
+		# sauce bowl smaller and on the empty right side of the cutting board.
+		_draw_sauce_bowl(Vector2(c.x + 44.0, c.y - 30.0), outline, 0.56)
 		return
 	# Legs.
 	for lx in [-76.0, 66.0]:
@@ -418,19 +420,19 @@ func _draw_prep_table() -> void:
 	draw_line(Vector2(c.x - 88.0, c.y - 30.0), Vector2(c.x + 82.0, c.y - 30.0), Color(1, 1, 1, 0.28), 4.0, true)
 
 
-func _draw_sauce_bowl(bowl_c: Vector2, outline: Color) -> void:
-	draw_circle(bowl_c, 40.0, outline)
-	Style.gradient_circle(self, bowl_c, 35.0, Color("#fff0d8"), Color("#d9b98a"))
+func _draw_sauce_bowl(bowl_c: Vector2, outline: Color, scale_f: float = 1.0) -> void:
+	draw_circle(bowl_c, 40.0 * scale_f, outline)
+	Style.gradient_circle(self, bowl_c, 35.0 * scale_f, Color("#fff0d8"), Color("#d9b98a"))
 	if sauce_shown > 0:
 		var frac := clampf(float(sauce_shown) / 20.0, 0.0, 1.0)
-		var rx := 14.0 + 16.0 * frac
-		var ry := 8.0 + 9.0 * frac
-		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0), Vector2(rx + 3.0, ry + 3.0), outline)
-		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0), Vector2(rx, ry), Color("#d9432e"))
-		Style.fill_ellipse(self, bowl_c + Vector2(-4.0, 0.0), Vector2(rx * 0.55, ry * 0.45), Color("#ff7a5c"))
-		draw_circle(bowl_c + Vector2(4.0, -1.0), 3.5, Color("#4fae4f"))
+		var rx := (14.0 + 16.0 * frac) * scale_f
+		var ry := (8.0 + 9.0 * frac) * scale_f
+		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0 * scale_f), Vector2(rx + 3.0 * scale_f, ry + 3.0 * scale_f), outline)
+		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0 * scale_f), Vector2(rx, ry), Color("#d9432e"))
+		Style.fill_ellipse(self, bowl_c + Vector2(-4.0, 0.0) * scale_f, Vector2(rx * 0.55, ry * 0.45), Color("#ff7a5c"))
+		draw_circle(bowl_c + Vector2(4.0, -1.0) * scale_f, 3.5 * scale_f, Color("#4fae4f"))
 	else:
-		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0), Vector2(16.0, 10.0), Color("#a88660"))
+		Style.fill_ellipse(self, bowl_c + Vector2(0.0, 2.0 * scale_f), Vector2(16.0, 10.0) * scale_f, Color("#a88660"))
 
 
 # --- pass boards -----------------------------------------------------------

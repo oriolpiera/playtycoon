@@ -61,7 +61,9 @@ Drive the pizzaiolo with the **virtual joystick**:
   hires the tomato worker, `RUNNER` the pizza deliverer, `CASHIER` the counter server.
 
 Economy/level generation comes from `PizzeriaGenerator` (`data/pizzeria/difficulty.json`,
-same 6-level ladder and par contract as Farm). See `docs/design/pizzeria.md`.
+same 6-level ladder and par contract as Farm). The generated 20-sprite AI kit lives in
+`games/pizzeria/assets/` behind `pizzeria_art.gd` (`use_art` flag, vector fallback when
+a texture is missing). See `docs/design/pizzeria.md`.
 
 ## Cafeteria Tycoon (third game, prototype)
 
