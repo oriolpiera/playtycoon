@@ -312,7 +312,10 @@ func _draw_cafe_wall() -> void:
 		for k in range(1, cafe_level + 1):
 			var wx := 368.0 + float(k - 1) * 88.0
 			if bay_art != null:
-				Art.draw_bottom_centered(self, bay_art, Vector2(wx + 46.0, 677.0), 205.0)
+				# Generated bays are nearly square (gable front), unlike the tall
+				# vector annexe, so fit them to the 100 px bay footprint width.
+				var bay_h := 100.0 * float(bay_art.get_height()) / float(bay_art.get_width())
+				Art.draw_bottom_centered(self, bay_art, Vector2(wx + 24.0, 677.0), bay_h)
 			else:
 				_draw_cafe_bay(wx, k)
 		Art.draw_bottom_centered(self, facade_art, Vector2(224.0, 678.0), 302.0)

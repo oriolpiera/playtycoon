@@ -25,7 +25,7 @@ const TARGET_HEIGHT := {
 	"cashier": 110.0,
 	"counter": 292.0,
 	"cafe_facade": 302.0,
-	"cafe_bay": 205.0,
+	"cafe_bay": 124.0,
 	"grinder_table": 180.0,
 	"pass_board": 72.0,
 	"coffee_ripe": 104.0,

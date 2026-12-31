@@ -85,7 +85,9 @@ Drive the barista with the **virtual joystick**:
   takeaway queue, `CLEANER` cleans dirty tables.
 
 Economy/level generation comes from `CafeteriaGenerator` (`data/cafeteria/difficulty.json`,
-same 6-level ladder and par contract). See `docs/design/cafeteria.md`.
+same 6-level ladder and par contract). The cafe also uses the local AI isometric sprite
+kit committed under `games/cafeteria/assets/`; set `CafeteriaArt.use_art = false` to force
+the vector pass. See `docs/design/cafeteria.md`.
 
 ## Hotel Tycoon (fourth game, prototype)
 
@@ -296,6 +298,7 @@ games/pizzeria/       pizzeria_*_view.gd (world, oven, pizza, worker, customer),
                       level economy: pizzeria_rules / pizzeria_policy / pizzeria_generator / pizzeria_validator
 games/cafeteria/      cafeteria_*_view.gd (world, machine, cup, worker, customer), cafeteria_game.gd,
                       level economy: cafeteria_rules / cafeteria_policy / cafeteria_generator / cafeteria_validator
+games/cafeteria/assets/ generated isometric sprite PNGs + .import sidecars
 games/hotel/          hotel_world_view.gd, hotel_game.gd, hotel_worker_view.gd, hotel_customer_view.gd,
                       level economy: hotel_rules / hotel_policy / hotel_generator / hotel_validator
 games/carwash/        carwash_world_view.gd, carwash_game.gd, carwash_car_view.gd,
