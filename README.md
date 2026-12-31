@@ -4,92 +4,122 @@
 
 <h1 align="center">Play Tycoon</h1>
 
-<h3 align="center">Daily tycoon mini-games you move around with a virtual joystick.</h3>
+<h3 align="center">Ten daily tycoon mini-games: move with a virtual joystick, harvest, craft and sell.</h3>
 
 <p align="center">
-  <a href="https://github.com/oriolpiera/playtycoon/releases/latest"><img src="https://img.shields.io/badge/Download-Latest_Release-2EA44F?style=for-the-badge&logo=github&logoColor=white" alt="Download the latest release"></a>
-  <a href="https://github.com/oriolpiera/playtycoon/actions/workflows/tests.yml"><img src="https://img.shields.io/badge/Tests-GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="License: AGPL-3.0"></a>
+  <img src="https://img.shields.io/badge/Godot-4.8-478CBF?style=flat-square&logo=godotengine&logoColor=white" alt="Godot 4.8">
+  <img src="https://img.shields.io/badge/GDScript-100%25-478CBF?style=flat-square&logo=godotengine&logoColor=white" alt="GDScript">
+  <a href="https://github.com/oriolpiera/playtycoon/releases/latest"><img src="https://img.shields.io/badge/Download-Latest_Release-2EA44F?style=flat-square&logo=github&logoColor=white" alt="Download latest release"></a>
+  <a href="https://github.com/oriolpiera/playtycoon/actions/workflows/tests.yml"><img src="https://github.com/oriolpiera/playtycoon/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests workflow status"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/oriolpiera/playtycoon/actions/workflows/tests.yml"><img src="https://github.com/oriolpiera/playtycoon/actions/workflows/tests.yml/badge.svg?branch=main" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Godot-4.8-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.8">
-  <img src="https://img.shields.io/badge/GDScript-100%25-478CBF?logo=godotengine&logoColor=white" alt="GDScript">
-  <img src="https://img.shields.io/badge/Android-supported-3DDC84?logo=android&logoColor=white" alt="Android: supported">
-  <img src="https://img.shields.io/badge/License-AGPL--3.0-blue" alt="License: AGPL-3.0">
+  <img src="assets/screenshots/home.png" alt="Play Tycoon home screen with today's daily game and practice list" width="190">
+  <img src="assets/screenshots/farm.png" alt="Farm Tycoon gameplay" width="190">
+  <img src="assets/screenshots/pizzeria.png" alt="Pizza Tycoon gameplay" width="190">
+  <img src="assets/screenshots/cafeteria.png" alt="Cafeteria Tycoon gameplay" width="190">
+  <img src="assets/screenshots/hotel.png" alt="Hotel Tycoon gameplay" width="190">
 </p>
 
-<p align="center">
-  <img src="assets/screenshots/home.png" alt="Play Tycoon home screen with the daily game and practice list" width="240">
-  <img src="assets/screenshots/farm.png" alt="Farm Tycoon gameplay" width="240">
-  <img src="assets/screenshots/pizzeria.png" alt="Pizza Tycoon gameplay" width="240">
-</p>
+<details>
+<summary><b>More screenshots</b></summary>
 
 <p align="center">
-  <img src="assets/screenshots/cafeteria.png" alt="Cafeteria Tycoon gameplay" width="150">
-  <img src="assets/screenshots/hotel.png" alt="Hotel Tycoon gameplay" width="150">
   <img src="assets/screenshots/carwash.png" alt="Car Wash Tycoon gameplay" width="150">
   <img src="assets/screenshots/bakery.png" alt="Bakery Tycoon gameplay" width="150">
-</p>
-
-<p align="center">
   <img src="assets/screenshots/supermarket.png" alt="Supermarket Tycoon gameplay" width="150">
   <img src="assets/screenshots/carpentry.png" alt="Carpentry Tycoon gameplay" width="150">
   <img src="assets/screenshots/laundry.png" alt="Laundry Tycoon gameplay" width="150">
   <img src="assets/screenshots/gasstation.png" alt="Gas Station Tycoon gameplay" width="150">
 </p>
 
----
-
-**Play Tycoon** is a tiny daily game built with **Godot 4.8 + GDScript**. Every day a different **Tycoon** resource mini-game takes the spotlight: you drive your character with a **virtual joystick**, harvest or fetch resources, run them through a production chain, and sell them to a queue of customers — an elapsed timer tracks your run, and reaching the coin goal wins.
-
-- **One new daily challenge:** a deterministic seed per date, a daily streak that follows each game's scheduled appearances, and a difficulty ladder of 6 levels (daily default 4, practice default 3).
-- **Practice anytime:** all ten games are playable in practice mode, with free seeds, at any difficulty.
-- **Real movement gameplay:** in-world purchase pads, workers you can hire, timed production stages, and procedurally generated levels validated across hundreds of seeds.
-- **Isometric AI sprite kits:** each game ships its own generated sprite set, with a vector-drawing fallback when a texture is missing.
-- **Shared shell:** hub, overlays, juice, placeholder SFX and one-command Android release tooling.
-
-The shared shell (hub, daily schedule + seeds, per-game save/streak, practice, difficulty menu, overlays, juice, placeholder SFX, Android release tooling) comes from **Play Once a Day**; this repo is for real-time resource games with character movement instead of tap-only puzzles.
+</details>
 
 ---
+
+**Play Tycoon** is a daily tycoon mini-game built with **Godot 4.8 + GDScript**. Every day a different **Tycoon** game takes the spotlight: drive your character with a **virtual joystick**, harvest or fetch resources, run them through a production chain, and sell them to a queue of customers. Reach the coin goal to win the day and keep your streak alive.
+
+- **Ten games, one daily rotation:** the schedule in `data/schedule.json` cycles through all ten games, with date-stamped rotation segments so past assignments and saved streaks stay continuous.
+- **Deterministic dailies and streaks:** each date maps to a generated level from a fixed seed at the selected difficulty; winning the daily extends that game's streak, and streaks follow each game's scheduled appearances.
+- **Practice any game:** every game has a practice mode with a random seed, saved best time, and its own default difficulty.
+- **Movement-first tycoon loops:** joystick walking, carry bags, timed production stages, customer queues, in-world purchase pads and hireable helpers.
+- **Isometric AI sprite kits:** every game ships a generated sprite set behind its `*_art.gd` loader, with a 2.5D vector fallback (`use_art = false`) when a texture is missing.
+- **One-command Android release:** a signed APK is built on GitHub Actions and attached to the GitHub Release.
+
+The shared shell (hub, daily schedule + seeds, per-game save/streak, practice, difficulty menu, overlays, juice, placeholder SFX, Android release tooling) comes from **Play Once a Day**.
 
 ## How to Play
 
-> [!NOTE]
-> Play Tycoon is still a prototype. The daily rotation and all ten games are playable, and the economy/level generation is already deterministic and tested.
-
 ### Option 1: Download the Android release
 
-Go to the **[Latest Release](https://github.com/oriolpiera/playtycoon/releases/latest)** and install the APK on your Android device (package `com.oriolpiera.playtycoon`).
+Go to the **[Latest Release](https://github.com/oriolpiera/playtycoon/releases/latest)** and install the APK on an Android device.
 
-### Option 2: Run from source with Godot
+| Platform | File to download | Requirements & status |
+|---|---|---|
+| **Android (arm64-v8a)** | `playtycoon-v<version>-b<version_code>-<shortsha>.apk` | Signed release APK built by the `Android Release` workflow; package `com.oriolpiera.playtycoon` |
 
-Requires **Godot 4.8** (the project uses `GL Compatibility`):
+> [!NOTE]
+> Only the Android APK (arm64-v8a, portrait) is published as a prebuilt asset. There are no desktop binaries in the releases; desktop is run from source with Godot.
+
+### Option 2: Run from source
+
+Requires **Godot 4.8** (the project uses the **GL Compatibility** renderer, built and tested on Linux):
 
 ```bash
 godot --path .
 ```
 
-### How a daily works
+The main scene is `scenes/home.tscn` (the hub).
 
-1. Open the app and press **Play Daily** — the hub shows today's game and your streak.
+### A daily run
+
+1. Open the app and press **Play Daily** — the hub shows today's game, the active difficulty and your streak.
 2. Move with the **virtual joystick** (press and drag anywhere below the HUD).
 3. Follow the chain shown in-game: collect resources, process them at the right station, and sell at the counter.
-4. Walk onto blue **purchase pads** to buy upgrades and hire helpers (`CHICKEN`, `COOP`, `FARMHAND`, …).
-5. Reach the coin goal to win the day and keep the streak alive; the elapsed time is saved as your result.
+4. Walk onto blue **purchase pads** to buy upgrades and hire helpers (`CHICKEN`, `COOP`, `FARMHAND`, …); one purchase per entry, and the pad disappears once bought.
+5. Reach the coin goal to win the day and keep the streak alive. The HUD shows an **elapsed timer** (no countdown or time-based loss); the elapsed time is saved as your result.
 
-The daily rotation lives in `data/schedule.json` as date-stamped `rotations` segments, so past daily assignments and saved streaks stay continuous across rotation changes (the 3-game cycle starts on 2026-12-30, the 4-game cycle on 2026-12-31 and the 10-game cycle on 2027-01-01).
+### Modes and difficulty
 
----
+- **Daily:** fixed per-date seed from `DailySeed` and the schedule from `DailySchedule`; default difficulty **4** for every game.
+- **Practice:** random seed, saved best time per game; default difficulty **3** for every game.
+- **Difficulty menu (hamburger drawer):** override levels 1–6 (each game clamps to its own `max_difficulty`); the override applies to both daily and practice and restarts the current game.
 
-## The Games
+The economy is generated by each game's generator/validator with deterministic seeds. Every game's `difficulty.json` defines the same six-level ladder with `goal_coins` rising **100 → 400 → 800 → 1700 → 3400 → 6000**.
 
-Every game has daily + practice modes, its own 6-level `difficulty.json` economy, its own level generator/validator, headless tests, a scene smoke test, and a design doc under `docs/design/`.
+### Daily rotation
+
+The daily game is chosen by `DailySchedule.game_for_date()` from `data/schedule.json` (rotating by day number, with optional per-date `overrides`). The file keeps a date-stamped rotation history so past daily assignments and saved streaks stay continuous:
+
+| From | Games in rotation |
+|---|---|
+| 1970-01-01 | farm, pizzeria |
+| 2026-12-30 | farm, pizzeria, cafeteria |
+| 2026-12-31 | farm, pizzeria, cafeteria, hotel |
+| 2027-01-01 | all ten games (final segment in the file) |
+
+## Games
+
+Every game has daily + practice modes, its own 6-level `difficulty.json` economy (daily default 4, practice default 3), a pure generator/validator layer, headless generator tests, a scene smoke test, and a design doc.
+
+| Game | Production chain | Key parameters |
+|---|---|---|
+| [Farm Tycoon](docs/design/farm.md) | wheat → feed bin → chicken eggs → market crate | carry cap 4; facade/coop upgrades; pads `CHICKEN`, `COOP`, `FARMHAND`, `COLLECTOR`, `SELLER` |
+| [Pizza Tycoon](docs/design/pizzeria.md) | tomatoes → prep table sauce → ovens → pass → service counter | carry cap 4 shared with pizzas; 20-sprite AI kit; pads `OVEN`, `KITCHEN`, `GARDENER`, `RUNNER`, `CASHIER` |
+| [Cafeteria Tycoon](docs/design/cafeteria.md) | coffee beans → grinder → espresso machines → pickup bar → counter + dine-in tables | carry cap 4 (+2 per cafe upgrade); dirty tables need wiping; pads `MACHINE`, `UPGRADE`, `PICKER`, `BARISTA`, `CASHIER`, `CLEANER` |
+| [Hotel Tycoon](docs/design/hotel.md) | reception rents clean rooms → checkout → cleaning + toilet paper restock | toilet paper carry 2 (+1 per expansion); dynamic map growth on `EXPAND`; 18-sprite AI kit |
+| [Car Wash Tycoon](docs/design/carwash.md) | car queue → load bay → 4 ordered stages (PRE-RINSE, SOAP, RINSE, POLISH) → pay | 4 stages, stage progress holds between stations; `EQUIP` tiers shorten stages; 17-sprite AI kit |
+| [Bakery Tycoon](docs/design/bakery.md) | dough → proofing trays → ovens → display counter | two timed stages (proof then bake, no burn state); 23-sprite AI kit; pads `OVEN`, `PROOF`, `UPGRADE`, `BAKER`, `PACKER`, `CASHIER` |
+| [Supermarket Tycoon](docs/design/supermarket.md) | warehouse boxes → shelf stock → shoppers → checkout queue | carry cap 4 (+1 per expansion); `EXPAND` adds shelves/queue/carry; `STOCKER`, `CASHIER` |
+| [Carpentry Tycoon](docs/design/carpentry.md) | logs → sawmill planks → workbenches → delivery counter | separate log / plank / furniture carry buffers; pads `WORKBENCH`, `WORKSHOP`, `LOGGER`, `SAWYER`, `RUNNER`, `CASHIER` |
+| [Laundry Tycoon](docs/design/laundry.md) | dirty bags → washers → dryers → folding table → service counter | washer and dryer are sequential timed stages with swap-on-pickup; 24 base sprites + 6 worker recolours |
+| [Gas Station Tycoon](docs/design/gasstation.md) | road queue → fuel pumps ← tanker fuel → payment at pump or kiosk | tanker refills in batches; 11-asset AI sprite kit; pads `PUMP`, `CANOPY`, `ATTENDANT`, `CASHIER`, `SUPPLIER` |
 
 <details>
-<summary><b>Farm Tycoon (first game, prototype)</b></summary>
+<summary><b>Farm Tycoon — full mechanics</b></summary>
 
-Drive the farmer with the **virtual joystick** (press and drag anywhere below the HUD):
+Drive the farmer with the **virtual joystick**:
 
 - Harvest ripe **wheat** from the field plots (they regrow) — the carry bag holds 4 items.
 - Drop carried wheat at the **feed bin** to turn it into chicken feed.
@@ -107,7 +137,7 @@ Economy/level generation comes from `FarmGenerator`. See [`docs/design/farm.md`]
 </details>
 
 <details>
-<summary><b>Pizza Tycoon (second game, prototype)</b></summary>
+<summary><b>Pizza Tycoon — full mechanics</b></summary>
 
 Drive the pizzaiolo with the **virtual joystick**:
 
@@ -122,7 +152,7 @@ Economy/level generation comes from `PizzeriaGenerator` (`data/pizzeria/difficul
 </details>
 
 <details>
-<summary><b>Cafeteria Tycoon (third game, prototype)</b></summary>
+<summary><b>Cafeteria Tycoon — full mechanics</b></summary>
 
 Drive the barista with the **virtual joystick**:
 
@@ -138,7 +168,7 @@ Economy/level generation comes from `CafeteriaGenerator` (`data/cafeteria/diffic
 </details>
 
 <details>
-<summary><b>Hotel Tycoon (fourth game, prototype)</b></summary>
+<summary><b>Hotel Tycoon — full mechanics</b></summary>
 
 Drive the hotel manager with the **virtual joystick**:
 
@@ -152,7 +182,7 @@ Economy/level generation comes from `HotelGenerator` (`data/hotel/difficulty.jso
 </details>
 
 <details>
-<summary><b>Car Wash Tycoon (fifth game, prototype)</b></summary>
+<summary><b>Car Wash Tycoon — full mechanics</b></summary>
 
 Drive the car wash crew with the **virtual joystick**:
 
@@ -166,7 +196,7 @@ Economy/level generation comes from `CarwashGenerator` (`data/carwash/difficulty
 </details>
 
 <details>
-<summary><b>Bakery Tycoon (sixth game, prototype)</b></summary>
+<summary><b>Bakery Tycoon — full mechanics</b></summary>
 
 Drive the baker with the **virtual joystick** through two-stage bread making:
 
@@ -181,7 +211,7 @@ Economy/level generation comes from `BakeryGenerator` (`data/bakery/difficulty.j
 </details>
 
 <details>
-<summary><b>Supermarket Tycoon (seventh game, prototype)</b></summary>
+<summary><b>Supermarket Tycoon — full mechanics</b></summary>
 
 Drive the market manager with the **virtual joystick**:
 
@@ -196,7 +226,7 @@ Economy/level generation comes from `SupermarketGenerator` (`data/supermarket/di
 </details>
 
 <details>
-<summary><b>Carpentry Tycoon (eighth game, prototype)</b></summary>
+<summary><b>Carpentry Tycoon — full mechanics</b></summary>
 
 Drive the carpenter with the **virtual joystick**:
 
@@ -208,7 +238,7 @@ Economy/level generation comes from `CarpentryGenerator` (`data/carpentry/diffic
 </details>
 
 <details>
-<summary><b>Laundry Tycoon (ninth game, prototype)</b></summary>
+<summary><b>Laundry Tycoon — full mechanics</b></summary>
 
 Drive the laundromat attendant with the **virtual joystick**:
 
@@ -221,7 +251,7 @@ Economy/level generation comes from `LaundryGenerator` (`data/laundry/difficulty
 </details>
 
 <details>
-<summary><b>Gas Station Tycoon (tenth game, prototype)</b></summary>
+<summary><b>Gas Station Tycoon — full mechanics</b></summary>
 
 Drive the station attendant with the **virtual joystick**:
 
@@ -232,29 +262,18 @@ Economy/level generation comes from `GasstationGenerator` (`data/gasstation/diff
 
 </details>
 
----
+## Development
 
-## Community
+Requirements:
 
-Found a bug, want to suggest a game variant, or share a high score?
+- **Godot 4.8** (CI installs `4.8-stable`; on the development machine the binary is `~/.local/bin/godot`), with the project imported once (`godot --headless --path . --import`).
+- **Android releases only:** Godot 4.8 export templates, JDK 17+, Android SDK (`platform-tools`, `platforms;android-36`, `build-tools;36.1.0`), and a release keystore. See [`docs/release-android.md`](docs/release-android.md).
+- **Art pipeline only:** a local ComfyUI install (`~/src/ComfyUI`) with the FLUX.2 klein 4B + BiRefNet models described in [`docs/design/art-pipeline.md`](docs/design/art-pipeline.md), plus `~/src/ComfyUI/.venv/bin/python` (includes Pillow).
 
-- **Bug reports & feature requests:** open a [GitHub Issue](https://github.com/oriolpiera/playtycoon/issues).
-- **Code & design docs:** browse [`docs/design/`](docs/design/).
+### Tests
 
----
-
-## For Developers
-
-Play Tycoon is written in **GDScript** for **Godot 4.8** and uses the GL Compatibility renderer. The economy/generator layer of every game is pure, deterministic and testable headless; rendering, views and the shared shell sit on top.
-
-<p>
-  <img src="https://img.shields.io/badge/Godot-4.8-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.8">
-  <img src="https://img.shields.io/badge/GDScript-100%25-478CBF?logo=godotengine&logoColor=white" alt="GDScript">
-  <img src="https://img.shields.io/badge/Android-supported-3DDC84?logo=android&logoColor=white" alt="Android">
-  <img src="https://img.shields.io/badge/License-AGPL--3.0-blue" alt="AGPL-3.0">
-</p>
-
-### Running tests
+<details>
+<summary><b>Generator tests (headless, pure)</b></summary>
 
 ```bash
 # pure / headless
@@ -269,7 +288,14 @@ godot --headless --path . -s tests/test_carpentry_generator.gd # carpentry level
 godot --headless --path . -s tests/test_laundry_generator.gd   # laundry level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_gasstation_generator.gd # gasstation level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd            # registry, rotation history, locked seeds
+```
 
+</details>
+
+<details>
+<summary><b>Scene smoke tests (autoloads + real scenes)</b></summary>
+
+```bash
 # scene smoke tests (autoloads + real scenes)
 godot --headless --path . tests/smoke_farm_game.tscn        # joystick math, wheat->feed->eggs->sell, signposts, win/save, practice, menu
 godot --headless --path . tests/smoke_pizzeria_game.tscn    # tomatoes->sauce->pizza->serve, pads, workers, win/save, practice, menu
@@ -283,12 +309,19 @@ godot --headless --path . tests/smoke_laundry_game.tscn     # dirty->wash->dry->
 godot --headless --path . tests/smoke_gasstation_game.tscn  # car queue, pump fill/pay, tanker fuel, pads, helpers, win/save, practice, menu
 ```
 
-### Visual QA previews
+</details>
 
-`tools/capture_preview.tscn` renders any screen or game to a PNG. The screenshots in this README can be regenerated with:
+### Developer tools
+
+<details>
+<summary><b>Visual QA previews (capture_preview.tscn)</b></summary>
+
+`tools/capture_preview.tscn` renders the hub or one game to a PNG for visual QA. Flags: `--home` (render the hub), `--game <id>` (default `farm`; ids from `GameRegistry`), `--menu` (open the hamburger drawer), `--win` (show the win overlay), `--date YYYY-MM-DD` (daily date, default today), `--seed <int>` (switches to practice mode with that seed), `--difficulty <level>` (practice difficulty, default 3), `--out <path>` (default `/tmp/opencode/bolt_preview.png`). It writes progress to `user://preview_progress.json`, not your regular save.
 
 ```bash
+# visual QA preview
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game farm --date 2026-12-28 --out /tmp/opencode/farm.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --home --out /tmp/opencode/home.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game pizzeria --date 2026-12-28 --out /tmp/opencode/pizzeria.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game cafeteria --date 2026-12-28 --out /tmp/opencode/cafeteria.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game hotel --date 2026-12-28 --out /tmp/opencode/hotel.png
@@ -300,6 +333,28 @@ godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game laundry
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game gasstation --date 2026-12-28 --out /tmp/opencode/gasstation.png
 ```
 
+The screenshots in this README were rendered with this tool at 540×960 (the game views above use `--date 2026-12-28`).
+
+</details>
+
+<details>
+<summary><b>AI sprite pipeline (tools/art)</b></summary>
+
+`tools/art/generate_assets.py` batch-generates game sprites with the local FLUX.2 klein 4B + BiRefNet pipeline and writes auto-cropped RGBA PNGs (16 px margin) to `output_godot/` by default; copy selected sprites into `games/<game>/assets/`. Prompts live in `tools/art/assets.txt` (`name | size | description`), the workflow in `tools/art/workflow_tycoon_api.json`.
+
+```bash
+~/src/ComfyUI/.venv/bin/python tools/art/generate_assets.py \
+  --prompt "a small colorful burger stand with a giant burger sign on the roof" \
+  --name burger_stand --outdir output_godot --launch
+# batch with seed variations
+~/src/ComfyUI/.venv/bin/python tools/art/generate_assets.py \
+  --list tools/art/assets.txt --launch --seed 42 --variations 2
+```
+
+Model weights, settings, timings and per-game asset lists are documented in [`docs/design/art-pipeline.md`](docs/design/art-pipeline.md).
+
+</details>
+
 ### Android release
 
 Same one-command flow as Play Once a Day on `main`:
@@ -309,7 +364,12 @@ export GODOT_BIN="$HOME/.local/bin/godot"
 tools/publish_release.sh -y 0.1.0
 ```
 
-The default keystore settings reuse `~/.android-keys/playonceaday-release.jks` (same developer key, different package `com.oriolpiera.playtycoon`); override the `GODOT_ANDROID_KEYSTORE_RELEASE_*` env vars if you want a separate key. GitHub Actions needs the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` repo secrets before the release workflow can build. See [`docs/release-android.md`](docs/release-android.md).
+- `tools/publish_release.sh <version>` runs the local test gate, bumps `version/name`/`version/code` in `export_presets.cfg`, commits, tags `v<version>`, pushes, then watches the `Android Release` workflow and verifies the APK on the GitHub Release. Options: `--dry-run`, `--no-tests`, `-y`/`--yes`.
+- `tools/build_android_release.sh [--bump] [--version-name NAME]` builds a signed APK locally for the `Android` export preset; output goes to `build/android/playtycoon-v<version>-b<version_code>-<shortsha>.apk`.
+- `.github/workflows/android-release.yml` runs on pushed `v*` tags (or `workflow_dispatch` with an optional `version_name` override), builds the signed APK and attaches it to the GitHub Release. It needs the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` repo secrets.
+- The default local keystore settings reuse `~/.android-keys/playonceaday-release.jks` (same developer key, different package `com.oriolpiera.playtycoon`); override the `GODOT_ANDROID_KEYSTORE_RELEASE_*` env vars for a separate key.
+
+Full setup (Godot templates, SDK, keystore, local build and publish checks): [`docs/release-android.md`](docs/release-android.md).
 
 <details>
 <summary><b>Repository layout</b></summary>
@@ -333,14 +393,20 @@ The default keystore settings reuse `~/.android-keys/playonceaday-release.jks` (
 | `scripts/fx/` | `juice.gd` |
 | `scenes/` | `home.*` (hub) |
 | `tests/` | headless + scene smoke suites |
-| `tools/` | `capture_preview`, `build_android_release.sh`, `publish_release.sh` |
+| `tools/` | `capture_preview`, `build_android_release.sh`, `publish_release.sh`, `art/` (sprite pipeline) |
 | `assets/screenshots/` | README screenshots rendered with `tools/capture_preview.tscn` |
 | `docs/` | design docs for every game (`docs/design/*.md`), `release-android.md`, `art-pipeline.md` |
 
 </details>
 
----
+## Contributing
+
+- **Bugs & feature requests:** open a [GitHub Issue](https://github.com/oriolpiera/playtycoon/issues).
+- **Pull requests:** branch from `main`, keep changes focused, and use conventional commit messages (`feat(...)`, `fix(...)`, `docs(...)`, `chore(...)`, …).
+- **Tests:** run the relevant generator test(s) and smoke test(s) locally before pushing. CI (`.github/workflows/tests.yml`) imports the project, runs every `tests/test_*.gd` and `tests/smoke_*.tscn` headless on pushes to `main`, pull requests, and manual dispatches, then posts a test summary table on the PR.
+- **Releases:** version bumps and APKs are produced by the `Android Release` workflow on `v*` tags; use `tools/publish_release.sh` as described above.
+- **Art changes:** keep the `use_art` fallback working and update the relevant design doc and `tools/art/assets.txt` when adding sprites.
 
 ## License
 
-AGPL-3.0; the text is in [LICENSE](LICENSE).
+**AGPL-3.0** (`agpl-3.0`), the GNU Affero General Public License v3.0; the full text is in [LICENSE](LICENSE). The `LICENSE` file ships the standard GNU AGPL v3 text with the Free Software Foundation's notice; the repository does not declare a separate project copyright line.
