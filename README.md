@@ -62,7 +62,21 @@ Go to the **[Latest Release](https://github.com/oriolpiera/playtycoon/releases/l
 > [!NOTE]
 > Only the Android APK (arm64-v8a, portrait) is published as a prebuilt asset. There are no desktop binaries in the releases; desktop is run from source with Godot.
 
-### Option 2: Run from source
+### Option 2: Install and update with Obtainium
+
+[Obtainium](https://obtainium.imranr.dev/) is an open-source Android app that tracks GitHub Releases and installs updates for you, so you do not have to download every APK by hand.
+
+<p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.oriolpiera.playtycoon%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Foriolpiera%2Fplaytycoon%22%2C%22author%22%3A%22oriolpiera%22%2C%22name%22%3A%22Play%20Tycoon%22%7D"><img src="assets/badges/get-it-on-obtainium.png" alt="Get it on Obtainium" width="161"></a>
+</p>
+
+- **One-time setup:** tap the badge above (it opens Obtainium's Add App dialog), or open Obtainium and add the repo URL `https://github.com/oriolpiera/playtycoon` under **Add App**.
+- **Automatic updates:** Obtainium checks the GitHub Releases for new tags, notifies you, and installs the new APK over the existing app.
+- **Saves stay intact:** every release is signed with the same key and ships a higher `version/code`, just like a store update.
+- **Download size:** Obtainium still downloads the full APK asset from each release (it automates the check, download and install; it does not patch parts of the APK).
+- If Obtainium is not installed yet, the badge redirect page offers a way to get it.
+
+### Option 3: Run from source
 
 Requires **Godot 4.8** (the project uses the **GL Compatibility** renderer, built and tested on Linux):
 
@@ -367,6 +381,7 @@ tools/publish_release.sh -y 0.1.0
 - `tools/publish_release.sh <version>` runs the local test gate, bumps `version/name`/`version/code` in `export_presets.cfg`, commits, tags `v<version>`, pushes, then watches the `Android Release` workflow and verifies the APK on the GitHub Release. Options: `--dry-run`, `--no-tests`, `-y`/`--yes`.
 - `tools/build_android_release.sh [--bump] [--version-name NAME]` builds a signed APK locally for the `Android` export preset; output goes to `build/android/playtycoon-v<version>-b<version_code>-<shortsha>.apk`.
 - `.github/workflows/android-release.yml` runs on pushed `v*` tags (or `workflow_dispatch` with an optional `version_name` override), builds the signed APK and attaches it to the GitHub Release. It needs the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` repo secrets.
+- Releases are Obtainium-compatible automatically: each `v*` tag publishes one APK asset on GitHub Releases with the same package, same signing key and an increasing `version/code`, so Obtainium can offer in-place updates. No extra workflow step is needed.
 - The default local keystore settings reuse `~/.android-keys/playonceaday-release.jks` (same developer key, different package `com.oriolpiera.playtycoon`); override the `GODOT_ANDROID_KEYSTORE_RELEASE_*` env vars for a separate key.
 
 Full setup (Godot templates, SDK, keystore, local build and publish checks): [`docs/release-android.md`](docs/release-android.md).
@@ -394,7 +409,7 @@ Full setup (Godot templates, SDK, keystore, local build and publish checks): [`d
 | `scenes/` | `home.*` (hub) |
 | `tests/` | headless + scene smoke suites |
 | `tools/` | `capture_preview`, `build_android_release.sh`, `publish_release.sh`, `art/` (sprite pipeline) |
-| `assets/screenshots/` | README screenshots rendered with `tools/capture_preview.tscn` |
+| `assets/` | README screenshots (`screenshots/`), app logo (`logo/`) and Obtainium badge (`badges/`) |
 | `docs/` | design docs for every game (`docs/design/*.md`), `release-android.md`, `art-pipeline.md` |
 
 </details>

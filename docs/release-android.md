@@ -188,3 +188,14 @@ Manual runs upload the artifact but do not create a tag/release.
 - `tools/build_android_release.sh` — local/CI build + verification script.
 - `.github/workflows/android-release.yml` — tag-triggered release workflow.
 - `.gitignore` — ignores `build/`, `*.jks`, `*.keystore`, `.godot/`.
+
+## 6. Obtainium updates
+
+Releases published by the workflow above work with [Obtainium](https://obtainium.imranr.dev/) without any extra step: Obtainium tracks `https://github.com/oriolpiera/playtycoon`, picks the APK attached to the latest `v*` release, and installs it over the previous version.
+
+Keep these invariants when releasing:
+
+- the package stays `com.oriolpiera.playtycoon`;
+- releases are signed with the same release keystore (otherwise Android rejects the in-place update);
+- `version/code` increases on every release (`tools/publish_release.sh` and the workflow both bump it);
+- the release keeps a single `.apk` asset attached to a public GitHub Release.
