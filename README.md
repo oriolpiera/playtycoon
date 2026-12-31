@@ -37,7 +37,7 @@
 
 ---
 
-**Play Tycoon** is a tiny daily game built with **Godot 4.8 + GDScript**. Every day a different **Tycoon** resource mini-game takes the spotlight: you drive your character with a **virtual joystick**, harvest or fetch resources, run them through a production chain, and sell them to a queue of customers before the timer runs out.
+**Play Tycoon** is a tiny daily game built with **Godot 4.8 + GDScript**. Every day a different **Tycoon** resource mini-game takes the spotlight: you drive your character with a **virtual joystick**, harvest or fetch resources, run them through a production chain, and sell them to a queue of customers — an elapsed timer tracks your run, and reaching the coin goal wins.
 
 - **One new daily challenge:** a deterministic seed per date, a daily streak that follows each game's scheduled appearances, and a difficulty ladder of 6 levels (daily default 4, practice default 3).
 - **Practice anytime:** all ten games are playable in practice mode, with free seeds, at any difficulty.
@@ -72,7 +72,7 @@ godot --path .
 2. Move with the **virtual joystick** (press and drag anywhere below the HUD).
 3. Follow the chain shown in-game: collect resources, process them at the right station, and sell at the counter.
 4. Walk onto blue **purchase pads** to buy upgrades and hire helpers (`CHICKEN`, `COOP`, `FARMHAND`, …).
-5. Reach the coin goal before the timer ends to win the day and keep the streak alive.
+5. Reach the coin goal to win the day and keep the streak alive; the elapsed time is saved as your result.
 
 The daily rotation lives in `data/schedule.json` as date-stamped `rotations` segments, so past daily assignments and saved streaks stay continuous across rotation changes (the 3-game cycle starts on 2026-12-30, the 4-game cycle on 2026-12-31 and the 10-game cycle on 2027-01-01).
 
