@@ -9,6 +9,17 @@ const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
 const CARWASH_SCENE := "res://games/carwash/carwash_game.tscn"
+const ASSET_STEMS := [
+	"carwash_car",
+	"carwash_player", "carwash_player_back",
+	"carwash_detailer", "carwash_detailer_back",
+	"carwash_attendant", "carwash_attendant_back",
+	"carwash_cashier", "carwash_cashier_back",
+	"carwash_customer_a", "carwash_customer_a_back",
+	"carwash_customer_b", "carwash_customer_b_back",
+	"carwash_customer_c", "carwash_customer_c_back",
+	"carwash_booth", "carwash_pad",
+]
 
 var _failures := 0
 
@@ -18,6 +29,7 @@ func _ready() -> void:
 	SaveManager.data = SaveManager._default_data()
 	SaveManager.save_data()
 
+	_test_art_kit()
 	await _test_daily_and_joystick()
 	await _test_camera_follow()
 	await _test_car_arrival_and_wash_workflow()
@@ -107,6 +119,22 @@ func _practice_session(seed_value: int) -> void:
 	GameSession.date_string = ""
 	GameSession.seed_value = seed_value
 	GameSession.difficulty = 1
+
+
+func _test_art_kit() -> void:
+	print("== carwash smoke: sprite kit and vector fallback ==")
+	Art.use_art = true
+	Art.clear_cache()
+	for stem in ASSET_STEMS:
+		check(ResourceLoader.exists("res://games/carwash/assets/%s.png" % stem), "sprite asset exists: %s" % stem)
+		check(Art.texture(stem) != null, "sprite texture loads: %s" % stem)
+	check(Art.texture("__missing_carwash_sprite__") == null, "missing sprite returns null for vector fallback")
+	check(Art.TARGET_HEIGHT.has("carwash_player") and Art.TARGET_HEIGHT.has("carwash_booth") and Art.TARGET_HEIGHT.has("carwash_pad"), "sprite display targets are documented")
+	Art.use_art = false
+	for stem in ASSET_STEMS:
+		check(Art.texture(stem) == null, "use_art=false forces vector fallback: %s" % stem)
+	Art.use_art = true
+	Art.clear_cache()
 
 
 func _test_daily_and_joystick() -> void:
@@ -290,7 +318,7 @@ func _animated_worker_screen_bounds(g: Node, center: Vector2, bounds: Vector2, z
 
 func _check_worker_in_view(g: Node, center: Vector2, bounds: Vector2, zoom: float, edge: String) -> void:
 	var sprite_h := 114.0 * 1.14
-	var sprite_w := sprite_h * 0.62
+	var sprite_w := sprite_h * (259.0 / 454.0)
 	var feet_world: Vector2 = g.player_pos + Vector2(0.0, 114.0 * 0.46)
 	var feet_screen: Vector2 = (feet_world - center) * zoom + bounds * 0.5
 	var left := feet_screen.x - sprite_w * 0.5 * zoom
