@@ -56,6 +56,9 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --path . --import
+          # Godot creates untracked .import sidecars for docs images; drop them so
+          # publish_release.sh sees a clean working tree.
+          git clean -fd
 
       - name: Validate version and run test gate
         env:
