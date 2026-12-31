@@ -52,7 +52,6 @@ func _draw() -> void:
 		art = Art.texture(art_key)
 	if art != null:
 		Art.draw_bottom_centered(self, art, Vector2(0.0, 38.0), 102.0)
-		_draw_ticket()
 		return
 	# Legs.
 	for lx in [-10.0, 2.0]:

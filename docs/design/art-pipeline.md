@@ -2,11 +2,15 @@
 
 Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
 klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
+Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
+klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
 phase 1 vector pass kept as fallback). Pizza Tycoon also ships its generated
 20-sprite kit in `games/pizzeria/assets/`. Hotel Tycoon ships its generated
 18-sprite kit in `games/hotel/assets/`, wired behind `hotel_art.gd` with the
-vector fallback kept live. Other tycoon games have the matching loader, sprite
-hooks and asset list wired with the vector fallback live; their sprites drop into
+vector fallback kept live. Car Wash Tycoon ships its generated 17-sprite kit in
+`games/carwash/assets/`, wired behind `carwash_art.gd` with the vector fallback
+kept. Other tycoon games have the matching loader, sprite hooks and asset list
+wired with the vector fallback live; their sprites drop into
 `games/<game>/assets/` when generated. Local FLUX pipeline runs on this laptop's
 CPU, see "Local FLUX pipeline" below.
 
@@ -379,25 +383,49 @@ Cutout sizes (`output_godot/hotel/`):
   `test_hotel_generator.gd` 729 checks OK; visual QA via `capture_preview.tscn`
   and expanded/reception states.
 
-## Car Wash Tycoon batch (planned, vector fallback active)
+## Car Wash Tycoon sprite kit (generated and committed)
+
+Status: **17/17 sprites generated and committed** in `games/carwash/assets/`
+(RGBA PNGs plus Godot `.import` sidecars), wired behind `carwash_art.gd` with
+the vector pass retained as fallback. Generated with the local FLUX.2 klein 4B
++ BiRefNet pipeline (seed 42) at the sizes listed in `tools/art/assets.txt`
+(16 sprites at 512 px, `carwash_booth` at 768 px), auto-cropped with a 16 px
+margin. All cutouts are RGBA with transparent corners (alpha 0), 38.6-51.5%
+transparent area and 0.0-6.1% opaque near-white residue (towel/uniform whites):
+
+| Sprite | Cutout | Display / anchor |
+|---|---:|---|
+| `carwash_car` | 460x354 | centered, 84 px tall at `(0, -2)`; faces left in queue, x-flipped to face right inside bays |
+| `carwash_player` / `_back` | 259x454 / 252x432 | bottom-center at feet, 130 px (view setup 114 * 1.14) |
+| `carwash_detailer` / `_back` | 257x449 / 297x416 | bottom-center at feet, 109 px (setup 96 * 1.14) |
+| `carwash_attendant` / `_back` | 254x453 / 260x411 | bottom-center at feet, 109 px (setup 96 * 1.14) |
+| `carwash_cashier` / `_back` | 252x450 / 265x458 | bottom-center at feet, 87 px (setup 76 * 1.14); front at booth |
+| `carwash_customer_a` / `_back` | 293x440 / 254x435 | bottom-center at feet, 102 px |
+| `carwash_customer_b` / `_back` | 297x449 / 257x443 | bottom-center at feet, 102 px |
+| `carwash_customer_c` / `_back` | 290x439 / 255x416 | bottom-center at feet, 102 px |
+| `carwash_booth` | 478x660 | bottom-center at booth base, 132 px tall (state lamp and booth semantics stay vector) |
+| `carwash_pad` | 493x365 | centered on pad, 92 px tall (arrow, halo and labels stay vector) |
 
 - `games/carwash/carwash_art.gd` mirrors `farm_art.gd`: `use_art` flag, texture
   cache, `draw_centered` / `draw_bottom_centered`. Missing textures return null so
-  every view keeps its vector-drawn fallback.
-- Asset list lives in `tools/art/assets.txt` (`carwash_*` lines, 17 sprites):
-  `carwash_car`; `carwash_player`, `carwash_detailer`, `carwash_attendant`,
-  `carwash_cashier` and their `_back` variants; `carwash_customer_a/b/c` and
-  their `_back` variants; `carwash_booth`; `carwash_pad`.
+  every view keeps its vector-drawn fallback; set `CarwashArt.use_art = false` to
+  force the vector pass.
 - Wiring: `carwash_car_view.gd` uses `carwash_car`; `carwash_worker_view.gd`
   selects `carwash_<crew>` / `_back`; `carwash_customer_view.gd` selects
   `carwash_customer_a/b/c` / `_back`; `carwash_world_view.gd` uses
-  `carwash_booth` and `carwash_pad`. Wash FX, ticket, shadows, halo/arrow and
-  progress bars stay vector.
-- Generation status: not generated yet. The local CPU FLUX pipeline takes
-  ~2-3 min per 512 px asset (~7 min at 1024), so a 17-sprite batch would take
-  ~40+ min of CPU time. Run `generate_assets.py --list tools/art/assets.txt`
-  (or filter the `carwash_*` lines), then copy the cutouts into
-  `games/carwash/assets/` with their `.import` files; no code changes needed.
+  `carwash_booth` and `carwash_pad`. Wash FX, dirt/foam/spray/sparkles, shadows,
+  pad halo/arrow/labels, stage headers, progress bars and HUD pills stay vector.
+  The front customer sprites paint the wash ticket into the art; the vector
+  ticket is drawn only in the fallback path. The `_back` sprites are selected when
+  walking up (player, detailer, attendant, customers) and the cashier stays
+  front-facing.
+- No derived recolours were requested for Car Wash Tycoon in `tools/art/assets.txt`
+  (`_back` variants are separately generated, not hue-shifted); nothing failed or
+  was skipped.
+- Verified: `smoke_carwash_game.tscn` OK (17 asset existence/load checks, missing
+  asset + `use_art=false` fallback, facing/walk, camera edge visibility), and
+  `test_carwash_generator.gd` 699 checks OK. Preview QA checked the sprites in
+  the lot, booth/cashier, customers and purchase pads with overlays preserved.
 
 ## Carpentry Tycoon sprite kit (generated and committed, vector fallback live)
 

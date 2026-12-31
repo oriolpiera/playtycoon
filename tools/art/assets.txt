@@ -74,7 +74,7 @@ guest_b_back | 512 | a cute chubby hotel guest seen from behind in three-quarter
 guest_c | 512 | a cute chubby hotel guest wearing a bright green shirt and grey hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
 guest_c_back | 512 | a cute chubby hotel guest seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
 
-# Car Wash Tycoon asset batch (wired behind carwash_art.gd; vector fallback until generated)
+# Car Wash Tycoon asset batch (17/17 generated into games/carwash/assets/; vector fallback when use_art is off or a sprite is missing)
 # Characters default to front-facing; *_back sprites are shown when walking up.
 carwash_car | 512 | a cute compact cartoon car side profile facing left with glossy colorful paint and big friendly headlights, no driver, cute chunky game vehicle
 carwash_player | 512 | a cheerful car wash worker wearing blue overalls and a red cap, facing the camera in three-quarter front view, cute chunky cartoon character standing with arms at sides

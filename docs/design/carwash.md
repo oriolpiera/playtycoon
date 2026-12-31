@@ -72,10 +72,16 @@ speed 430 px/s, joystick radius 110 / deadzone 0.18, tick 100 ms, `STAGE_COUNT =
   loader/cache (`use_art`, `texture`, `clear_cache`, `draw_centered`,
   `draw_bottom_centered`). `carwash_car_view.gd`, `carwash_worker_view.gd`,
   `carwash_customer_view.gd` and `carwash_world_view.gd` (booth, pads) try sprites
-  first and fall back to the existing vector drawing when a texture is missing.
-  Sprite descriptions are listed in `tools/art/assets.txt` (`carwash_*`); the batch is
-  not generated yet, so the game ships with the vector fallback and sprites can drop
-  into `games/carwash/assets/` later.
+  first and fall back to the existing vector drawing when a texture is missing or
+  `use_art` is off. The 17 generated sprites (PNG + `.import`) live in
+  `games/carwash/assets/`: `carwash_car`; `carwash_player`, `carwash_detailer`,
+  `carwash_attendant`, `carwash_cashier` and `_back` variants;
+  `carwash_customer_a/b/c` and `_back` variants; `carwash_booth`; `carwash_pad`.
+  Anchors/display heights: car centered 84 px, crew 130/109/109/87 px
+  bottom-centered at feet, customers 102 px, booth 132 px at its base and pad
+  92 px centered. Wash FX, dirt/foam/spray/sparkles, shadows, pad halo/arrow/labels,
+  stage headers, progress bars and HUD pills stay vector; customer front sprites
+  include the ticket, while the vector ticket is fallback-only.
 - **Facing + walk cycle**: the player, helpers and customers track `facing`
   (`front`/`back`): moving up shows the back, moving down shows the front, horizontal
   movement keeps the current facing; the vector fallback draws a back-of-head view
@@ -138,7 +144,9 @@ solution through the rules to a win at `par_ticks`.
 - `games/carwash/carwash_hud_view.gd`: fixed screen-space money / cars / facility
   pills on `ui_layer`.
 - `games/carwash/carwash_art.gd`: texture loader/cache with `use_art` flag and
-  draw helpers (vector fallback while the `carwash_*` sprite batch is ungenerated).
+  draw helpers; the 17-sprite kit is committed under `games/carwash/assets/` with
+  `.import` sidecars, and the vector pass remains the fallback when `use_art` is
+  off or a sprite is missing.
 - `games/carwash/carwash_car_view.gd` (dirty queue car, foam drops/spray/sparkles
   per stage), `carwash_customer_view.gd` (waiting customer with ticket and facing),
   `carwash_worker_view.gd` (crew, detailer, attendant, cashier variants, facing).
@@ -150,8 +158,9 @@ solution through the rules to a win at `par_ticks`.
   policy, generator determinism/invariants/validator negatives, 360-seed sweep
   and 50-date daily sweep (699 checks). Locked seed: `carwash` 2026-12-28 ->
   `270473913`.
-- `tests/smoke_carwash_game.tscn`: daily load + joystick, camera follow + worker
-  visibility at playfield edges, reserved bay slots, facing/walk animation,
+- `tests/smoke_carwash_game.tscn`: sprite asset existence/load checks and missing
+  asset / `use_art=false` vector fallback, daily load + joystick, camera follow +
+  worker visibility at playfield edges, reserved bay slots, facing/walk animation,
   car arrival and queue, multi-stage wash workflow and payment, bays/equipment
   pads, detailer / attendant / cashier helpers, win + screen-space confetti +
   daily save, practice + menu.
@@ -160,6 +169,6 @@ solution through the rules to a win at `par_ticks`.
 
 Car customization, wash packages/tips per car, interior cleaning stages, soap or
 water consumables, multiple washes per bay queue line, dynamic map expansion,
-new audio infrastructure (placeholder SFX reused); AI bitmap art is wired
-behind `carwash_art.gd` with the vector 2.5D drawing kept as fallback until the
-`carwash_*` sprite batch is generated from `tools/art/assets.txt`.
+new audio infrastructure (placeholder SFX reused); the AI bitmap sprite kit is
+generated and wired behind `carwash_art.gd` (set `CarwashArt.use_art = false` to
+force the vector 2.5D drawing fallback).
