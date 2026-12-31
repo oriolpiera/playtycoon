@@ -479,7 +479,16 @@ func _draw_proof_rack() -> void:
 	Style.gradient_round_rect(self, Rect2(rack.position + Vector2(0.0, 8.0), rack.size), 22.0, Color(0.18, 0.10, 0.04, 0.22), Color(0.18, 0.10, 0.04, 0.12), 8)
 	var rack_art := Art.texture("bakery_proof_rack")
 	if rack_art != null:
-		draw_texture_rect(rack_art, rack, false)
+		# The generated rack art is a tall single shelf; place one undistorted
+		# shelf behind each tray slot instead of stretching it over the grid.
+		var aspect := float(rack_art.get_width()) / float(rack_art.get_height())
+		var tile_h := PROOF_STEP.y + 12.0
+		var tile_w := tile_h * aspect
+		for r in rows:
+			var row_bottom := top + float(r + 1) * PROOF_STEP.y + 10.0
+			for c in PROOF_COLS:
+				var tile_cx := left + 56.0 + float(c) * PROOF_STEP.x
+				Art.draw_bottom_centered(self, rack_art, Vector2(tile_cx, row_bottom), tile_h)
 		Style.outline_round_rect(self, rack, 22.0, outline, 5.0, 8)
 	else:
 		Style.gradient_round_rect(self, rack, 22.0, Color("#b9804c"), Color("#8a5a30"), 8)
@@ -539,7 +548,16 @@ func _draw_counter() -> void:
 	if counter_art != null:
 		Art.draw_bottom_centered(self, counter_art, Vector2(cx, 1384.0), 260.0)
 		if cashier_hired:
-			_draw_cashier(cx)
+			_draw_cashier(cx, 1338.0)
+			# Redraw the lower counter front over the cashier so the sprite
+			# reads as standing behind the display case, not floating on top.
+			var cut := int(counter_art.get_height() * 0.66)
+			var dest_w := 260.0 * float(counter_art.get_width()) / float(counter_art.get_height())
+			var cut_h := 260.0 * float(counter_art.get_height() - cut) / float(counter_art.get_height())
+			draw_texture_rect_region(
+				counter_art,
+				Rect2(cx - dest_w * 0.5, 1384.0 - cut_h, dest_w, cut_h),
+				Rect2(0.0, float(cut), float(counter_art.get_width()), float(counter_art.get_height() - cut)))
 		return
 	# Back posts.
 	for px in [cx - 122.0, cx + 106.0]:
@@ -583,10 +601,10 @@ func _draw_counter() -> void:
 		draw_line(Vector2(lx, 1334.0), Vector2(lx, 1376.0), Color(0.42, 0.24, 0.10, 0.42), 4.0, true)
 
 
-func _draw_cashier(cx: float) -> void:
+func _draw_cashier(cx: float, art_anchor_y: float = 1312.0) -> void:
 	var cashier_art := Art.texture("bakery_cashier")
 	if cashier_art != null:
-		Art.draw_bottom_centered(self, cashier_art, Vector2(cx, 1312.0), 130.0)
+		Art.draw_bottom_centered(self, cashier_art, Vector2(cx, art_anchor_y), 130.0)
 		return
 	var outline := Style.OUTLINE_DEEP
 	var hc := Vector2(cx, 1264.0)
