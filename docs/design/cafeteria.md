@@ -66,10 +66,13 @@ ticks, player serve every 4 ticks, first dine-in guest after 18 ticks then every
 - **Fixed HUD pills**: money / grounds / cafe pills live in `cafeteria_hud_view.gd` on
   the UI canvas layer, separate from the scrolling world view.
 - **AI sprite kit + vector fallback**: `cafeteria_art.gd` is the texture loader/cache
-  with a `use_art` flag and centered/bottom-centered draw helpers. World, machine, cup,
-  worker and customer views try sprites first and keep their full vector drawing
-  fallback. The cafeteria asset prompts are listed in `tools/art/assets.txt`; no PNGs
-  are checked in yet, so the vector pass is active.
+  with a `use_art` flag and centered/bottom-centered draw helpers. All 25 generated
+  FLUX.2 + BiRefNet sprites are committed under `games/cafeteria/assets/` with `.import`
+  sidecars; world, machine, cup, worker, customer and cashier views try sprites first
+  and keep their full vector drawing fallback (`CafeteriaArt.use_art = false` forces it).
+  Sprites sit on the existing anchors; ground shadows, demand bubbles, held cups, the
+  low-grounds badge, grounds heap, reserved bay/table footprints, purchase pads and
+  fixed HUD labels stay vector overlays.
 - **Directional facing + procedural walk**: moving up shows the back sprite, moving down
   shows the front, horizontal movement keeps the current facing. The player, all three
   helpers, eating/queue customers and leavers use a procedural stride bob, sway, rock and
@@ -138,6 +141,5 @@ dine-in tables and tips on top.
 ## 4. Out of scope (v1)
 
 Multiple drink/food recipes, bought ingredients, order types beyond coffee, burnt coffee,
-tips based on speed, takeaway pickup at tables mixing with queue, new audio infrastructure
-(placeholder SFX reused), and generated cafeteria bitmap art (the loader, prompts and
-vector fallback are in place; sprites can drop in later).
+tips based on speed, takeaway pickup at tables mixing with queue, and new audio
+infrastructure (placeholder SFX reused).

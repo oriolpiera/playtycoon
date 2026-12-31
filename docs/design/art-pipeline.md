@@ -1,18 +1,12 @@
-# Tycoon art pipeline (Farm Tycoon + Car Wash Tycoon)
+# Tycoon art pipeline (all tycoon games)
 
-Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
-klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
-phase 1 vector pass kept as fallback). Pizza Tycoon also ships its generated
-20-sprite kit in `games/pizzeria/assets/`. Bakery Tycoon ships its generated
-23-sprite kit in `games/bakery/assets/`, wired behind `bakery_art.gd` with the
-vector fallback kept live. Hotel Tycoon ships its generated
-18-sprite kit in `games/hotel/assets/`, wired behind `hotel_art.gd` with the
-vector fallback kept live. Car Wash Tycoon ships its generated 17-sprite kit in
-`games/carwash/assets/`, wired behind `carwash_art.gd` with the vector fallback
-kept. Other tycoon games have the matching loader, sprite hooks and asset list
-wired with the vector fallback live; their sprites drop into
-`games/<game>/assets/` when generated. Local FLUX pipeline runs on this laptop's
-CPU, see "Local FLUX pipeline" below.
+Status: **phase 2 delivered** across the tycoon lineup: Farm, Pizza, Cafeteria,
+Hotel, Car Wash, Bakery, Supermarket, Carpentry, Laundry and Gas Station Tycoon
+each ship their generated AI sprite kit from local FLUX.2 klein 4B + BiRefNet
+(committed under `games/<game>/assets/` with Godot `.import` sidecars) wired
+behind that game's `*_art.gd` loader. The 2.5D vector pass is kept as fallback
+when a texture is missing or `*_art.gd`'s `use_art` is false. Local FLUX pipeline
+runs on this laptop's CPU, see "Local FLUX pipeline" below.
 
 Goal: bring the farm prototype close to the look of casual mobile farm ads
 (3/4 isometric, lush, warm light, soft baked shadows, chunky readable characters,
@@ -311,25 +305,59 @@ Next candidates (phase 2): richer characters (shaded hats/clothes, carry props),
 pad icons, HUD restyle, then replace vector views with AI sprite kit or an isometric
 asset pack if/when available.
 
-## Cafeteria Tycoon sprite kit (loader wired, vector fallback active)
+## Cafeteria Tycoon sprite kit (generated and committed)
 
-`games/cafeteria/cafeteria_art.gd` mirrors `farm_art.gd` (texture cache,
-`use_art` flag, `draw_centered` / `draw_bottom_centered`) and points at
-`res://games/cafeteria/assets/`. The event prompts are recorded in
-`tools/art/assets.txt` under the Cafeteria section (25 sprites: espresso
-machine, cup, barista/picker/barista-helper/cleaner front+back, three
-customer variants front+back, cashier, counter, cafe facade and bay, grinder
-table, pass board, ripe/growing coffee plots and planter).
+Status: **generated and integrated**. All 25 sprites were generated with the local
+FLUX.2 klein 4B + BiRefNet pipeline (seed 42; 22 at 512 px, `counter` and `cafe_bay`
+at 768 px, `cafe_facade` at 1024 px), auto-cropped with the 16 px margin and copied
+into `games/cafeteria/assets/` with Godot `.import` sidecars. Every cutout is RGBA
+with alpha 0 at all four corners, 32.9-59.1% transparent pixels and 0.0-7.5% opaque
+near-white residue. No derived recolours are needed: the picker (green), barista
+helper (orange) and cleaner (blue) front/back sprites are prompted variants. The
+first `pass_board` cutout included a decorative cup on the mat, so the prompt now
+asks for an empty tray and the asset was regenerated (452x384).
 
-The local FLUX.2 klein pipeline in `~/src/ComfyUI` is available on this
-machine, but a ~25 sprite batch at ~7 min/asset on CPU is ~3 hours, so the
-sprites were not generated for this change. The full vector pass remains the
-active rendering path and every view checks its sprite first, so PNGs can be
-generated and copied into `games/cafeteria/assets/` later without touching
-gameplay code. Expected keys and display heights are listed in
-`CafeteriaArt.TARGET_HEIGHT`; anchors are bottom-center for characters,
-buildings, counter, grinder, pass boards and coffee crops, centered for cup
-and planter. Reserved bay/table footprints and the fixed HUD pills stay vector.
+`games/cafeteria/cafeteria_art.gd` mirrors `farm_art.gd` (texture cache, `use_art`
+flag, `draw_centered` / `draw_bottom_centered`) and reads
+`res://games/cafeteria/assets/<name>.png`; set `CafeteriaArt.use_art = false` to
+force the vector pass. Anchors are bottom-center for characters, buildings, counter,
+grinder, pass boards and coffee crops, centered for cup and planter. The generated
+`cafe_bay` is nearly square, so the world view fits it to the 100 px bay footprint
+width (~124 px tall) and anchors bays against the facade instead of using the tall
+vector bay height.
+
+| Asset | Gen | Cropped PNG | Display | Anchor / notes |
+|---|---:|---:|---:|---|
+| `espresso_machine` | 512 | 339x444 | 91.8 | bottom-center; low-grounds badge stays vector |
+| `cup` | 512 | 390x357 | 46 | centered on the pass board |
+| `barista_front` / `_back` | 512 | 238x457 / 217x456 | 130 | feet; player, red apron + toque |
+| `picker_front` / `_back` | 512 | 291x444 / 251x422 | 110 | feet; green helper |
+| `barista_helper_front` / `_back` | 512 | 288x445 / 253x424 | 110 | feet; orange helper |
+| `cleaner_front` / `_back` | 512 | 290x453 / 252x440 | 110 | feet; blue helper |
+| `customer_a` / `_back` | 512 | 269x449 / 254x435 | 102 | feet; demand bubble + held cup stay vector |
+| `customer_b` / `_back` | 512 | 297x452 / 257x443 | 102 | feet; demand bubble + held cup stay vector |
+| `customer_c` / `_back` | 512 | 293x439 / 255x416 | 102 | feet; demand bubble + held cup stay vector |
+| `cashier` | 512 | 344x479 | 150 | bottom-center behind the counter sprite |
+| `counter` | 768 | 518x659 | 292 | bottom-center; cashier layered on top when hired |
+| `cafe_facade` | 1024 | 703x911 | 302 | bottom-center |
+| `cafe_bay` | 768 | 539x668 | ~124 | width-fitted to 100 px bay footprint |
+| `grinder_table` | 512 | 431x472 | 180 | bottom-center; grounds heap drawn on top |
+| `pass_board` | 512 | 452x384 | 72 | centered; prompt refined to an empty board |
+| `coffee_ripe` | 512 | 436x413 | 104 | bottom-center |
+| `coffee_grow` | 512 | 409x372 | 92 * growth | bottom-center |
+| `planter` | 512 | 363x409 | 96 * scale | centered/offset decor |
+
+Vector keeps: playfield/checker floor, paths and decor, chalkboard/crate/sack/pots,
+reserved bay/table footprints, purchase pads (arrow/label/glow), ground shadows,
+grinder grounds heap, customer demand bubble and held cup, machine low-grounds badge,
+world labels, floating feedback text and fixed HUD pills. Directional facing and the
+procedural walk cycle follow the farm rules (up shows back, down shows front,
+horizontal keeps facing).
+
+Verified: `tests/test_cafeteria_generator.gd` 729 checks OK;
+`tests/smoke_cafeteria_game.tscn` OK with 25/25 sprites present and with
+`Art.use_art = false` forcing the vector fallback; visual previews captured for the
+storefront/bays, counter/cashier/queue/helpers, tables and helper variants.
 
 ## Hotel Tycoon sprite kit (generated and wired)
 

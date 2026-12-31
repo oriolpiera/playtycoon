@@ -266,8 +266,26 @@ func _test_reserved_slots_and_art() -> void:
 	check(g.world_view.reserved_bay_count() == 0, "no bay footprints left when maxed")
 	check(g.world_view.reserved_table_count() == 0, "no table footprints left when maxed")
 	check(Art.use_art, "art kit defaults to sprite mode")
+	Art.clear_cache()
+	var keys: Array = Art.TARGET_HEIGHT.keys()
+	check(keys.size() == 25, "art kit declares 25 cafeteria sprites")
+	var present := 0
+	for key_v in keys:
+		var key := str(key_v)
+		if ResourceLoader.exists(Art.DIR + key + ".png"):
+			present += 1
+			var tex: Texture2D = Art.texture(key)
+			check(tex != null, "sprite loads when present: %s" % key)
+			if tex != null:
+				check(tex.get_width() > 0 and tex.get_height() > 0, "sprite has pixels: %s" % key)
+		else:
+			check(Art.texture(key) == null, "missing sprite returns null: %s" % key)
+	print("  cafeteria sprite assets present: %d/%d" % [present, keys.size()])
+	check(present == keys.size(), "all cafeteria sprites are present")
+	check(Art.texture("not_a_real_cafeteria_sprite") == null, "unknown sprite falls back to vector")
 	Art.use_art = false
-	check(Art.texture("cup") == null, "use_art=false forces the vector fallback")
+	for key_v in keys:
+		check(Art.texture(str(key_v)) == null, "use_art=false forces vector fallback: %s" % str(key_v))
 	Art.use_art = true
 	Art.clear_cache()
 	g.queue_free()
