@@ -154,6 +154,10 @@ func _draw() -> void:
 
 
 func _draw_carry(center: Vector2, r: float, kind: String, line: float) -> void:
+	var carry_art := Art.texture("laundry_bundle_" + kind)
+	if carry_art != null:
+		Art.draw_bottom_centered(self, carry_art, center + Vector2(0.0, r * 0.62), r * 1.6)
+		return
 	if kind == "dirty":
 		var sack := Rect2(center.x - r * 0.55, center.y - r * 0.35, r * 1.1, r * 0.95)
 		Style.gradient_round_rect(self, sack.grow(line * 0.6), r * 0.3, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
