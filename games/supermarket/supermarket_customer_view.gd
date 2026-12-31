@@ -16,6 +16,7 @@ var skin := Color("#ffe2c4")
 var art_key := "supermarket_customer_a"
 var facing := "front"  # "front" walking down/idle, "back" walking up
 var last_drawn_facing := ""
+var last_drawn_sprite := ""
 var has_item := false
 var waiting := false
 
@@ -51,15 +52,20 @@ func set_has_item(value: bool) -> void:
 
 func _draw() -> void:
 	last_drawn_facing = facing
+	last_drawn_sprite = ""
 	var line := 3.0
 	# Shadow under the feet.
 	Style.fill_ellipse(self, Vector2(0.0, 38.0), Vector2(23.0, 7.0), Color(0.02, 0.02, 0.10, 0.26))
 	var art: Texture2D = null
+	var sprite_key := art_key
 	if facing == "back":
 		art = Art.texture(art_key + "_back")
+		if art != null:
+			sprite_key = art_key + "_back"
 	if art == null:
 		art = Art.texture(art_key)
 	if art != null:
+		last_drawn_sprite = sprite_key
 		Art.draw_bottom_centered(self, art, Vector2(0.0, 38.0), 102.0)
 		if has_item:
 			_draw_item_basket()

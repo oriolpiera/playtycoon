@@ -250,17 +250,43 @@ func _test_art_assets_and_fallback() -> void:
 	customer.queue_redraw()
 	await get_tree().process_frame
 	check(customer.last_drawn_facing == "back", "vector fallback still tracks facing")
+	check(world.last_drawn_art.is_empty(), "vector fallback draws no world sprites")
+	check(worker.last_drawn_sprite == "" and stocker.last_drawn_sprite == "" and customer.last_drawn_sprite == "",
+		"vector fallback draws characters without sprites")
 
-	# Sprite pass draws the same views with directional facing intact.
+	# Sprite pass redraws the same views and uses the actual sprite textures.
 	Art.use_art = true
 	Art.clear_cache()
 	worker.set_facing("back")
-	worker.queue_redraw()
 	customer.set_facing("front")
+	world.queue_redraw()
+	worker.queue_redraw()
+	stocker.queue_redraw()
 	customer.queue_redraw()
 	await get_tree().process_frame
+	for key in [
+		"supermarket_storefront", "supermarket_bay", "supermarket_warehouse",
+		"supermarket_checkout", "supermarket_cashier", "supermarket_pad",
+	]:
+		check(world.last_drawn_art.has(key), "sprite pass draws %s" % key)
+	check(world.last_drawn_art.size() == 6, "sprite pass draws only the six world sprites")
 	check(worker.last_drawn_facing == "back" and customer.last_drawn_facing == "front",
 		"sprite pass tracks directional facing")
+	check(worker.last_drawn_sprite == "supermarket_manager",
+		"player back draws the manager back sprite")
+	check(stocker.last_drawn_sprite == "supermarket_manager_front_stocker",
+		"stocker front draws the recoloured front sprite")
+	check(customer.last_drawn_sprite == "supermarket_customer_a",
+		"customer front draws the shopper front sprite")
+	stocker.set_facing("back")
+	customer.set_facing("back")
+	stocker.queue_redraw()
+	customer.queue_redraw()
+	await get_tree().process_frame
+	check(stocker.last_drawn_sprite == "supermarket_manager_stocker",
+		"stocker back draws the recoloured back sprite")
+	check(customer.last_drawn_sprite == "supermarket_customer_a_back",
+		"customer back draws the shopper back sprite")
 	world.queue_free()
 	worker.queue_free()
 	stocker.queue_free()
