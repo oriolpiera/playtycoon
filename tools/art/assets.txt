@@ -156,8 +156,9 @@ carpentry_customer_b_back | 512 | a cute chubby village customer seen from behin
 carpentry_customer_c_back | 512 | a cute chubby village customer seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
 carpentry_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
 
-# Laundry Tycoon asset batch (vector fallback stays active until generated and
-# copied into games/laundry/assets/; loader: games/laundry/laundry_art.gd)
+# Laundry Tycoon asset batch (24 base sprites generated and committed in
+# games/laundry/assets/; vector fallback stays active when a sprite is missing;
+# loader: games/laundry/laundry_art.gd)
 laundry_worker | 512 | a friendly young laundromat worker wearing a teal apron and cap, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
 laundry_worker_front | 512 | a friendly young laundromat worker wearing a teal apron and cap, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides
 laundry_customer_a | 512 | a cute chubby neighborhood customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
@@ -182,8 +183,9 @@ laundry_bundle_dirty | 512 | a tied dark purple laundry sack with a yellow draws
 laundry_bundle_wet | 512 | a dripping blue wet laundry bundle with water droplets, cute miniature laundromat prop
 laundry_bundle_dry | 512 | a fluffy cream dry laundry bundle with soft folds, cute miniature laundromat prop
 laundry_bundle_folded | 512 | a neat stack of folded white and light blue laundry tied with a golden ribbon, cute miniature laundromat prop
-# Derived worker recolours once generated: laundry_worker_picker / _runner / _folder
-# and laundry_worker_front_picker / _runner / _folder (hue-shifted apron/cap).
+# Derived worker recolours (hue-shifted apron/cap, not generated):
+# laundry_worker_picker / _runner / _folder and
+# laundry_worker_front_picker / _runner / _folder.
 
 # Bakery Tycoon asset batch (name | size | description)
 # Wired through games/bakery/bakery_art.gd with the vector pass as fallback.
