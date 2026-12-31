@@ -85,10 +85,16 @@ and **tanker fuel storage** as the distinct mechanics.
   a `use_art` flag and `draw_centered` / `draw_bottom_centered` helpers.
   `GasstationWorldView` (kiosk, tanker, pump, pad), `GasstationWorkerView`
   (front/back per variant) and `GasstationCarView` try `GasstationArt.texture()`
-  first and keep the vector pass as fallback. The gas station asset prompts are
-  listed in `tools/art/assets.txt` and `docs/design/art-pipeline.md`; PNGs are
-  not generated yet (`games/gasstation/assets/`), so the vector fallback is
-  active.
+  first and keep the vector pass as fallback. All 11 generated RGBA sprites
+  (seed 42, local FLUX.2 klein + BiRefNet) are committed in
+  `games/gasstation/assets/` with `.import` sidecars: kiosk 160 px, tanker
+  150 px, pump 180 px, pad 92 px centered, player 130 px, attendant 110 px,
+  cashier 88 px, supplier 92 px, car 110 px. `GasstationArt.TARGET_HEIGHT`
+  covers every key; set `GasstationArt.use_art = false` to force the vector
+  pass. Overlays stay vector above the sprites (pump number/progress/beacon,
+  pad arrow/glow/label, kiosk hire lamp, tanker gauge/lamp, car gauge and PAY
+  bubble, world labels, HUD pills). No derived recolours are needed.
+  Sizes and notes are listed in `docs/design/art-pipeline.md`.
 - **Facing + walk animation**: people carry a `facing` state (`"front"` /
   `"back"`): moving up shows the back, moving down shows the front, and
   horizontal movement keeps the current facing. The player and walking helpers
@@ -144,7 +150,8 @@ the next pump is unavailable/unaffordable). `pump_cost(base, n)` uses
 - `games/gasstation/gasstation_hud_view.gd`: fixed screen-space stat pills on
   the UI layer.
 - `games/gasstation/gasstation_art.gd`: sprite loader/cache with `use_art` flag
-  and draw helpers; `games/gasstation/assets/` is the drop-in sprite directory.
+  and draw helpers; `games/gasstation/assets/` holds the 11 committed sprite
+  PNGs + `.import` files.
 - `games/gasstation/gasstation_car_view.gd`: side-profile car with fuel gauge
   and PAY bubble; `gasstation_worker_view.gd`: player/attendant/cashier/supplier
   variants with front/back facing and vector fallback.
@@ -155,11 +162,11 @@ the next pump is unavailable/unaffordable). `pump_cost(base, n)` uses
   (746 checks, 360-seed sweep, 50-date daily sweep). Locked seed: `gasstation`
   2026-12-28 -> `1250668205`.
 - `tests/smoke_gasstation_game.tscn`: daily load/joystick, camera follow and
-  edge visibility, facing/walk animation and sprite fallback, car arrival,
-  queue, pump loading/filling progress, PAY and pump/kiosk payment, tanker
-  refuel, PUMP/CANOPY pads and expansion (incl. reserved pump slots),
-  attendant/cashier/supplier helpers, win + screen-space confetti + daily save,
-  practice + menu.
+  edge visibility, facing/walk animation, asset-aware sprite kit checks and
+  vector fallback, car arrival, queue, pump loading/filling progress, PAY and
+  pump/kiosk payment, tanker refuel, PUMP/CANOPY pads and expansion (incl.
+  reserved pump slots), attendant/cashier/supplier helpers, win + screen-space
+  confetti + daily save, practice + menu.
 
 ## 4. Out of scope (v1)
 

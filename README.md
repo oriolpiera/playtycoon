@@ -215,6 +215,9 @@ Drive the station attendant with the **virtual joystick**:
   a bonus and `SUPPLIER` restocks the tanker automatically.
 
 Economy/level generation comes from `GasstationGenerator` (`data/gasstation/difficulty.json`).
+The 11-asset AI sprite kit (kiosk, tanker, pump, pad, crew front/back, car) lives in
+`games/gasstation/assets/` and is wired behind `gasstation_art.gd` with the vector pass
+kept as fallback (`GasstationArt.use_art = false` forces vector).
 See `docs/design/gasstation.md`.
 
 ## Run
@@ -295,7 +298,8 @@ games/carpentry/      carpentry_world_view.gd, carpentry_game.gd, carpentry_plot
 games/laundry/        laundry_world_view.gd, laundry_game.gd, laundry_bundle_view.gd,
                       laundry_worker_view.gd, laundry_customer_view.gd, level economy: laundry_* modules
 games/gasstation/     gasstation_world_view.gd, gasstation_game.gd, gasstation_car_view.gd,
-                      gasstation_worker_view.gd, level economy: gasstation_* modules
+                      gasstation_worker_view.gd, gasstation_art.gd,
+                      assets/ (11 sprite PNGs + .import), level economy: gasstation_* modules
 data/farm/            difficulty.json (6 levels; daily default 4, practice default 3)
 data/pizzeria/        difficulty.json (6 levels; daily default 4, practice default 3)
 data/cafeteria/       difficulty.json (6 levels; daily default 4, practice default 3)
