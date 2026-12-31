@@ -64,7 +64,8 @@ func _draw() -> void:
 		if has_pizza:
 			_draw_held_pizza()
 		if waiting and not has_pizza:
-			_draw_demand_bubble(Vector2(2.0, -80.0))
+			# Clear the 102 px sprite head with the same bubble offset as bakery.
+			_draw_demand_bubble(Vector2(2.0, -94.0))
 		return
 	# Legs.
 	for lx in [-11.0, 3.0]:
