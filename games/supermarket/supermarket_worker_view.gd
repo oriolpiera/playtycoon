@@ -13,6 +13,7 @@ var size := 118.0
 var variant := 0
 var facing := "front"  # "front" walking down/idle, "back" walking up
 var last_drawn_facing := ""
+var last_drawn_sprite := ""
 
 
 func set_facing(value: String) -> void:
@@ -71,9 +72,12 @@ func visual_local_rect() -> Rect2:
 
 func _draw() -> void:
 	last_drawn_facing = facing
+	last_drawn_sprite = ""
 	var s := size
-	var art := Art.texture(_art_key())
+	var art_key := _art_key()
+	var art := Art.texture(art_key)
 	if art != null:
+		last_drawn_sprite = art_key
 		Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
 		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14)
 		return

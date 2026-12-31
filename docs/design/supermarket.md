@@ -87,11 +87,15 @@ serving the queue pays revenue.
   turn back toward the shelves when walking up an aisle and face front when walking
   down to the checkout; idle/arrival poses reset rotation and scale.
 - **Art loader and fallback**: `supermarket_art.gd` is the sprite loader/cache with a
-  `use_art` flag and shared centered / bottom-centered draw helpers. World props
+  `use_art` flag and shared centered / bottom-centered draw helpers. The committed
+  isometric sprite kit lives in `games/supermarket/assets/` (14 generated PNGs plus
+  2 hue-shifted stocker recolours, with `.import` sidecars and a README). World props
   (storefront, expansion bay, warehouse, checkout, cashier, pads), the manager and
   stocker, and shoppers all try sprites first and fall back to the 2.5D vector pass
-  when a texture is missing; the sprite descriptions are in `tools/art/assets.txt`
-  and the asset list is documented in `art-pipeline.md`.
+  when a texture is missing or `SupermarketArt.use_art = false`; the sprite
+  descriptions are in `tools/art/assets.txt` and the asset list is documented in
+  `art-pipeline.md`. The cashier sprite is anchored at the desk top so its head and
+  shoulders show above the checkout register while overlays stay vector on top.
 - **Win confetti**: `Juice.confetti` plays on a fixed screen-space layer above the
   viewport, not inside the scrolling world.
 - **Daily badge stats** saved on daily win: `time_ms`, `goal_coins`, `market_level`,

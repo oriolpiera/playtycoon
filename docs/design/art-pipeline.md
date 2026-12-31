@@ -567,20 +567,42 @@ To enable the sprite pass once assets exist, copy the generated PNGs (and
 Godot `.import` files) into `games/bakery/assets/`; no code change is needed.
 Set `BakeryArt.use_art = false` to force the vector pass.
 
-## Supermarket sprite kit (wired, assets pending)
+## Supermarket Tycoon sprite kit (generated and committed)
 
-The supermarket views are already wired to the same hybrid swap: `supermarket_art.gd`
-exposes `use_art`, a texture cache and `draw_centered` / `draw_bottom_centered`
-helpers, and every sprite swap has a working vector fallback. The 14 prompts are
-appended to `tools/art/assets.txt` (each line uses the `supermarket_` prefix so a
-shared batch output cannot collide with the farm files). Sprites have not been
-generated into `games/supermarket/assets/` yet; run the existing pipeline with the
-supermarket lines selected when a CPU batch slot is available:
+Status: **sprite kit generated and integrated** with the local FLUX.2 klein 4B
++ BiRefNet pipeline (seed 42, shared ComfyUI server), committed under
+`games/supermarket/assets/` with Godot `.import` sidecars. The 14 prompts in
+`tools/art/assets.txt` (Supermarket section) produced 14 generated sprites plus
+2 PIL hue-shifted stocker recolours (`supermarket_manager_stocker` /
+`supermarket_manager_front_stocker`, blue apron/cap from the manager sprites):
+16 RGBA PNGs total. All cutouts are auto-cropped with the standard 16 px margin,
+have corner alpha 0 and 33.5-50.4% transparent pixels; no generation failed.
 
-```bash
-~/src/ComfyUI/.venv/bin/python tools/art/generate_assets.py \
-  --list tools/art/assets.txt --launch --seed 42
-```
+Generated sprites (generation size in parentheses; final cropped size):
+
+| Asset | Cropped size | Transparent | Notes |
+|---|---:|---:|---|
+| `supermarket_storefront` (1024) | 725x927 | 33.8% | main market facade, display height 290 |
+| `supermarket_bay` (768) | 561x640 | 33.5% | expansion bay, display height 205 |
+| `supermarket_warehouse` (768) | 630x598 | 46.4% | pallet + boxes, display height 170 |
+| `supermarket_checkout` (768) | 555x629 | 41.1% | checkout counter, display height 210 |
+| `supermarket_cashier` (512) | 366x493 | 50.4% | cashier bust, display height 150 |
+| `supermarket_pad` (512) | 493x365 | 45.8% | purchase pad base, display height 92 |
+| `supermarket_manager` (512) | 234x454 | 47.8% | player back view |
+| `supermarket_manager_front` (512) | 256x459 | 46.5% | player front view |
+| `supermarket_customer_a` (512) | 273x448 | 49.1% | shopper variant A front |
+| `supermarket_customer_b` (512) | 294x451 | 47.2% | shopper variant B front |
+| `supermarket_customer_c` (512) | 294x439 | 49.3% | shopper variant C front |
+| `supermarket_customer_a_back` (512) | 256x434 | 48.4% | shopper variant A back |
+| `supermarket_customer_b_back` (512) | 257x443 | 44.9% | shopper variant B back |
+| `supermarket_customer_c_back` (512) | 255x426 | 47.1% | shopper variant C back |
+
+Derived recolours (not generated; PIL hue-shift of the manager sprites keeping
+skin, hair, shirt and alpha untouched): `supermarket_manager_stocker` (234x454)
+and `supermarket_manager_front_stocker` (256x459).
+
+Display anchors and wiring (`supermarket_art.gd` `TARGET_HEIGHT`, every view
+falls back to vector when `use_art` is off or a texture is missing):
 
 | Asset | Display height | Anchor | Wired into |
 |---|---:|---|---|
@@ -588,14 +610,23 @@ supermarket lines selected when a CPU batch slot is available:
 | `supermarket_bay` | 205 | bottom-center at bay footprint | each built expansion bay |
 | `supermarket_warehouse` | 170 | bottom-center at pallet | warehouse boxes |
 | `supermarket_checkout` | 210 | bottom-center under desk | checkout counter |
-| `supermarket_cashier` | 150 | bottom-center behind desk | hired cashier |
-| `supermarket_pad` | 92 | centered, arrow/label stay vector | purchase pads |
-| `supermarket_manager` / `_front` | 130 | bottom-center at feet | player back/front |
-| `supermarket_manager_stocker` / `_front_stocker` | 130 | bottom-center at feet | hue-shifted derived recolors for the stocker |
+| `supermarket_cashier` | 150 | bottom-center at desk top (`desk.position.y + 1`) | hired cashier peeking above the register (generated bust includes a small counter block, so the old `desk.position.y + 46` anchor was fully hidden behind the checkout sprite) |
+| `supermarket_pad` | 92 | centered at pad center + 4 px | purchase pads (vector arrow/label/glow stay on top) |
+| `supermarket_manager` / `_front` | 130 | bottom-center at feet (`s * 0.46`) | player back/front |
+| `supermarket_manager_stocker` / `_front_stocker` | 130 | bottom-center at feet | hue-shifted derived recolours for the stocker |
 | `supermarket_customer_a/b/c` / `_back` | 100 | bottom-center at feet | shoppers, queue and leavers |
 
-Vector keeps: shop floor checker tiles and decor, shelf frames with visible product
-stock, queue lane markers, pad arrows/labels/glow, customer basket and waiting bubble,
-HUD pills, floating feedback text and the world labels. Directional facing and the
-procedural walk cycle follow the farm rules (up shows back, down shows front,
-horizontal keeps facing; rotation/squash reset on arrival).
+Directional facing and walk cycle still follow the farm rules (up shows back,
+down shows front, horizontal keeps facing, rotation/squash reset on arrival);
+the customer view falls back to the front sprite if a `_back` texture is
+missing. Vector keeps remain: shop floor checker tiles and decor, shelf frames
+with visible product stock, queue lane markers, pad arrows/labels/glow, customer
+basket and waiting bubble, HUD pills, floating feedback text and the world
+labels (all drawn on higher layers than the sprites).
+
+Verified: `tests/smoke_supermarket_game.tscn` OK including asset-presence and
+vector-fallback assertions (all 16 sprites load, `use_art = false` renders the
+vector pass and keeps facing), `tests/test_supermarket_generator.gd` 728 checks
+OK, and staged visual previews of initial, expanded (market level 2), checkout
+with hired cashier and NPC/bubble states. `SupermarketArt.use_art = false`
+forces the vector pass.

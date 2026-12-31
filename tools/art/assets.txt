@@ -215,8 +215,12 @@ bakery_customer_c_back | 512 | a cute chubby village customer seen from behind i
 bakery_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
 
 # Supermarket Tycoon asset batch (name | size | description)
-# Wired behind games/supermarket/supermarket_art.gd; vector fallback stays active
-# until the sprites are generated into games/supermarket/assets/.
+# Wired behind games/supermarket/supermarket_art.gd; generated PNGs go in
+# games/supermarket/assets/ with these exact names and the vector pass stays as
+# fallback when a texture is missing.
+# Derived recolours (not generated, hue-shift supermarket_manager.png /
+# supermarket_manager_front.png): supermarket_manager_stocker,
+# supermarket_manager_front_stocker (blue apron/cap for the stocker).
 supermarket_storefront | 1024 | a cute miniature green supermarket storefront with cream trim, a golden shingled pitched roof, a shopping cart sign on the gable, a striped yellow-and-cream awning, glass door and display window, front gable view with no side bays, cute cartoon tycoon game building
 supermarket_bay | 768 | a small green supermarket storefront side bay with cream corner trims, a golden pitched roof band, one glowing square window and a striped awning, cute miniature tycoon game building
 supermarket_warehouse | 768 | a warehouse pallet stacked with cardboard boxes and a blue tote crate on a wooden pallet, cute miniature supermarket stock prop, three-quarter view
