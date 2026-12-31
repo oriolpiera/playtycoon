@@ -95,8 +95,9 @@ carwash_booth | 768 | a small blue toll booth with a yellow striped roof canopy,
 carwash_pad | 512 | a rounded square blue purchase pad base, glossy blue tile slab with a light blue rim, flat isometric platform, cute game prop
 
 # Pizza Tycoon asset batch (name | size | description)
-# Not generated yet: games/pizzeria/pizzeria_art.gd keeps the vector fallback
-# active until these PNGs are dropped into games/pizzeria/assets/.
+# Generated (seed 42) and committed under games/pizzeria/assets/ with .import
+# sidecars; pizzeria_art.gd uses them with the vector pass as fallback.
+# Helper variants (gardener/runner, front+back) are generated directly.
 
 pizzeria_chef | 512 | a friendly pizzaiolo chef wearing a tall white toque, white double-breasted jacket and red apron, seen from the back in three-quarter rear view, cute chunky cartoon character standing with arms at sides
 pizzeria_chef_front | 512 | a friendly pizzaiolo chef wearing a tall white toque, white double-breasted jacket and red apron, facing the camera in three-quarter front view, smiling, cute chunky cartoon character standing with arms at sides

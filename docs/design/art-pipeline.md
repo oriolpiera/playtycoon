@@ -2,12 +2,13 @@
 
 Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
 klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
-phase 1 vector pass kept as fallback) and Hotel Tycoon (18-sprite kit generated
-with the same pipeline, committed in `games/hotel/assets/` and wired behind
-`hotel_art.gd` with the vector fallback kept live). Other tycoon games have the
-matching loader, sprite hooks and asset list wired with the vector fallback live;
-their sprites drop into `games/<game>/assets/` when generated. Local FLUX
-pipeline runs on this laptop's CPU, see "Local FLUX pipeline" below.
+phase 1 vector pass kept as fallback). Pizza Tycoon also ships its generated
+20-sprite kit in `games/pizzeria/assets/`. Hotel Tycoon ships its generated
+18-sprite kit in `games/hotel/assets/`, wired behind `hotel_art.gd` with the
+vector fallback kept live. Other tycoon games have the matching loader, sprite
+hooks and asset list wired with the vector fallback live; their sprites drop into
+`games/<game>/assets/` when generated. Local FLUX pipeline runs on this laptop's
+CPU, see "Local FLUX pipeline" below.
 
 Goal: bring the farm prototype close to the look of casual mobile farm ads
 (3/4 isometric, lush, warm light, soft baked shadows, chunky readable characters,
@@ -125,30 +126,58 @@ corners alpha 0; contact sheet at `output_godot/contact_sheet.png`): `chicken`
 | `seller` | 110 px | vendor bust behind the counter |
 | `pad` | 150x90 | blue purchase pad base (arrow/label stay vector) |
 
-## Pizza Tycoon batch (prompts listed, generation pending)
+## Pizza Tycoon batch (AI sprite kit generated and committed)
 
-`games/pizzeria/pizzeria_art.gd` mirrors `farm_art.gd` (the `use_art` flag, texture
-cache and `draw_centered` / `draw_bottom_centered` helpers) and every pizzeria view
-keeps its vector pass as fallback. The 20 prompts are appended to
-`tools/art/assets.txt` with a `pizzeria_` prefix so they do not collide with the farm
-batch in `output_godot/`. They have not been generated yet: the local CPU pipeline
-needs roughly 7 minutes per 1024 px asset, so the full batch is impractical for this
-change. Drop generated PNGs into `games/pizzeria/assets/` (names in
-`games/pizzeria/assets/README.md`) and run Godot once to create `.import` sidecars.
+The 20-asset Pizza Tycoon sprite kit is generated and committed: RGBA PNGs plus
+`.import` sidecars in `games/pizzeria/assets/`, produced with the local FLUX.2
+klein 4B + BiRefNet pipeline at seed 42 from the `pizzeria_` prompts in
+`tools/art/assets.txt`. Nineteen assets were generated at 512 px and
+`pizzeria_counter` at 768 px. All 20 cutouts passed QA: corner alpha 0 on every
+sprite, transparent ratio 34.4% (`pizzeria_counter`) to 59.7%
+(`pizzeria_tomato_grow`), cutout sizes 243x455 to 505x680. The gardener/runner
+helpers were generated directly (front and back prompts), so no derived
+recolours were needed.
 
-| Asset | Size target | Notes |
-|---|---:|---|
-| `pizzeria_chef` / `pizzeria_chef_front` | 130 px | player pizzaiolo, white toque + white jacket + red apron, back/front |
-| `pizzeria_chef_gardener` / `pizzeria_chef_gardener_front` | 110 px | helper variant, green apron, back/front |
-| `pizzeria_chef_runner` / `pizzeria_chef_runner_front` | 110 px | helper variant, orange apron, back/front |
-| `pizzeria_cashier` | 110 px | vendor bust behind the counter |
-| `pizzeria_customer_a/b/c` (+ `_back`) | 102 px | three queue villager variants, front/back |
-| `pizzeria_oven` | 104 px | rounded brick oven with glowing mouth |
-| `pizzeria_pizza` | 46 px | cooked pizza disc |
-| `pizzeria_prep_table` | 160 px | prep table; sauce bowl stays vector |
-| `pizzeria_counter` | 292 px | tricolore counter; cashier stays a separate layer |
-| `pizzeria_tomato_ripe` / `pizzeria_tomato_grow` | 78 px | garden plot crops |
-| `pizzeria_pad` | 92 px | blue purchase pad base (arrow/label stay vector) |
+`games/pizzeria/pizzeria_art.gd` mirrors `farm_art.gd` (the `use_art` flag,
+texture cache and `draw_centered` / `draw_bottom_centered` helpers) and its
+`TARGET_HEIGHT` table documents all 20 stems. Every pizzeria view checks the
+sprite first and keeps its vector pass as fallback; `PizzeriaArt.use_art = false`
+forces the vector look.
+
+| Asset | Gen px | Cutout | Display target | Notes |
+|---|---:|---|---:|---|
+| `pizzeria_chef` / `pizzeria_chef_front` | 512 | 243x455 / 261x456 | 130 px | player pizzaiolo, white toque + white jacket + red apron, back/front |
+| `pizzeria_chef_gardener` / `pizzeria_chef_gardener_front` | 512 | 250x439 / 265x451 | 110 px | helper variant, green apron, back/front |
+| `pizzeria_chef_runner` / `pizzeria_chef_runner_front` | 512 | 253x449 / 274x455 | 110 px | helper variant, orange apron, back/front |
+| `pizzeria_cashier` | 512 | 325x499 | 150 px drawn | vendor bust with small counter, bottom-centered at y=1338 on the counter |
+| `pizzeria_customer_a/b/c` (+ `_back`) | 512 | 269x449 / 297x452 / 293x439 (+ 254x435 / 257x443 / 255x416) | 102 px | three queue villager variants, front/back |
+| `pizzeria_oven` | 512 | 417x440 | 104 px | rounded brick oven with glowing mouth |
+| `pizzeria_pizza` | 512 | 452x366 | 46 px | cooked pizza disc |
+| `pizzeria_prep_table` | 512 | 434x441 | 160 px | prep table; its narrower tabletop keeps the vector sauce bowl rescaled/repositioned |
+| `pizzeria_counter` | 768 | 505x680 | 292 px | tricolore counter; cashier stays a separate layer |
+| `pizzeria_tomato_ripe` / `pizzeria_tomato_grow` | 512 | 344x376 / 408x334 | 78 px | garden plot crops (growing sprite scales with regrow progress) |
+| `pizzeria_pad` | 512 | 493x365 | 92 px | blue purchase pad base (arrow/label stay vector) |
+
+Wiring and kept-vector overlays:
+
+- `pizzeria_world_view.gd`: swaps prep table (+ dynamic sauce bowl), counter,
+  hired cashier, ripe/growing tomato crops and purchase pads. Floor tiles, brick
+  oven wall/kitchen bays, paths, decor, pass boards, plot soil, shadows, pad
+  arrows/labels and station labels stay vector; `world_ui` labels draw above all
+  sprites.
+- `pizzeria_oven_view.gd`: swaps the oven body and keeps the idle/hop tweens and
+  low-sauce badge on top.
+- `pizzeria_pizza_view.gd`: swaps the pass pizza; `pizzeria_worker_view.gd` swaps
+  player/helper front/back sprites; `pizzeria_customer_view.gd` swaps front/back
+  customers and keeps the demand bubble (offset clear of the 102 px sprite) and
+  held pizza box on top.
+- Directional facing and procedural walk cycles are unchanged: moving up shows
+  the back sprite, moving down shows the front, horizontal movement keeps facing.
+
+Verified: `tests/test_pizzeria_generator.gd` 729 checks OK,
+`tests/smoke_pizzeria_game.tscn` OK (includes all 20 sprite/import/loader
+assertions and a `use_art = false` vector-fallback gameplay pass), and visual QA
+previews of start, kitchen, garden, counter/queue, prep table and vector fallback.
 
 ## Gas Station Tycoon sprite kit (wired, vector fallback active)
 
@@ -341,36 +370,53 @@ Cutout sizes (`output_godot/hotel/`):
   (or filter the `carwash_*` lines), then copy the cutouts into
   `games/carwash/assets/` with their `.import` files; no code changes needed.
 
-## Carpentry Tycoon sprite kit (loader wired, asset batch pending)
+## Carpentry Tycoon sprite kit (generated and committed, vector fallback live)
 
-Status: **loader and asset list delivered**, sprites not generated yet. The local
-FLUX.2 + BiRefNet pipeline is available, but the carpentry batch is deferred and
-the vector 2.5D views remain the active fallback.
+Status: **generated and wired**. All 16 base sprites were generated with the
+local FLUX.2 klein 4B + BiRefNet pipeline (seed 42, listed sizes) and committed
+into `games/carpentry/assets/` with Godot `.import` sidecars, plus 6
+hue-shifted helper recolours (22 PNGs total). Every cutout has transparent
+corners (alpha 0), 36-50% transparent pixels and 49-63% opaque pixels. The
+vector 2.5D pass remains as the fallback when a texture is missing and can be
+forced with `CarpentryArt.use_art = false`.
 
 - `games/carpentry/carpentry_art.gd`: texture loader/cache with `use_art` flag,
-  `texture`, `clear_cache`, `draw_centered`, `draw_bottom_centered`; reads
-  `res://games/carpentry/assets/<name>.png`. Set `use_art = false` on the
-  preloaded art script to force the vector pass.
-- `tools/art/assets.txt`: carpentry section lists 16 base sprites with the same
-  `name | size | description` format. Names are prefixed `carpentry_` to avoid
-  clobbering farm outputs in `output_godot/`. Copy generated cutouts into
-  `games/carpentry/assets/` with the same file stems.
-- Pending assets: `carpentry_timber_ripe`, `carpentry_timber_grow`,
-  `carpentry_workshop`, `carpentry_workshop_bay`, `carpentry_sawmill`,
-  `carpentry_workbench`, `carpentry_carpenter`, `carpentry_carpenter_front`,
-  `carpentry_cashier`, `carpentry_customer_a/b/c`,
-  `carpentry_customer_a/b/c_back`, `carpentry_pad`.
-- Derived recolours (hue-shift the two carpenter sprites, not generated):
+  `texture`, `clear_cache`, `draw_centered`, `draw_bottom_centered`, and a
+  `TARGET_HEIGHT` table covering every base and derived sprite; reads
+  `res://games/carpentry/assets/<name>.png`.
+- `tools/art/assets.txt`: carpentry section lists the 16 base prompts with the
+  `name | size | description` format (`carpentry_` prefix to avoid clobbering
+  farm outputs in `output_godot/`). Generated assets: `carpentry_timber_ripe`
+  437x358 (512 gen), `carpentry_timber_grow` 323x392 (512), `carpentry_workshop`
+  755x920 (1024), `carpentry_workshop_bay` 582x643 (768), `carpentry_sawmill`
+  613x658 (768), `carpentry_workbench` 418x432 (512), `carpentry_carpenter`
+  251x452 (512), `carpentry_carpenter_front` 265x459 (512), `carpentry_cashier`
+  345x493 (512), `carpentry_customer_a/b/c` 269x449 / 297x452 / 293x439 (512),
+  `carpentry_customer_a/b/c_back` 254x435 / 257x443 / 255x416 (512) and
+  `carpentry_pad` 493x365 (512).
+- Derived recolours (same dimensions as their source; hue-shifted orange apron
+  and green cap only, keeping skin/shirt/belt/boots/trousers): logger green
+  apron, sawyer blue apron+cap, runner amber apron+cap as
   `carpentry_carpenter_logger/sawyer/runner` and
-  `carpentry_carpenter_front_logger/sawyer/runner` for helper variants 1/2/3.
-- Wired fallbacks: workshop facade/bays (reserved footprints stay vector),
-  sawmill shed (log pile/plank rack stay vector), workbench (progress bar/chair/
-  check badge stay vector), timber plots (regrow progress bar stays vector),
-  cashier, purchase pad (arrow/label stay vector), worker and customer views
-  (carried props, demand bubble and chair stay vector).
-- Target display sizes: workshop 302 px, workshop bay 205 px, sawmill 240 px,
-  workbench 94 px (84 * 1.12), timber plot ~86 px (90 * 0.96), carpenter 130 px
-  (114 * 1.14), cashier 140 px, customers 102 px, pad 92 px.
+  `carpentry_carpenter_front_logger/sawyer/runner`.
+- Wiring: workshop facade/bays (reserved footprints and labels stay vector),
+  sawmill shed (dynamic log pile/plank rack stay vector), workbench sprite
+  (crafting progress bar, ready glow/chair/check badge stay vector), timber plot
+  sprites (regrow progress bar stays vector), cashier behind vector counter,
+  purchase pad sprite (arrow/glow/label stay vector), worker view (front/back
+  recolours + carried logs/planks/furniture stay vector) and customer view
+  (front/back sprites + demand bubble, held chair and queue markers stay
+  vector).
+- Display sizes / anchors: workshop 302 px and bay 205 px bottom-centered at
+  the facade base, sawmill 240 px bottom-centered at the shed base, workbench
+  94 px (84 * 1.12), timber plot 88 px ripe / up to 85 px growing (92 * 0.96 /
+  92 * 0.92), carpenter 130 px player / 105 px helpers (114 * 1.14 / 92 * 1.14),
+  cashier 140 px behind the counter, customers 102 px, pad 92 px centered.
+- Verified: `tests/smoke_carpentry_game.tscn` now asserts all 22 expected
+  sprite files exist/load and variant art keys match, while keeping the
+  `use_art = false` and missing-asset vector fallback checks;
+  `tests/test_carpentry_generator.gd` still 859 checks OK; preview captured via
+  `tools/capture_preview.tscn`.
 
 ## Laundry Tycoon sprite kit (planned, vector fallback active)
 

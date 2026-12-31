@@ -61,7 +61,9 @@ Drive the pizzaiolo with the **virtual joystick**:
   hires the tomato worker, `RUNNER` the pizza deliverer, `CASHIER` the counter server.
 
 Economy/level generation comes from `PizzeriaGenerator` (`data/pizzeria/difficulty.json`,
-same 6-level ladder and par contract as Farm). See `docs/design/pizzeria.md`.
+same 6-level ladder and par contract as Farm). The generated 20-sprite AI kit lives in
+`games/pizzeria/assets/` behind `pizzeria_art.gd` (`use_art` flag, vector fallback when
+a texture is missing). See `docs/design/pizzeria.md`.
 
 ## Cafeteria Tycoon (third game, prototype)
 
@@ -187,7 +189,9 @@ Drive the carpenter with the **virtual joystick**:
   `SAWYER` saws planks, `RUNNER` delivers furniture and `CASHIER` serves the queue.
 
 Economy/level generation comes from `CarpentryGenerator` (`data/carpentry/difficulty.json`).
-See `docs/design/carpentry.md`.
+Isometric AI sprites live in `games/carpentry/assets/` and swap in behind
+`carpentry_art.gd`; missing textures keep the vector fallback. See
+`docs/design/carpentry.md`.
 
 ## Laundry Tycoon (ninth game, prototype)
 
