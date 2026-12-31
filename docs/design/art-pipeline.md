@@ -2,10 +2,10 @@
 
 Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
 klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
-Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
-klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
 phase 1 vector pass kept as fallback). Pizza Tycoon also ships its generated
-20-sprite kit in `games/pizzeria/assets/`. Hotel Tycoon ships its generated
+20-sprite kit in `games/pizzeria/assets/`. Bakery Tycoon ships its generated
+23-sprite kit in `games/bakery/assets/`, wired behind `bakery_art.gd` with the
+vector fallback kept live. Hotel Tycoon ships its generated
 18-sprite kit in `games/hotel/assets/`, wired behind `hotel_art.gd` with the
 vector fallback kept live. Car Wash Tycoon ships its generated 17-sprite kit in
 `games/carwash/assets/`, wired behind `carwash_art.gd` with the vector fallback
@@ -558,30 +558,41 @@ output_godot/laundry --server http://127.0.0.1:8188 --seed 42`; copy the
 cropped PNGs into `games/laundry/assets/`, regenerate `.import` sidecars with
 Godot import, and apply the helper hue-shift for the 6 derived recolours.
 
-## Bakery Tycoon sprite kit (wired, assets pending)
+## Bakery Tycoon sprite kit (generated, committed)
 
-The Farm Tycoon improvements are ported to Bakery Tycoon with the same hybrid
-approach: `games/bakery/bakery_art.gd` is the texture loader/cache with a
-`use_art` flag plus `draw_centered` / `draw_bottom_centered` helpers, and every
-bakery view keeps its vector fallback. The AI sprites are **not generated
-yet** (the local CPU FLUX/BiRefNet batch takes several minutes per sprite), so
-`BakeryArt.texture()` returns null until PNGs are added to
-`games/bakery/assets/` and the vector pass remains the default look.
+Status: **sprite kit generated and committed**. All 23 prompts from
+`tools/art/assets.txt` were generated with seed 42 through the local FLUX.2
+klein 4B + BiRefNet pipeline at their listed sizes (1024 for `bakery_building`
+and `bakery_counter`, 768 for `bakery_bay` and `bakery_proof_rack`, 512 for the
+rest). Every cutout is an RGBA PNG with transparent corners (alpha 0), 33-53%
+transparent pixels and 16 px alpha margin, copied into `games/bakery/assets/`
+with Godot `.import` sidecars. No derived recolours were needed: helper (green
+apron) and packer (orange apron) are separately generated prompts. Contact
+sheet: `output_godot/bakery_contact_sheet.png` (local, gitignored).
 
-The full prompt batch is in `tools/art/assets.txt` under the Bakery Tycoon
-section: `bakery_building`, `bakery_bay`, `bakery_flour_sacks`,
-`bakery_prep_table`, `bakery_proof_rack`, `bakery_oven`, `bakery_dough_tray`,
-`bakery_bread`, `bakery_counter`, `bakery_cashier`, `bakery_baker`,
-`bakery_baker_front`, `bakery_helper`, `bakery_helper_front`, `bakery_packer`,
-`bakery_packer_front`, `bakery_customer_a/b/c`, the matching `_back` customer
-variants and `bakery_pad`.
+Cutout sizes (generated square size in parentheses):
 
-Wiring anchors:
+- Buildings: `bakery_building` 754x922 (1024), `bakery_bay` 524x664 (768),
+  `bakery_counter` 685x876 (1024).
+- Props: `bakery_flour_sacks` 356x426, `bakery_prep_table` 443x392,
+  `bakery_proof_rack` 463x683 (768), `bakery_oven` 404x439,
+  `bakery_dough_tray` 485x410, `bakery_bread` 403x345, `bakery_pad` 493x365.
+- People: `bakery_cashier` 336x475, `bakery_baker` 213x456,
+  `bakery_baker_front` 238x456, `bakery_helper` 227x436,
+  `bakery_helper_front` 248x448, `bakery_packer` 232x447,
+  `bakery_packer_front` 258x453, `bakery_customer_a/b/c` 269x449 / 297x452 /
+  293x439 and `bakery_customer_a/b/c_back` 254x435 / 257x443 / 255x416.
+
+Wiring anchors (all sprites keep their vector fallback when missing or when
+`BakeryArt.use_art = false`):
 
 - `bakery_world_view.gd`: building/bay bottom-center at the storefront base
-  (290/190 px heights), flour sacks 130 px, prep table 170 px, proof rack drawn
-  into the expanded rack rect, counter 260 px, cashier 130 px anchored behind
-  the counter, pad 92 px centered.
+  (290/190 px heights), flour sacks 130 px, prep table 170 px, proof rack art
+  tiled per tray slot behind the expanded rack grid (the generated rack is a
+  tall shelf, so it is drawn undistorted rather than stretched into the wide
+  rack rect), counter 260 px, cashier 130 px anchored at y=1338 with the lower
+  counter front redrawn over it so the cashier sits behind the display case,
+  pad 92 px centered with the vector arrow/label on top.
 - `bakery_worker_view.gd`: player `bakery_baker(_front)` 1.14x size, helper
   `bakery_helper(_front)`, packer `bakery_packer(_front)`, cashier
   `bakery_cashier`; procedural carry items stay vector.
@@ -591,9 +602,10 @@ Wiring anchors:
   overlays; `bakery_oven_view.gd`: oven base sprite with vector fire/loaf/bar
   overlays; `bakery_bread_view.gd`: counter loaf sprite.
 
-To enable the sprite pass once assets exist, copy the generated PNGs (and
-Godot `.import` files) into `games/bakery/assets/`; no code change is needed.
-Set `BakeryArt.use_art = false` to force the vector pass.
+Verified: `smoke_bakery_game.tscn` OK (including asset existence/texture-load
+assertions and vector fallback), `test_bakery_generator.gd` 930 checks OK, and
+`tools/capture_preview.tscn` visual QA of the default, hired-helper/cashier and
+max-upgrade states. Set `BakeryArt.use_art = false` to force the vector pass.
 
 ## Supermarket Tycoon sprite kit (generated and committed)
 

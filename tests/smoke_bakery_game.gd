@@ -146,6 +146,25 @@ func _test_daily_and_joystick() -> void:
 	check(Art.texture("bakery_baker_front") == null, "use_art false forces the vector fallback")
 	Art.use_art = true
 	Art.clear_cache()
+	check(Art.texture("__missing_bakery_sprite__") == null, "missing sprite returns null for vector fallback")
+	var expected_sprites := [
+		"bakery_building", "bakery_bay", "bakery_flour_sacks", "bakery_prep_table",
+		"bakery_proof_rack", "bakery_oven", "bakery_dough_tray", "bakery_bread",
+		"bakery_counter", "bakery_cashier", "bakery_baker", "bakery_baker_front",
+		"bakery_helper", "bakery_helper_front", "bakery_packer", "bakery_packer_front",
+		"bakery_customer_a", "bakery_customer_b", "bakery_customer_c",
+		"bakery_customer_a_back", "bakery_customer_b_back", "bakery_customer_c_back",
+		"bakery_pad",
+	]
+	for key in expected_sprites:
+		check(ResourceLoader.exists("res://games/bakery/assets/%s.png" % key), "sprite asset exists: %s" % key)
+		check(Art.texture(key) != null, "sprite texture loads: %s" % key)
+	g.player_view.set_facing("front")
+	check(g.player_view._art_key() == "bakery_baker_front", "player front view selects the front sprite")
+	check(Art.texture(g.player_view._art_key()) != null, "player front sprite loads")
+	g.player_view.set_facing("back")
+	check(g.player_view._art_key() == "bakery_baker", "player back view selects the back sprite")
+	check(Art.texture(g.player_view._art_key()) != null, "player back sprite loads")
 	check(g.next_oven_cost() == int((g.level["oven_costs"] as Array)[g.ovens]), "next oven cost from table")
 	check(g.next_proof_cost() == int((g.level["proof_costs"] as Array)[g.proof_slots]), "next proof cost from table")
 	check(g.oven_pad_label.visible and g.oven_pad_label.text == "OVEN\n%d" % g.next_oven_cost(), "oven pad label")
