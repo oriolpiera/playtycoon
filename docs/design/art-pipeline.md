@@ -3,10 +3,12 @@
 Status: **phase 2 delivered** for Farm Tycoon (AI sprite kit from local FLUX.2
 klein 4B + BiRefNet, wired into the farm views behind `farm_art.gd`, with the
 phase 1 vector pass kept as fallback). Pizza Tycoon also ships its generated
-20-sprite kit in `games/pizzeria/assets/`. Hotel Tycoon has the matching loader,
-sprite hooks and asset list wired with the vector fallback live; its sprites drop
-into `games/hotel/assets/` when generated. Local FLUX pipeline runs on this
-laptop's CPU, see "Local FLUX pipeline" below.
+20-sprite kit in `games/pizzeria/assets/`. Hotel Tycoon ships its generated
+18-sprite kit in `games/hotel/assets/`, wired behind `hotel_art.gd` with the
+vector fallback kept live. Other tycoon games have the matching loader, sprite
+hooks and asset list wired with the vector fallback live; their sprites drop into
+`games/<game>/assets/` when generated. Local FLUX pipeline runs on this laptop's
+CPU, see "Local FLUX pipeline" below.
 
 Goal: bring the farm prototype close to the look of casual mobile farm ads
 (3/4 isometric, lush, warm light, soft baked shadows, chunky readable characters,
@@ -296,12 +298,23 @@ gameplay code. Expected keys and display heights are listed in
 buildings, counter, grinder, pass boards and coffee crops, centered for cup
 and planter. Reserved bay/table footprints and the fixed HUD pills stay vector.
 
-## Hotel Tycoon sprite kit (loader ready, vector fallback live)
+## Hotel Tycoon sprite kit (generated and wired)
 
-The hotel views are wired to the same swap layer as the farm, so generated
-sprites can drop in later without touching gameplay code. No hotel PNGs have been
-generated yet: the local CPU pipeline takes ~2-7 min per asset and the hotel kit
-needs 18 sprites, so the vector pass stays the shipped look for now.
+Status: **generated and committed** (seed 42, all 18 sprites). The local FLUX.2
+klein 4B + BiRefNet pipeline generated the 18 hotel prompts in
+`tools/art/assets.txt` at their listed sizes (1x1024, 2x768, 15x512); every
+cutout is RGBA with transparent corners, 33-50% transparent pixels and no failed
+background removals. The PNGs and Godot `.import` sidecars live in
+`games/hotel/assets/`; no derived recolours were needed because the four staff
+variants (manager, cleaner, attendant, blue) are prompted individually. Set
+`HotelArt.use_art = false` to force the vector pass.
+
+Cutout sizes (`output_godot/hotel/`):
+
+- 1024 generation: `hotel_facade` 727x889.
+- 768 generation: `hotel_wing` 490x623, `reception_desk` 518x602.
+- 512 generation: `tp_cart` 337x435; managers 240x456..280x451; guests
+  253x436..289x452.
 
 - `games/hotel/hotel_art.gd`: texture loader/cache with `use_art` flag (set
   `HotelArt.use_art = false` to force vector) and `draw_bottom_centered` /
@@ -315,22 +328,27 @@ needs 18 sprites, so the vector pass stays the shipped look for now.
   level), `reception_desk` and `tp_cart`; `hotel_worker_view.gd` swaps the
   manager variants (`manager` back / `manager_front` front, plus
   `_cleaner`/`_attendant`/`_blue`); `hotel_customer_view.gd` swaps
-  `guest_a/b/c` front and `guest_a/b/c_back` back sprites. Rooms, pads, state
-  overlays, labels, world shadows and the HUD pills stay vector.
+  `guest_a/b/c` front and `guest_a/b/c_back` back sprites. Reserved wing
+  footprints are drawn after the built wing/facade sprites so their labels stay
+  legible, and the vector receptionist bust shifts 44 px left when the desk
+  sprite is active so the monitor does not hide her. Rooms, pads, state overlays,
+  labels, world shadows and the HUD pills stay vector.
 - Directional facing and walk cycle work with or without sprites: moving up
   shows the back view, moving down shows the front view, horizontal movement
   keeps the current facing. The vector fallback has distinct back views (hair
   back-of-head, no face); walking uses procedural stride bob, sway/rock and
   squash in `hotel_game.gd` for the player, helpers, queue/leaver guests and
   room-bound guests.
-- Assets to generate: `hotel_facade`, `hotel_wing`, `reception_desk`, `tp_cart`,
+- Sprite kit: `hotel_facade`, `hotel_wing`, `reception_desk`, `tp_cart`,
   `manager_front`, `manager`, `manager_front_cleaner`, `manager_cleaner`,
   `manager_front_attendant`, `manager_attendant`, `manager_front_blue`,
   `manager_blue`, `guest_a`, `guest_a_back`, `guest_b`, `guest_b_back`,
   `guest_c`, `guest_c_back`.
-- Verified: `smoke_hotel_game.tscn` OK (camera reveal, reserved expansion
-  slots, fixed HUD view, art fallback flag, facing/walk assertions, screen-space
-  win confetti).
+- Verified: `smoke_hotel_game.tscn` OK (sprite asset/view-key checks, camera
+  reveal with texture bounds, reserved expansion slots, fixed HUD view, art
+  fallback flag, facing/walk assertions, screen-space win confetti);
+  `test_hotel_generator.gd` 729 checks OK; visual QA via `capture_preview.tscn`
+  and expanded/reception states.
 
 ## Car Wash Tycoon batch (planned, vector fallback active)
 

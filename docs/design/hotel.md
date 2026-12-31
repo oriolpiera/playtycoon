@@ -68,9 +68,10 @@ and **dynamic map expansion** as the hotel grows.
   `HotelCustomerView` also expose a distinct vector back view.
 - **Art kit with vector fallback**: `hotel_art.gd` is the texture loader/cache
   (`use_art` flag, `draw_bottom_centered` / `draw_centered` helpers) wired into
-  the world and character views; the sprite descriptions are listed in
-  `tools/art/assets.txt` (assets not generated yet, so the vector pass stays
-  live and sprites can drop into `games/hotel/assets/`).
+  the world and character views. The 18 sprite prompts live in
+  `tools/art/assets.txt` and the generated RGBA PNGs (plus Godot `.import`
+  sidecars) are committed in `games/hotel/assets/`; every view still keeps its
+  vector fallback, and `HotelArt.use_art = false` forces the vector pass.
 - **Win presentation**: win confetti plays on a root-level screen-space
   `screen_fx_layer` instead of the scrolled playfield layer.
 
@@ -112,7 +113,8 @@ upgrade bonuses +2 rooms cap / +2 ready slots / +2 key rack.
 - `games/hotel/hotel_hud_view.gd`: fixed screen-space HUD stat pills (money,
   toilet paper, hotel level).
 - `games/hotel/hotel_art.gd`: sprite loader/cache with `use_art` flag and vector
-  fallback helpers; hotel asset descriptions live in `tools/art/assets.txt`.
+  fallback helpers; hotel asset descriptions live in `tools/art/assets.txt` and
+  the generated sprites in `games/hotel/assets/`.
 - `games/hotel/hotel_customer_view.gd` (guests, key bubble, demand card, facing),
   `hotel_worker_view.gd` (manager, cleaner, attendant variants, facing).
 - `data/hotel/difficulty.json`; registry entry `HOTEL TYCOON`; rotation history in
@@ -131,6 +133,6 @@ upgrade bonuses +2 rooms cap / +2 ready slots / +2 key rack.
 ## 4. Out of scope (v1)
 
 Room types/suites, pricing tiers, food service, multiple floors with elevators,
-guest reviews, new audio infrastructure (placeholder SFX reused), generating the
-hotel bitmap sprites (loader and asset list are ready; vector 2.5D art stays the
-fallback until sprites are generated).
+guest reviews, new audio infrastructure (placeholder SFX reused), additional
+animation frames for the bitmap sprites (the single-frame sprites are animated
+procedurally like the vector views).

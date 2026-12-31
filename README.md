@@ -104,7 +104,9 @@ Drive the hotel manager with the **virtual joystick**:
   rooms to waiting guests automatically.
 
 Economy/level generation comes from `HotelGenerator` (`data/hotel/difficulty.json`, same
-6-level ladder and par contract). See `docs/design/hotel.md`.
+6-level ladder and par contract). The generated 18-sprite isometric kit lives in
+`games/hotel/assets/` behind `hotel_art.gd` (set `HotelArt.use_art = false` to compare with
+the vector fallback). See `docs/design/hotel.md` and `docs/design/art-pipeline.md`.
 
 ## Car Wash Tycoon (fifth game, prototype)
 

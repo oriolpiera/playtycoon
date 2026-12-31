@@ -5,10 +5,18 @@ extends Node
 const Gen := preload("res://games/hotel/hotel_generator.gd")
 const WorldView := preload("res://games/hotel/hotel_world_view.gd")
 const Art := preload("res://games/hotel/hotel_art.gd")
+const WorkerView := preload("res://games/hotel/hotel_worker_view.gd")
+const CustomerView := preload("res://games/hotel/hotel_customer_view.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
 const HOTEL_SCENE := "res://games/hotel/hotel_game.tscn"
+const HOTEL_ART_ASSETS := [
+	"hotel_facade", "hotel_wing", "reception_desk", "tp_cart",
+	"manager_front", "manager", "manager_front_cleaner", "manager_cleaner",
+	"manager_front_attendant", "manager_attendant", "manager_front_blue", "manager_blue",
+	"guest_a", "guest_a_back", "guest_b", "guest_b_back", "guest_c", "guest_c_back",
+]
 
 var _failures := 0
 
@@ -19,6 +27,7 @@ func _ready() -> void:
 	SaveManager.save_data()
 
 	await _test_daily_and_joystick()
+	await _test_sprite_kit()
 	await _test_camera_follow()
 	await _test_rooms_cleaning_and_tp()
 	await _test_pads_and_dynamic_map()
@@ -183,6 +192,57 @@ func _test_daily_and_joystick() -> void:
 	g._joystick_release()
 	check(not g.joystick_active and g.joystick_knob == Vector2.ZERO and not g.moving, "release resets joystick")
 	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_sprite_kit() -> void:
+	print("== hotel smoke: sprite kit assets and view keys ==")
+	Art.use_art = true
+	Art.clear_cache()
+	check(Art.TARGET_HEIGHT.size() == HOTEL_ART_ASSETS.size(), "every hotel sprite has a target height")
+	for asset_name in HOTEL_ART_ASSETS:
+		check(Art.TARGET_HEIGHT.has(asset_name), "target height documented for " + asset_name)
+		check(ResourceLoader.exists("res://games/hotel/assets/%s.png" % asset_name), "tileable PNG exists: " + asset_name)
+		var tex: Texture2D = Art.texture(asset_name)
+		check(tex != null, "hotel sprite loads: " + asset_name)
+		if tex != null:
+			check(tex.get_width() > 0 and tex.get_height() > 0, "hotel sprite has pixels: " + asset_name)
+	# Worker view selects the matching manager variant/back key.
+	var worker := WorkerView.new()
+	add_child(worker)
+	for variant in 4:
+		worker.setup(114.0 if variant == 0 else 96.0, variant)
+		for facing in ["front", "back"]:
+			worker.set_facing(facing)
+			var key: String = worker._art_key()
+			check(HOTEL_ART_ASSETS.has(key), "worker key in kit: " + key)
+			check(Art.texture(key) != null, "worker view has sprite: " + key)
+	worker.setup(114.0, 0)
+	worker.set_facing("front")
+	var sprite_bounds: Rect2 = worker.visual_bounds()
+	check(sprite_bounds.size.x > 0.0 and absf(sprite_bounds.size.y - 114.0 * 1.14) < 0.01, "worker visual bounds use sprite height")
+	# Customer view selects guest_a/b/c front and back keys.
+	var guest := CustomerView.new()
+	add_child(guest)
+	for seed_value in 3:
+		guest.setup(seed_value)
+		for facing in ["front", "back"]:
+			guest.set_facing(facing)
+			var key2: String = guest.art_key if facing == "front" else guest.art_key + "_back"
+			check(HOTEL_ART_ASSETS.has(key2), "guest key in kit: " + key2)
+			check(Art.texture(key2) != null, "customer view has sprite: " + key2)
+	worker.queue_free()
+	guest.queue_free()
+	# Vector fallback stays available when art is disabled or a key is missing.
+	Art.use_art = false
+	for asset_name in HOTEL_ART_ASSETS:
+		check(Art.texture(asset_name) == null, "use_art off falls back to vector: " + asset_name)
+	Art.use_art = true
+	Art.clear_cache()
+	for asset_name in HOTEL_ART_ASSETS:
+		check(Art.texture(asset_name) != null, "use_art on restores sprite: " + asset_name)
+	check(Art.texture("hotel__missing__") == null, "unknown hotel sprite falls back to vector")
+	Art.clear_cache()
 	await get_tree().process_frame
 
 
