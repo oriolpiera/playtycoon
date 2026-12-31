@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/icon.png" alt="Play Tycoon logo" width="140">
+</p>
+
 <h1 align="center">Play Tycoon</h1>
 
 <h3 align="center">Ten daily tycoon mini-games: move with a virtual joystick, harvest, craft and sell.</h3>
