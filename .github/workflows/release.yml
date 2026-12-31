@@ -84,9 +84,26 @@ jobs:
           fi
 
           TESTED_SHA="$(git rev-parse HEAD)"
+          BRANCH="release/v${VERSION}"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Clean up any stale release branch/PR from an earlier failed attempt.
+          EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr close "$EXISTING_PR" --delete-branch --comment "Superseded by a new Release workflow run."
+          fi
+          if git ls-remote --heads origin "$BRANCH" | grep -q .; then
+            git push origin --delete "$BRANCH" || true
+          fi
+
+          # Do not create a release branch/PR if main moved since the test gate.
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$TESTED_SHA" ]; then
+            echo "::error::main moved since the test gate ran; re-run the release workflow"
+            exit 1
+          fi
 
           CUR_CODE="$(grep -m1 '^version/code=' export_presets.cfg | cut -d= -f2)"
           NEW_CODE=$((CUR_CODE + 1))
@@ -94,7 +111,6 @@ jobs:
           sed -i "s/^version\/code=.*/version\/code=${NEW_CODE}/" export_presets.cfg
           echo "Bumping ${VERSION} (version/code ${CUR_CODE} -> ${NEW_CODE})"
 
-          BRANCH="release/v${VERSION}"
           git checkout -b "$BRANCH"
           git add export_presets.cfg
           git commit -m "chore(release): v${VERSION}"
@@ -106,13 +122,6 @@ jobs:
             --title "chore(release): v${VERSION}" \
             --body "Release v${VERSION}: bumps \`export_presets.cfg\` to version/name ${VERSION} and version/code ${NEW_CODE}. The full local test gate passed before this PR was opened.")"
           PR_NUM="${PR_URL##*/}"
-
-          # Do not merge if main moved since the tested checkout.
-          git fetch origin main
-          if [ "$(git rev-parse origin/main)" != "$TESTED_SHA" ]; then
-            echo "::error::main moved since the test gate ran; re-run the release workflow"
-            exit 1
-          fi
 
           gh pr merge "$PR_NUM" --squash --delete-branch
 
