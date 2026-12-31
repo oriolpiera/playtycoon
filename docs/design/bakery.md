@@ -86,9 +86,11 @@ baked loaves wait safely until moved.
   outside the world camera, so it covers the viewport rather than scrolling
   with the playfield.
 - **Sprite kit**: `games/bakery/bakery_art.gd` is the loader/cache with
-  `use_art` and drawing helpers; the asset batch is documented in
-  `tools/art/assets.txt` and `docs/design/art-pipeline.md` (assets not
-  generated yet, vector fallback active).
+  `use_art` and drawing helpers; the 23 generated RGBA sprites and `.import`
+  sidecars live in `games/bakery/assets/`, wired into every view with the
+  vector pass as fallback. Set `BakeryArt.use_art = false` to force vector.
+  Prompt batch and cutout sizes are documented in `tools/art/assets.txt` and
+  `docs/design/art-pipeline.md`.
 - **Layout constants**: 1080x1920 portrait, playfield `(64, 388)-(1016, 1568)`
   (movement clamp `(112, 440)-(968, 1530)`), start `(300, 940)`, player speed
   430 px/s, fixed 100 ms tick, queue cap 4, first customer after 4 ticks then
@@ -139,7 +141,8 @@ ovens / +2 proof / +2 display / +2 carry.
 - `games/bakery/bakery_hud_view.gd`: fixed screen-space money/dough/bakery
   stat pills drawn on the UI layer.
 - `games/bakery/bakery_art.gd`: sprite loader/cache with `use_art` flag and
-  drawing helpers (vector fallback until sprites are generated).
+  drawing helpers; sprites live in `games/bakery/assets/` (23 PNGs + `.import`)
+  with the vector pass kept as fallback.
 - `games/bakery/bakery_dough_view.gd` (proofing tray states),
   `bakery_oven_view.gd` (free / baking progress / baked loaf),
   `bakery_bread_view.gd` (counter loaves), `bakery_worker_view.gd` (player and
@@ -165,5 +168,5 @@ ovens / +2 proof / +2 display / +2 carry.
 
 Burnt loaves or over-proof fail states, multiple bread recipes, bought
 ingredients beyond dough bags, special orders, multiple bakery floors, new
-audio infrastructure (placeholder SFX reused), AI bitmap art (vector 2.5D
-drawing only).
+audio infrastructure (placeholder SFX reused), additional bitmap art beyond
+the 23-sprite Bakery Tycoon kit.

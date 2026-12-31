@@ -156,7 +156,9 @@ Drive the baker with the **virtual joystick** through two-stage bread making:
   `PACKER` moves baked loaves to the display, `CASHIER` serves the queue.
 
 Economy/level generation comes from `BakeryGenerator` (`data/bakery/difficulty.json`,
-same 6-level ladder and par contract). See `docs/design/bakery.md`.
+same 6-level ladder and par contract). Uses the committed AI sprite kit in
+`games/bakery/assets/` through `bakery_art.gd`, with the 2.5D vector drawing as
+fallback (`BakeryArt.use_art = false` forces vector). See `docs/design/bakery.md`.
 
 ## Supermarket Tycoon (seventh game, prototype)
 
@@ -299,7 +301,8 @@ games/hotel/          hotel_world_view.gd, hotel_game.gd, hotel_worker_view.gd, 
 games/carwash/        carwash_world_view.gd, carwash_game.gd, carwash_car_view.gd,
                       carwash_customer_view.gd, carwash_worker_view.gd,
                       level economy: carwash_rules / carwash_policy / carwash_generator / carwash_validator
-games/bakery/         bakery_world_view.gd, bakery_game.gd, bakery_dough_view.gd, bakery_oven_view.gd,
+games/bakery/         assets/ (23 AI sprite PNGs + .import), bakery_world_view.gd,
+                      bakery_game.gd, bakery_dough_view.gd, bakery_oven_view.gd,
                       bakery_bread_view.gd, bakery_worker_view.gd, bakery_customer_view.gd,
                       level economy: bakery_rules / bakery_policy / bakery_generator / bakery_validator
 games/supermarket/    supermarket_world_view.gd, supermarket_game.gd, supermarket_worker_view.gd,
