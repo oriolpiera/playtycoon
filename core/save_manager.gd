@@ -1,8 +1,8 @@
 extends Node
 ## Local persistence: per-game daily results + streak + practice best.
 ## Autoload: SaveManager.
-## Storage shape (v2):
-##   { "version": 2, "games": { "<game_id>": { ...game entry... } } }
+## Storage shape (v3):
+##   { "version": 3, "games": { "<game_id>": { ...game entry... } }, "empire": { ... } }
 
 const SAVE_PATH := "user://progress.json"
 const MAX_RESULTS := 30
@@ -19,7 +19,7 @@ func _ready() -> void:
 
 
 func _default_data() -> Dictionary:
-	return {"version": 2, "games": {}, "settings": {"difficulty": 0}}
+	return {"version": 3, "games": {}, "empire": {}, "settings": {"difficulty": 0}}
 
 
 func _default_game() -> Dictionary:
@@ -55,6 +55,8 @@ func load_data() -> void:
 	if p.get("games") is Dictionary:
 		# v2+
 		data["games"] = p["games"]
+		if p.get("empire") is Dictionary:
+			data["empire"] = p["empire"]
 		if p.get("settings") is Dictionary:
 			var st: Dictionary = p["settings"]
 			if st.has("difficulty"):

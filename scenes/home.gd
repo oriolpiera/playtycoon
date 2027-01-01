@@ -111,6 +111,14 @@ func _build() -> void:
 	difficulty_label = Ui.label(_difficulty_text(), 30, Ui.ACCENT)
 	v.add_child(difficulty_label)
 
+	var gap_empire := Control.new()
+	gap_empire.custom_minimum_size = Vector2(0, 18)
+	v.add_child(gap_empire)
+	var empire_btn := Ui.button("EMPIRE", Color("#6d4bd1"), Color("#ffffff"), 42)
+	empire_btn.custom_minimum_size = Vector2(560, 100)
+	empire_btn.pressed.connect(_on_empire)
+	v.add_child(empire_btn)
+
 	var gap_top := Control.new()
 	gap_top.custom_minimum_size = Vector2(0, 26)
 	v.add_child(gap_top)
@@ -167,6 +175,10 @@ func _build() -> void:
 			tile = Ui.game_tile(Registry.title(game_id), subtitle, null, Ui.SECONDARY, Color("#ffffff"), 34, 0)
 		tile.pressed.connect(_on_practice.bind(game_id))
 		grid.add_child(tile)
+
+
+func _on_empire() -> void:
+	get_tree().change_scene_to_file("res://scenes/empire_map.tscn")
 
 
 func _on_daily(game_id: String) -> void:
