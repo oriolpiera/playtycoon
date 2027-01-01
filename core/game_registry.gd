@@ -7,51 +7,61 @@ const GAMES := {
 	"farm": {
 		"title": "FARM TYCOON",
 		"scene": "res://games/farm/farm_game.tscn",
+		"image": "res://assets/game_cards/farm.png",
 		"practice_difficulty": 3,
 	},
 	"pizzeria": {
 		"title": "PIZZA TYCOON",
 		"scene": "res://games/pizzeria/pizzeria_game.tscn",
+		"image": "res://assets/game_cards/pizzeria.png",
 		"practice_difficulty": 3,
 	},
 	"cafeteria": {
 		"title": "CAFETERIA TYCOON",
 		"scene": "res://games/cafeteria/cafeteria_game.tscn",
+		"image": "res://assets/game_cards/cafeteria.png",
 		"practice_difficulty": 3,
 	},
 	"carpentry": {
 		"title": "CARPENTRY TYCOON",
 		"scene": "res://games/carpentry/carpentry_game.tscn",
+		"image": "res://assets/game_cards/carpentry.png",
 		"practice_difficulty": 3,
 	},
 	"gasstation": {
 		"title": "GAS STATION TYCOON",
 		"scene": "res://games/gasstation/gasstation_game.tscn",
+		"image": "res://assets/game_cards/gasstation.png",
 		"practice_difficulty": 3,
 	},
 	"laundry": {
 		"title": "LAUNDRY TYCOON",
 		"scene": "res://games/laundry/laundry_game.tscn",
+		"image": "res://assets/game_cards/laundry.png",
 		"practice_difficulty": 3,
 	},
 	"hotel": {
 		"title": "HOTEL TYCOON",
 		"scene": "res://games/hotel/hotel_game.tscn",
+		"image": "res://assets/game_cards/hotel.png",
 		"practice_difficulty": 3,
 	},
 	"carwash": {
 		"title": "CAR WASH TYCOON",
 		"scene": "res://games/carwash/carwash_game.tscn",
+		"image": "res://assets/game_cards/carwash.png",
 		"practice_difficulty": 3,
 	},
 	"bakery": {
 		"title": "BAKERY TYCOON",
 		"scene": "res://games/bakery/bakery_game.tscn",
+		"image": "res://assets/game_cards/bakery.png",
 		"practice_difficulty": 3,
 	},
 	"supermarket": {
 		"title": "SUPERMARKET TYCOON",
 		"scene": "res://games/supermarket/supermarket_game.tscn",
+		"image": "res://assets/game_cards/supermarket.png",
 		"practice_difficulty": 3,
 	},
 }
@@ -90,6 +100,13 @@ static func get_game(game_id: String) -> Dictionary:
 
 static func scene_path(game_id: String) -> String:
 	return str(GAMES.get(game_id, {}).get("scene", ""))
+
+
+static func image_path(game_id: String) -> String:
+	var path := str(GAMES.get(game_id, {}).get("image", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return ""
+	return path
 
 
 static func title(game_id: String) -> String:
