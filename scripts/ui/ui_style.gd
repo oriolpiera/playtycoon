@@ -89,6 +89,10 @@ static func game_tile(text: String, subtitle: String, image: Texture2D, bg: Colo
 		art.offset_right = -3.0
 		art.offset_bottom = -3.0
 		b.add_child(art)
+		b.mouse_entered.connect(_set_tile_art_hover.bind(art, true))
+		b.mouse_exited.connect(_set_tile_art_hover.bind(art, false))
+		b.button_down.connect(_set_tile_art_pressed.bind(art, true))
+		b.button_up.connect(_set_tile_art_pressed.bind(art, false))
 	var col := VBoxContainer.new()
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	col.offset_left = 10.0
@@ -103,6 +107,17 @@ static func game_tile(text: String, subtitle: String, image: Texture2D, bg: Colo
 		col.add_child(soft_outlined_label(subtitle, 21, Color(text_color, 0.92)))
 	b.add_child(col)
 	return b
+
+
+static func _set_tile_art_hover(art: TextureRect, hovered: bool) -> void:
+	if art.has_meta("pressed") and bool(art.get_meta("pressed")):
+		return
+	art.modulate = Color(1.08, 1.08, 1.08) if hovered else Color.WHITE
+
+
+static func _set_tile_art_pressed(art: TextureRect, pressed: bool) -> void:
+	art.set_meta("pressed", pressed)
+	art.modulate = Color(0.72, 0.72, 0.80) if pressed else Color.WHITE
 
 
 static func soft_outlined_label(text: String, size: int, color: Color = TEXT) -> Control:

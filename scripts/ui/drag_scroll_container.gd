@@ -37,10 +37,7 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 		if not _candidate and _accepts_pointer(event.position):
 			_start_tracking(event.position, event.index)
 	elif _candidate and event.index == _touch_pointer:
-		var was_dragging := _dragging
 		_cancel_tracking()
-		if was_dragging:
-			get_viewport().set_input_as_handled()
 
 
 func _handle_drag(event: InputEventScreenDrag) -> void:
@@ -57,10 +54,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		if not _candidate and _accepts_pointer(event.position):
 			_start_tracking(event.position, -1)
 	elif _candidate:
-		var was_dragging := _dragging
 		_cancel_tracking()
-		if was_dragging:
-			get_viewport().set_input_as_handled()
 
 
 func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
@@ -121,6 +115,9 @@ func _cancel_pressed_in(node: Node) -> void:
 	if node != self and node is BaseButton:
 		var button := node as BaseButton
 		if button.is_pressed() or button.get_draw_mode() == BaseButton.DRAW_PRESSED:
-			button.notification(Control.NOTIFICATION_MOUSE_EXIT)
+			var was_disabled := button.disabled
+			button.disabled = true
+			button.disabled = was_disabled
+			button.button_up.emit()
 	for child in node.get_children():
 		_cancel_pressed_in(child)
