@@ -2,18 +2,15 @@ class_name CarwashPolicy
 extends RefCounted
 ## Deterministic greedy reference policy for Car Wash Tycoon.
 ## Emits the player actions for one tick in a fixed priority order:
-##   1. move: load an empty bay when there is no attendant, otherwise work the
-##      current stage of an active bay (leaving the first bay to the detailer
-##      when two cars are active)
+##   1. move: load an empty bay when pre-rinse is not hired, otherwise work an
+##      active bay (preferring a stage whose helper is not hired yet)
 ##   2. buy bays while affordable and below the bay cap
-##   3. hire the detailer
-##   4. upgrade equipment while affordable
-##   5. hire the cashier
-##   6. hire the attendant
+##   3. hire station helpers in priority order: pre-rinse, polish, soap, rinse
 ## The policy is a reference line for par/tests, not an optimal solver.
 
 const Rules := preload("res://games/carwash/carwash_rules.gd")
 const MAX_SOLVE_TICKS := 20000
+const HELPER_PRIORITY := [0, 3, 1, 2]
 
 
 ## Actions `[action, arg]` the policy wants to issue at the current tick.
@@ -30,14 +27,17 @@ static func actions_for_tick(level: Dictionary, state: Dictionary) -> Array:
 		else:
 			active.append(i)
 
-	# 1. Player movement: load a bay (unless the attendant does it) or work.
-	if not bool(work["attendant_hired"]) and empty >= 0 and int(work["queue"]) > 0:
+	# 1. Player movement: load a bay (unless pre-rinse does it) or work.
+	if not bool((work["helper_hired"] as Array)[Rules.PRE_RINSE]) \
+			and empty >= 0 and int(work["queue"]) > 0:
 		if Rules.apply_action(level, work, "load_bay", empty):
 			out.append(["load_bay", empty])
 	elif not active.is_empty():
 		var pick := int(active[0])
-		if bool(work["detailer_hired"]) and active.size() >= 2:
-			pick = int(active[active.size() - 1])
+		for bay in active:
+			if not bool((work["helper_hired"] as Array)[int(stages[int(bay)])]):
+				pick = int(bay)
+				break
 		if Rules.apply_action(level, work, "work", pick):
 			out.append(["work", pick])
 
@@ -50,29 +50,13 @@ static func actions_for_tick(level: Dictionary, state: Dictionary) -> Array:
 			break
 		out.append(["buy_bay", 0])
 
-	# 3. Hire the detailer.
-	if not bool(work["detailer_hired"]) and int(work["money"]) >= int(level["detailer_cost"]):
-		if Rules.apply_action(level, work, "hire_detailer"):
-			out.append(["hire_detailer", 0])
-
-	# 4. Upgrade equipment while affordable.
-	while true:
-		var equip_cost := Rules.next_equipment_upgrade_cost(level, work)
-		if equip_cost < 0 or int(work["money"]) < equip_cost:
-			break
-		if not Rules.apply_action(level, work, "upgrade_equipment"):
-			break
-		out.append(["upgrade_equipment", 0])
-
-	# 5. Hire the cashier.
-	if not bool(work["cashier_hired"]) and int(work["money"]) >= int(level["cashier_cost"]):
-		if Rules.apply_action(level, work, "hire_cashier"):
-			out.append(["hire_cashier", 0])
-
-	# 6. Hire the attendant.
-	if not bool(work["attendant_hired"]) and int(work["money"]) >= int(level["attendant_cost"]):
-		if Rules.apply_action(level, work, "hire_attendant"):
-			out.append(["hire_attendant", 0])
+	# 3. Hire station helpers while affordable.
+	for h in HELPER_PRIORITY:
+		var cost := Rules.helper_cost(level, int(h))
+		if cost < 0 or int(work["money"]) < cost:
+			continue
+		if Rules.apply_action(level, work, "hire_helper", int(h)):
+			out.append(["hire_helper", int(h)])
 
 	return out
 

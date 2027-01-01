@@ -29,15 +29,15 @@ static func load_config() -> Dictionary:
 
 
 ## Merged common constants + difficulty row (all values as ints, except the
-## `equipment_upgrade_costs` Array[int]).
+## `helper_costs` Array[int]).
 static func difficulty_params(difficulty: int) -> Dictionary:
 	var cfg := load_config()
 	var rows: Array = cfg["difficulties"]
 	var idx: int = clampi(difficulty, 1, rows.size()) - 1
 	var row: Dictionary = rows[idx]
-	var upgrade_costs: Array = []
-	for c in (row["equipment_upgrade_costs"] as Array):
-		upgrade_costs.append(int(c))
+	var helper_costs: Array = []
+	for c in (row["helper_costs"] as Array):
+		helper_costs.append(int(c))
 	return {
 		"level": int(row["level"]),
 		"tick_ms": int(cfg["tick_ms"]),
@@ -45,20 +45,14 @@ static func difficulty_params(difficulty: int) -> Dictionary:
 		"starting_bays": int(cfg["starting_bays"]),
 		"queue_capacity": int(cfg["queue_capacity"]),
 		"car_value": int(cfg["car_value"]),
-		"cashier_bonus": int(cfg["cashier_bonus"]),
-		"detailer_ticks": int(cfg["detailer_ticks"]),
+		"polish_bonus": int(cfg["polish_bonus"]),
 		"first_arrival_ticks": int(cfg["first_arrival_ticks"]),
-		"equipment_upgrade_ticks": int(cfg["equipment_upgrade_ticks"]),
-		"equipment_upgrade_queue": int(cfg["equipment_upgrade_queue"]),
 		"bay_cost_growth": float(cfg["bay_cost_growth"]),
 		"stage_ticks": int(row["stage_ticks"]),
 		"arrival_ticks": int(row["arrival_ticks"]),
 		"bay_base_cost": int(row["bay_base_cost"]),
 		"max_bays": int(row["max_bays"]),
-		"detailer_cost": int(row["detailer_cost"]),
-		"attendant_cost": int(row["attendant_cost"]),
-		"cashier_cost": int(row["cashier_cost"]),
-		"equipment_upgrade_costs": upgrade_costs,
+		"helper_costs": helper_costs,
 		"goal_coins": int(row["goal_coins"]),
 		"par_min_ticks": int(row["par_min_ticks"]),
 		"par_max_ticks": int(row["par_max_ticks"]),
@@ -84,11 +78,10 @@ static func _build(rng: RandomNumberGenerator, params: Dictionary, seed: int) ->
 	var goal_coins: int = maxi(50, roundi(float(params["goal_coins"]) * rng.randf_range(0.90, 1.10) / 10.0) * 10)
 	var stage_ticks: int = maxi(1, int(params["stage_ticks"]) + rng.randi_range(-1, 1))
 	var base_cost: int = maxi(1, int(params["bay_base_cost"]) + rng.randi_range(-2, 2))
-	var detailer_cost: int = maxi(5, roundi(float(int(params["detailer_cost"]) + rng.randi_range(-5, 5)) / 5.0) * 5)
-	var attendant_cost: int = maxi(5, roundi(float(int(params["attendant_cost"]) + rng.randi_range(-5, 5)) / 5.0) * 5)
-	var cashier_cost: int = maxi(5, roundi(float(int(params["cashier_cost"]) + rng.randi_range(-5, 5)) / 5.0) * 5)
+	var helper_costs: Array = []
+	for base_helper in (params["helper_costs"] as Array):
+		helper_costs.append(maxi(5, roundi(float(int(base_helper) + rng.randi_range(-5, 5)) / 5.0) * 5))
 
-	var upgrade_costs: Array = (params["equipment_upgrade_costs"] as Array).duplicate()
 	var total_bays := int(params["max_bays"])
 	var bay_costs: Array = []
 	for n in total_bays:
@@ -104,21 +97,15 @@ static func _build(rng: RandomNumberGenerator, params: Dictionary, seed: int) ->
 		"starting_bays": int(params["starting_bays"]),
 		"queue_capacity": int(params["queue_capacity"]),
 		"car_value": int(params["car_value"]),
-		"cashier_bonus": int(params["cashier_bonus"]),
-		"detailer_ticks": int(params["detailer_ticks"]),
+		"polish_bonus": int(params["polish_bonus"]),
 		"first_arrival_ticks": int(params["first_arrival_ticks"]),
-		"equipment_upgrade_ticks": int(params["equipment_upgrade_ticks"]),
-		"equipment_upgrade_queue": int(params["equipment_upgrade_queue"]),
 		"bay_cost_growth": float(params["bay_cost_growth"]),
 		"stage_ticks": stage_ticks,
 		"arrival_ticks": int(params["arrival_ticks"]),
 		"bay_base_cost": base_cost,
 		"max_bays": total_bays,
 		"bay_costs": bay_costs,
-		"detailer_cost": detailer_cost,
-		"attendant_cost": attendant_cost,
-		"cashier_cost": cashier_cost,
-		"equipment_upgrade_costs": upgrade_costs,
+		"helper_costs": helper_costs,
 		"goal_coins": goal_coins,
 		"par_ticks": 0,
 		"solution": [],

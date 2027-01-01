@@ -7,12 +7,10 @@ const Rules := preload("res://games/carwash/carwash_rules.gd")
 const GROWTH := 1.25
 const REQUIRED_KEYS := [
 	"version", "game", "seed", "difficulty", "tick_ms", "starting_money",
-	"starting_bays", "queue_capacity", "car_value", "cashier_bonus",
-	"detailer_ticks", "first_arrival_ticks", "equipment_upgrade_ticks",
-	"equipment_upgrade_queue", "bay_cost_growth", "stage_ticks", "arrival_ticks",
-	"bay_base_cost", "max_bays", "bay_costs", "detailer_cost", "attendant_cost",
-	"cashier_cost", "equipment_upgrade_costs", "goal_coins", "par_ticks",
-	"solution",
+	"starting_bays", "queue_capacity", "car_value", "polish_bonus",
+	"first_arrival_ticks", "bay_cost_growth", "stage_ticks", "arrival_ticks",
+	"bay_base_cost", "max_bays", "bay_costs", "helper_costs", "goal_coins",
+	"par_ticks", "solution",
 ]
 
 
@@ -35,19 +33,13 @@ static func validate(level: Dictionary) -> Dictionary:
 	var starting_bays := int(level["starting_bays"])
 	var queue_capacity := int(level["queue_capacity"])
 	var car_value := int(level["car_value"])
-	var cashier_bonus := int(level["cashier_bonus"])
-	var detailer_ticks := int(level["detailer_ticks"])
+	var polish_bonus := int(level["polish_bonus"])
 	var first_arrival_ticks := int(level["first_arrival_ticks"])
-	var equipment_ticks := int(level["equipment_upgrade_ticks"])
-	var equipment_queue := int(level["equipment_upgrade_queue"])
 	var growth := float(level["bay_cost_growth"])
 	var stage_ticks := int(level["stage_ticks"])
 	var arrival_ticks := int(level["arrival_ticks"])
 	var bay_base_cost := int(level["bay_base_cost"])
 	var max_bays := int(level["max_bays"])
-	var detailer_cost := int(level["detailer_cost"])
-	var attendant_cost := int(level["attendant_cost"])
-	var cashier_cost := int(level["cashier_cost"])
 	var goal_coins := int(level["goal_coins"])
 	var par_ticks := int(level["par_ticks"])
 
@@ -59,16 +51,10 @@ static func validate(level: Dictionary) -> Dictionary:
 		errors.append("queue_capacity out of range: %d" % queue_capacity)
 	if car_value <= 0 or car_value > 1000:
 		errors.append("car_value out of range: %d" % car_value)
-	if cashier_bonus < 0 or cashier_bonus > 1000:
-		errors.append("cashier_bonus out of range: %d" % cashier_bonus)
-	if detailer_ticks < 1 or detailer_ticks > 100:
-		errors.append("detailer_ticks out of range: %d" % detailer_ticks)
+	if polish_bonus < 0 or polish_bonus > 1000:
+		errors.append("polish_bonus out of range: %d" % polish_bonus)
 	if first_arrival_ticks < 0 or first_arrival_ticks > 100:
 		errors.append("first_arrival_ticks out of range: %d" % first_arrival_ticks)
-	if equipment_ticks < 0 or equipment_ticks > 10:
-		errors.append("equipment_upgrade_ticks out of range: %d" % equipment_ticks)
-	if equipment_queue < 0 or equipment_queue > 10:
-		errors.append("equipment_upgrade_queue out of range: %d" % equipment_queue)
 	if stage_ticks < 1 or stage_ticks > 200:
 		errors.append("stage_ticks out of range: %d" % stage_ticks)
 	if arrival_ticks < 1 or arrival_ticks > 200:
@@ -79,34 +65,27 @@ static func validate(level: Dictionary) -> Dictionary:
 		errors.append("max_bays out of range: %d" % max_bays)
 	if bay_base_cost <= 0 or bay_base_cost > 10000:
 		errors.append("bay_base_cost out of range: %d" % bay_base_cost)
-	if detailer_cost <= 0 or detailer_cost > 100000:
-		errors.append("detailer_cost out of range: %d" % detailer_cost)
-	if attendant_cost <= 0 or attendant_cost > 100000:
-		errors.append("attendant_cost out of range: %d" % attendant_cost)
-	if cashier_cost <= 0 or cashier_cost > 100000:
-		errors.append("cashier_cost out of range: %d" % cashier_cost)
 	if goal_coins <= 0 or goal_coins > 1000000:
 		errors.append("goal_coins out of range: %d" % goal_coins)
 	elif goal_coins % 10 != 0:
 		errors.append("goal_coins must be a multiple of 10: %d" % goal_coins)
 
-	# Equipment upgrade prices.
-	var upgrade_costs: Array = []
-	var upgrades_v: Variant = level["equipment_upgrade_costs"]
-	if not (upgrades_v is Array):
-		errors.append("equipment_upgrade_costs is not an array")
+	# Stage helper prices: one positive, strictly increasing price per stage.
+	var helper_v: Variant = level["helper_costs"]
+	if not (helper_v is Array):
+		errors.append("helper_costs is not an array")
 	else:
-		upgrade_costs = upgrades_v
-		if upgrade_costs.size() > 5:
-			errors.append("too many equipment upgrades: %d" % upgrade_costs.size())
-		var prev := 0
-		for i in upgrade_costs.size():
-			var c := int(upgrade_costs[i])
-			if c <= 0:
-				errors.append("equipment upgrade %d cost must be positive: %d" % [i, c])
-			elif c <= prev:
-				errors.append("equipment upgrade costs must be strictly increasing at %d" % i)
-			prev = c
+		var helper_costs: Array = helper_v
+		if helper_costs.size() != Rules.HELPER_COUNT:
+			errors.append("helper_costs size %d != %d" % [helper_costs.size(), Rules.HELPER_COUNT])
+		var prev_helper := 0
+		for i in helper_costs.size():
+			var c := int(helper_costs[i])
+			if c <= 0 or c > 100000:
+				errors.append("helper %d cost out of range: %d" % [i, c])
+			elif c <= prev_helper:
+				errors.append("helper costs must be strictly increasing at %d" % i)
+			prev_helper = c
 
 	# Bay costs table: one per purchasable bay up to max_bays.
 	if max_bays > 5:

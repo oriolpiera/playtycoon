@@ -9,6 +9,7 @@ const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_tycoon_progress.json"
 const TEST_DATE := "2001-01-01"
 const CARWASH_SCENE := "res://games/carwash/carwash_game.tscn"
+const NEUTRAL_POS := Vector2(540.0, 1120.0)
 const ASSET_STEMS := [
 	"carwash_car",
 	"carwash_player", "carwash_player_back",
@@ -33,8 +34,8 @@ func _ready() -> void:
 	await _test_daily_and_joystick()
 	await _test_camera_follow()
 	await _test_car_arrival_and_wash_workflow()
-	await _test_pads_and_equipment()
-	await _test_helpers()
+	await _test_pads()
+	await _test_stage_helpers()
 	await _test_win_and_daily_save()
 	await _test_practice_and_menu()
 
@@ -56,13 +57,10 @@ func _tiny_level(over: Dictionary = {}) -> Dictionary:
 	var lvl := {
 		"version": 1, "game": "carwash", "seed": 1, "difficulty": 1, "tick_ms": 100,
 		"starting_money": 30, "starting_bays": 1, "queue_capacity": 4,
-		"car_value": 10, "cashier_bonus": 5, "detailer_ticks": 2,
-		"first_arrival_ticks": 1, "equipment_upgrade_ticks": 1,
-		"equipment_upgrade_queue": 1, "bay_cost_growth": 1.25,
-		"stage_ticks": 2, "arrival_ticks": 2, "bay_base_cost": 25,
-		"max_bays": 2, "bay_costs": [25, 32],
-		"detailer_cost": 30, "attendant_cost": 35, "cashier_cost": 40,
-		"equipment_upgrade_costs": [20, 30],
+		"car_value": 10, "polish_bonus": 5, "first_arrival_ticks": 1,
+		"bay_cost_growth": 1.25, "stage_ticks": 2, "arrival_ticks": 2,
+		"bay_base_cost": 25, "max_bays": 2, "bay_costs": [25, 32],
+		"helper_costs": [20, 25, 30, 35],
 		"goal_coins": 10000, "par_ticks": 300, "solution": [],
 	}
 	for k in over:
@@ -147,7 +145,7 @@ func _test_daily_and_joystick() -> void:
 	var g: Node = await _spawn()
 	check(g.difficulty == 4, "daily uses daily difficulty 4")
 	check(g.mode == "daily", "daily mode")
-	check(g.money == 30 and g.bays == 1 and g.equipment_level == 0, "initial resources")
+	check(g.money == 30 and g.bays == 1 and g.helper_hired == [false, false, false, false], "initial resources")
 	check(g.bay_stage == [-1] and g.bay_progress == [0], "one empty wash bay")
 	check(g.queue.is_empty() and g.leavers.is_empty(), "no cars at start")
 	check(g.player_pos == Vector2(520.0, 900.0), "player starts in the lot")
@@ -166,6 +164,8 @@ func _test_daily_and_joystick() -> void:
 	Art.use_art = true
 	Art.clear_cache()
 	check(g.world_view.bay_center(0) == Vector2(540.0, 760.0), "bay center helper")
+	check(g.pad_bay_pos() == g.world_view.bay_center(1), "bay purchase pad sits on the next unbuilt lane")
+	check(g.pad_bay_pos() == Vector2(540.0, 1000.0), "second lane expansion pad position")
 	check(g.world_view.station_point(0, 0) == Vector2(250.0, 760.0), "stage 0 station helper")
 	check(g.world_view.station_point(0, 3) == Vector2(850.0, 760.0), "polish station helper")
 	check(g.world_view.queue_slot(0) == Vector2(300.0, 555.0), "queue slot helper")
@@ -173,18 +173,20 @@ func _test_daily_and_joystick() -> void:
 	check(g.stage_ticks_effective() == int(g.level["stage_ticks"]), "base stage ticks")
 	check(g.queue_capacity() == 4, "base queue capacity")
 	check(g.next_bay_cost() == int((g.level["bay_costs"] as Array)[1]), "next bay cost from table")
-	check(g.next_equip_cost() == int((g.level["equipment_upgrade_costs"] as Array)[0]), "next equipment cost from table")
+	check(g.helper_cost(0) == int((g.level["helper_costs"] as Array)[0]), "pre-rinse cost from table")
+	check(g.helper_cost(3) == int((g.level["helper_costs"] as Array)[3]), "polish cost from table")
 	check(g.bay_pad_label.visible and g.bay_pad_label.text == "BAY\n%d" % g.next_bay_cost(), "bay pad label")
-	check(g.equip_pad_label.visible and g.equip_pad_label.text == "EQUIP\n%d" % g.next_equip_cost(), "equip pad label")
-	check(g.detailer_pad_label.visible and g.detailer_pad_label.text == "DETAILER\n%d" % g.detailer_cost(), "detailer pad label")
-	check(g.attendant_pad_label.visible and g.attendant_pad_label.text == "ATTENDANT\n%d" % g.attendant_cost(), "attendant pad label")
-	check(g.cashier_pad_label.visible and g.cashier_pad_label.text == "CASHIER\n%d" % g.cashier_cost(), "cashier pad label")
-	check(g.world_view.pads.size() == 5, "five purchase pads drawn in the world")
+	check(g.helper_pad_labels.size() == 4, "four helper pad labels")
+	for h in 4:
+		check(g.helper_pad_labels[h].visible, "helper pad %d visible" % h)
+		check(g.helper_pad_labels[h].text == "%s\n%d" % [g.HELPER_NAMES[h], g.helper_cost(h)], "helper pad %d label" % h)
+	check(g.world_view.pads.size() == 5, "bay plus four helper pads drawn in the world")
 	check(g.coins_label.text == "30" and g.cars_label.text == "CARS 0", "HUD labels")
-	check(g.facility_label.text == "BAYS 1  EQ 0", "facility HUD label")
+	check(g.facility_label.text == "BAYS 1  CREW 0", "facility HUD label")
 	check(g.queue_label.text == "QUEUE 0/4", "queue label")
 	check(g.progress_label.text == "Earned 0 / %d" % int(g.level["goal_coins"]), "progress label")
-	check(not g.detailer_hired and not g.attendant_hired and not g.cashier_hired, "no helpers hired")
+	check(g.helper_hired == [false, false, false, false] and g.hired_helper_count() == 0, "no helpers hired")
+	check(not g.world_view.polish_hired, "polish booth lamp starts off")
 	check(g.hint_label.text.contains("empty bay") or g.hint_label.text.contains("glowing"), "initial hint explains the bay/work loop")
 
 	# Joystick: HUD strip rejected, drag clamps to radius, movement at 430 px/s.
@@ -351,7 +353,7 @@ func _test_car_arrival_and_wash_workflow() -> void:
 	_practice_session(22222)
 	var g: Node = await _spawn(_tiny_level({"stage_ticks": 2, "arrival_ticks": 2, "first_arrival_ticks": 1}))
 	# First tick spawns a car at the right edge of the queue road.
-	g._move_to(Vector2(520.0, 960.0))
+	g._move_to(NEUTRAL_POS)
 	g._world_tick()
 	check(g.queue.size() == 1, "first car spawned into the queue")
 	check(not bool((g.queue[0] as Dictionary)["arrived"]), "car starts at the right entrance")
@@ -408,7 +410,7 @@ func _test_car_arrival_and_wash_workflow() -> void:
 	check(g.progress_label.text == "Earned 10 / 10000", "progress label updates on payment")
 
 	# The finished car drives out; the queue can fill to capacity while away.
-	g._move_to(Vector2(520.0, 960.0))
+	g._move_to(NEUTRAL_POS)
 	g._update_cars(10.0)
 	check(g.leavers.is_empty(), "finished car drove off and was freed")
 	var guard := 0
@@ -427,17 +429,15 @@ func _test_car_arrival_and_wash_workflow() -> void:
 	await get_tree().process_frame
 
 
-func _test_pads_and_equipment() -> void:
-	print("== carwash smoke: bay/equipment pads ==")
+func _test_pads() -> void:
+	print("== carwash smoke: bay and helper pads ==")
 	_practice_session(33333)
 	var g: Node = await _spawn(_tiny_level({
 		"starting_money": 500, "max_bays": 3, "bay_costs": [25, 32, 40],
-		"equipment_upgrade_costs": [20, 30],
 	}))
 	check(g.money == 500 and g.bays == 1, "starts with 500 coins and one bay")
 	check(g.world_view.reserved_slots() == [1, 2], "two reserved bay footprints before buying")
 	check(g.bay_pad_label.text == "BAY\n32", "bay pad shows second bay price")
-	check(g.equip_pad_label.text == "EQUIP\n20", "equip pad shows first equipment price")
 
 	# Buy the second bay; edge-triggered so lingering does not re-buy.
 	g._move_to(g.pad_bay_pos())
@@ -445,10 +445,11 @@ func _test_pads_and_equipment() -> void:
 	check(g.bays == 2 and g.money == 468 and g.bays_bought == 1, "second bay bought at the pad")
 	check(g.bay_stage.size() == 2 and int(g.bay_stage[1]) == -1, "new bay started empty")
 	check(g.world_view.reserved_slots() == [2] and g.world_view.unbuilt_slot_count() == 1, "second bay slot disappears when built")
+	check(g.pad_bay_pos() == g.world_view.bay_center(2), "bay purchase pad moves to the third lane slot")
 	check(g.bay_pad_label.text == "BAY\n40", "bay pad shows the next bay price")
 	g._interact()
 	check(g.bays == 2 and g.money == 468, "no repeat bay purchase while lingering")
-	g._move_to(Vector2(520.0, 960.0))
+	g._move_to(NEUTRAL_POS)
 	g._interact()
 	g._move_to(g.pad_bay_pos())
 	g._interact()
@@ -456,77 +457,58 @@ func _test_pads_and_equipment() -> void:
 	check(g.world_view.reserved_slots().is_empty() and g.world_view.unbuilt_slot_count() == 0, "all reserved bay footprints built")
 	check(not g.bay_pad_label.visible, "bay pad hides at the bay cap")
 	var money_at_cap: int = g.money
-	g._move_to(Vector2(520.0, 960.0))
+	g._move_to(NEUTRAL_POS)
 	g._interact()
 	g._move_to(g.pad_bay_pos())
 	g._interact()
 	check(g.money == money_at_cap and not _has_ui_label(g, "MAX BAYS"), "hidden bay pad stays silent at cap")
-	check(g.world_view.pads.size() == 4, "four purchase pads remain after bay cap")
-
-	# Equipment upgrades: faster stages and bigger queue.
-	check(g.stage_ticks_effective() == 2 and g.queue_capacity() == 4, "base equipment values")
-	g._move_to(g.pad_equip_pos())
-	g._interact()
-	check(g.equipment_level == 1 and g.money == 428 - 20, "first equipment upgrade bought")
-	check(g.stage_ticks_effective() == 1 and g.queue_capacity() == 5, "equipment level 1 speeds stages and grows queue")
-	check(g.equip_pad_label.text == "EQUIP\n30", "equip pad shows second price")
-	g._interact()
-	check(g.equipment_level == 1 and g.money == 408, "no repeat equip purchase while lingering")
-	g._move_to(Vector2(520.0, 960.0))
-	g._interact()
-	g._move_to(g.pad_equip_pos())
-	g._interact()
-	check(g.equipment_level == 2 and g.money == 378 and g.queue_capacity() == 6, "second equipment upgrade bought")
-	check(g.stage_ticks_effective() == 1, "stage ticks stay at floor 1")
-	check(not g.equip_pad_label.visible, "equip pad hides when maxed")
-	check(g.facility_label.text == "BAYS 3  EQ 2", "facility HUD updated")
-	check(g.world_view.pads.size() == 3, "three pads remain after equipment maxed")
-
-	# Upgraded equipment washes a car with one work tick per stage.
-	g._move_to(Vector2(520.0, 960.0))
-	# Spawn and load a car into bay 0.
-	g._world_tick()
-	g._update_cars(10.0)
-	g._move_to(g.world_view.station_point(0, 0))
-	g._world_tick()
-	check(int(g.bay_stage[0]) == 0, "car loaded for upgraded wash")
-	for s in 4:
-		g._move_to(g.world_view.station_point(0, s))
-		g._world_tick()
-	check(g.cars_washed == 1 and g.earned == 10, "one work tick per stage with max equipment")
+	check(g.world_view.pads.size() == 4, "four helper pads remain after bay cap")
+	check(g.facility_label.text == "BAYS 3  CREW 0", "facility HUD updated")
+	check(g.stage_ticks_effective() == 2 and g.queue_capacity() == 4, "no equipment speed or queue upgrades")
 	g.queue_free()
 	await get_tree().process_frame
 
 
-func _test_helpers() -> void:
-	print("== carwash smoke: detailer, attendant, cashier ==")
+func _test_stage_helpers() -> void:
+	print("== carwash smoke: stage helpers ==")
 	_practice_session(44444)
 	var g: Node = await _spawn(_tiny_level({
 		"starting_money": 800, "stage_ticks": 1, "arrival_ticks": 1,
 		"first_arrival_ticks": 1, "max_bays": 2, "bay_costs": [25, 32],
 		"goal_coins": 100000,
 	}))
-	check(g.detailer_cost() == 30 and g.attendant_cost() == 35 and g.cashier_cost() == 40, "helper prices")
+	check(g.helper_cost(0) == 20 and g.helper_cost(1) == 25 and g.helper_cost(2) == 30 and g.helper_cost(3) == 35, "helper prices")
 
-	# Cashier: costs coins, hides pad, draws booth lamp, adds payment bonus.
-	g._move_to(g.pad_cashier_pos())
+	# Polish helper: costs coins, hides pad, lights the booth, adds payment bonus.
+	g._move_to(g.pad_helper_pos(3))
 	g._interact()
-	check(g.cashier_hired and g.money == 760, "cashier hired")
-	check(bool(g.world_view.cashier_hired), "cashier drawn at the booth")
-	check(not g.cashier_pad_label.visible, "cashier pad disappears once hired")
+	check(g.helper_hired[3] and bool(g.workers["polish"]["hired"]) and g.money == 765, "polish helper hired")
+	check(bool(g.world_view.polish_hired), "polish helper lights the booth")
+	check(g.workers["polish"]["view"] != null, "polish helper view spawned")
+	check(not g.helper_pad_labels[3].visible, "polish pad disappears once hired")
 
-	# Detailer: spawns view, hides pad.
-	g._move_to(Vector2(520.0, 960.0))
+	# Pre-rinse helper: spawns view, hides pad, handles loading.
+	g._move_to(g.pad_helper_pos(0))
 	g._interact()
-	g._move_to(g.pad_detailer_pos())
+	check(g.helper_hired[0] and bool(g.workers["pre_rinse"]["hired"]) and g.money == 745, "pre-rinse helper hired")
+	check(g.workers["pre_rinse"]["view"] != null, "pre-rinse view spawned")
+	check(not g.helper_pad_labels[0].visible, "pre-rinse pad disappears once hired")
+
+	# Soap and rinse helpers.
+	g._move_to(g.pad_helper_pos(1))
 	g._interact()
-	check(g.detailer_hired and bool(g.workers["detailer"]["hired"]) and g.money == 730, "detailer hired")
-	check(g.workers["detailer"]["view"] != null, "detailer view spawned")
-	check(not g.detailer_pad_label.visible, "detailer pad disappears once hired")
+	check(g.helper_hired[1] and bool(g.workers["soap"]["hired"]) and g.money == 720, "soap helper hired")
+	check(not g.helper_pad_labels[1].visible, "soap pad disappears once hired")
+	g._move_to(g.pad_helper_pos(2))
+	g._interact()
+	check(g.helper_hired[2] and bool(g.workers["rinse"]["hired"]) and g.money == 690, "rinse helper hired")
+	check(not g.helper_pad_labels[2].visible, "rinse pad disappears once hired")
+	check(g.hired_helper_count() == 4 and g.facility_label.text == "BAYS 1  CREW 4", "crew HUD shows four helpers")
+
 	# Helpers face their walk direction and reset the walk pose on arrival.
-	var dw: Dictionary = g.workers["detailer"]
+	var dw: Dictionary = g.workers["soap"]
 	var dview = dw["view"]
-	dw["pos"] = Vector2(520.0, 960.0)
+	dw["pos"] = NEUTRAL_POS
 	dw["target"] = Vector2(520.0, 1260.0)
 	dw["has_target"] = true
 	g._move_worker(dw, 0.1, 390.0)
@@ -539,33 +521,24 @@ func _test_helpers() -> void:
 	g._move_worker(dw, 0.2, 390.0)
 	check(absf(dview.rotation) < 0.001 and dview.scale.is_equal_approx(Vector2.ONE), "helper walk pose resets on arrival")
 
-	# Attendant: spawns view, hides pad.
-	g._move_to(Vector2(520.0, 960.0))
-	g._interact()
-	g._move_to(g.pad_attendant_pos())
-	g._interact()
-	check(g.attendant_hired and bool(g.workers["attendant"]["hired"]) and g.money == 695, "attendant hired")
-	check(g.workers["attendant"]["view"] != null, "attendant view spawned")
-	check(not g.attendant_pad_label.visible, "attendant pad disappears once hired")
-
-	# Buy second bay so detailer and player can work in parallel; leave the
+	# Buy second bay so the stage crew can process parallel cars; leave the
 	# player away from every station and let the helpers run.
-	g._move_to(Vector2(520.0, 960.0))
+	g._move_to(NEUTRAL_POS)
 	g._interact()
 	g._move_to(g.pad_bay_pos())
 	g._interact()
-	check(g.bays == 2 and g.money == 695 - 32, "second bay bought for helper test")
-	g._move_to(Vector2(520.0, 960.0))
+	check(g.bays == 2 and g.money == 690 - 32, "second bay bought for helper test")
+	g._move_to(NEUTRAL_POS)
 	g._interact()
 	for _i in 160:
 		g._world_tick()
 		g._update_cars(10.0)
 		if g.cars_washed >= 2:
 			break
-	check(g.cars_loaded >= 2, "attendant auto-loaded queued cars into bays")
-	check(g.cars_washed >= 1, "detailer washed cars while player was away")
-	check(g.stage_works >= 4, "detailer accumulated stage work")
-	check(g.earned == g.cars_washed * (int(g.level["car_value"]) + int(g.level["cashier_bonus"])), "cashier bonus applied to every car")
+	check(g.cars_loaded >= 2, "pre-rinse helper auto-loaded queued cars into bays")
+	check(g.cars_washed >= 1, "stage helpers washed cars while player was away")
+	check(g.stage_works >= 4, "stage helpers accumulated stage work")
+	check(g.earned == g.cars_washed * (int(g.level["car_value"]) + int(g.level["polish_bonus"])), "polish bonus applied to every car")
 	check(g.cars_label.text == "CARS %d" % g.cars_washed, "cars HUD updates")
 	check(g.queue_capacity() == 4, "queue capacity unchanged in helper test")
 	g.queue_free()
@@ -583,7 +556,7 @@ func _test_win_and_daily_save() -> void:
 		"stage_ticks": 1, "arrival_ticks": 1, "first_arrival_ticks": 1,
 		"goal_coins": 10, "car_value": 10,
 	}))
-	g._move_to(Vector2(520.0, 960.0))
+	g._move_to(NEUTRAL_POS)
 	g._world_tick()
 	g._update_cars(10.0)
 	check(g.queue.size() == 1 and bool((g.queue[0] as Dictionary)["arrived"]), "car ready in queue")
@@ -609,7 +582,7 @@ func _test_win_and_daily_save() -> void:
 	check(int(saved.get("goal_coins", 0)) == 10, "goal saved")
 	check(int(saved.get("cars_washed", -1)) == 1, "cars_washed stat saved")
 	check(int(saved.get("bays", -1)) == 1, "bays stat saved")
-	check(int(saved.get("equipment_level", -1)) == 0, "equipment_level stat saved")
+	check(int(saved.get("helpers_hired", -1)) == 0, "helpers_hired stat saved")
 	check(int(saved.get("stage_works", -1)) == 4, "stage_works stat saved")
 	check(int(saved.get("time_ms", 0)) > 0, "time saved")
 	check(SaveManager.current_streak("carwash", TEST_DATE) == 1, "carwash streak is 1")
@@ -628,7 +601,7 @@ func _test_practice_and_menu() -> void:
 	var dp1 := Gen.difficulty_params(1)
 	check(g.difficulty == 1, "practice difficulty 1")
 	check(int(g.level["max_bays"]) == int(dp1["max_bays"]), "practice d1 level from generator")
-	check((g.level["equipment_upgrade_costs"] as Array).size() == 2, "practice d1 has two equipment upgrades")
+	check((g.level["helper_costs"] as Array).size() == 4, "practice d1 has four helper costs")
 	g.earned = int(g.level["goal_coins"])
 	g._interact()
 	check(g.finished, "practice finishes on the goal")
