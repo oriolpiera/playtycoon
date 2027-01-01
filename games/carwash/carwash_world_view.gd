@@ -31,29 +31,26 @@ const PAD_SIZE := Vector2(140.0, 74.0)
 
 var bays := 1
 var max_bays := 3
-var equipment_level := 0
 var queue_capacity := 4
-var cashier_hired := false
+var polish_hired := false
 var bays_info: Array = []
 var pads: Array = []
 var _pads_sig := ""
 var _bays_sig := ""
 
 
-func configure(p_max_bays: int, p_bays: int, p_equipment: int, p_queue_capacity: int, p_bays_info: Array) -> void:
+func configure(p_max_bays: int, p_bays: int, p_queue_capacity: int, p_bays_info: Array) -> void:
 	max_bays = clampi(p_max_bays, 1, BAY_Y.size())
 	bays = clampi(p_bays, 1, max_bays)
-	equipment_level = maxi(0, p_equipment)
 	queue_capacity = clampi(p_queue_capacity, 1, QUEUE_SLOTS.size())
 	bays_info = p_bays_info.duplicate(true)
 	_bays_sig = ""
 	queue_redraw()
 
 
-func set_facility(p_bays: int, p_equipment: int, p_queue_capacity: int, p_bays_info: Array) -> void:
+func set_facility(p_bays: int, p_queue_capacity: int, p_bays_info: Array) -> void:
 	max_bays = maxi(max_bays, p_bays)
 	bays = clampi(p_bays, 1, max_bays)
-	equipment_level = maxi(0, p_equipment)
 	queue_capacity = clampi(p_queue_capacity, 1, QUEUE_SLOTS.size())
 	bays_info = p_bays_info.duplicate(true)
 	_bays_sig = ""
@@ -71,10 +68,10 @@ func set_bays(p_bays_info: Array) -> void:
 	queue_redraw()
 
 
-func set_cashier(value: bool) -> void:
-	if cashier_hired == value:
+func set_polish(value: bool) -> void:
+	if polish_hired == value:
 		return
-	cashier_hired = value
+	polish_hired = value
 	queue_redraw()
 
 
@@ -246,8 +243,9 @@ func _draw_bays() -> void:
 
 
 ## Reserved footprint for a bay that has not been built yet: translucent
-## outlined slot with a + marker and a label, replaced by the bay once bought.
-func _draw_unbuilt_bay(idx: int, y: float) -> void:
+## outlined lane replaced by the bay once bought. The BAY purchase pad sits on
+## this footprint, so no center marker is painted underneath it.
+func _draw_unbuilt_bay(_idx: int, y: float) -> void:
 	var rect := Rect2(LANE_RECT_X, y - BAY_HALF_H, LANE_RECT_W, BAY_HALF_H * 2.0)
 	Style.gradient_round_rect(self, rect, 24.0, Color(0.85, 0.90, 0.95, 0.10), Color(0.65, 0.72, 0.82, 0.06), 8)
 	Style.outline_round_rect(self, rect, 24.0, Color(0.85, 0.92, 1.0, 0.46), 3.5, 8)
@@ -256,13 +254,6 @@ func _draw_unbuilt_bay(idx: int, y: float) -> void:
 	while x < rect.end.x - 40.0:
 		draw_line(Vector2(x, y), Vector2(x + 28.0, y), Color(0.24, 0.31, 0.42, 0.28), 4.0, true)
 		x += 58.0
-	var c := Vector2(LANE_RECT_X + LANE_RECT_W * 0.5, y - 4.0)
-	var plus_c := c + Vector2(0.0, -14.0)
-	draw_circle(plus_c, 21.0, Color(0.10, 0.16, 0.22, 0.24))
-	draw_circle(plus_c, 17.0, Color(0.85, 0.92, 1.0, 0.22))
-	draw_line(plus_c + Vector2(-9.0, 0.0), plus_c + Vector2(9.0, 0.0), Color(1, 1, 1, 0.62), 4.0, true)
-	draw_line(plus_c + Vector2(0.0, -9.0), plus_c + Vector2(0.0, 9.0), Color(1, 1, 1, 0.62), 4.0, true)
-	_text_centered("BAY %d" % (idx + 1), c + Vector2(0.0, 30.0), 22, Color(0.18, 0.24, 0.34, 0.66))
 
 
 func _draw_bay(idx: int, y: float, active_stage: int, progress: float) -> void:
@@ -350,7 +341,7 @@ func _draw_cashier_booth() -> void:
 	var booth_art := Art.texture("carwash_booth")
 	if booth_art != null:
 		Art.draw_bottom_centered(self, booth_art, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 6.0), 132.0)
-		if cashier_hired:
+		if polish_hired:
 			draw_circle(Vector2(r.position.x + 16.0, r.position.y + 10.0), 5.0, Color("#7dff9e"))
 		else:
 			draw_circle(Vector2(r.position.x + 16.0, r.position.y + 10.0), 5.0, Color(1, 1, 1, 0.25))
@@ -377,8 +368,8 @@ func _draw_cashier_booth() -> void:
 	Style.gradient_round_rect(self, sign.grow(2.0), 6.0, outline, outline, 4)
 	Style.gradient_round_rect(self, sign, 6.0, Color("#ffe27a"), Color("#e8a318"), 4)
 	draw_circle(Vector2(sign.position.x + 17.0, sign.position.y + 12.0), 7.0, Color("#b8780d"))
-	if cashier_hired:
-		# Little register lamp when the cashier is on duty.
+	if polish_hired:
+		# Little register lamp when the polish helper is on duty.
 		draw_circle(Vector2(r.position.x + 16.0, r.position.y + 10.0), 5.0, Color("#7dff9e"))
 	else:
 		draw_circle(Vector2(r.position.x + 16.0, r.position.y + 10.0), 5.0, Color(1, 1, 1, 0.25))

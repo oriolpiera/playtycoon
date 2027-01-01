@@ -2,13 +2,14 @@ extends Node2D
 ## Car Wash Tycoon controller (movement prototype): the virtual joystick walks
 ## the car wash crew around a lot with a queue road and up to three wash bays.
 ## Cars drive in from the right, queue at the top road, and load into an empty
-## bay when the player stands at its entry (or automatically with the attendant).
-## Each car advances through four stages (pre-rinse, soap, rinse, polish) by
-## working the glowing station for the current stage: standing there while the
-## 100 ms tick runs fills the stage progress. The last stage pays the car
-## (+ cashier bonus when hired). Purchase pads build bays, upgrade equipment
-## (faster stages + queue slots) and hire the detailer, attendant and cashier.
-## The level economy (goal, prices, upgrade costs) comes from CarwashGenerator.
+## bay when the player stands at its entry (or automatically with the pre-rinse
+## helper). Each car advances through four stages (pre-rinse, soap, rinse,
+## polish) by working the glowing station for the current stage: standing there
+## while the 100 ms tick runs fills the stage progress. The last stage pays the
+## car (+ polish bonus when the polish helper is hired). Purchase pads build
+## bays and hire one helper per wash stage: the pre-rinse helper also auto-loads
+## queued cars, and the polish helper also adds the payment bonus.
+## The level economy (goal, prices, helper costs) comes from CarwashGenerator.
 
 const Gen := preload("res://games/carwash/carwash_generator.gd")
 const Daily := preload("res://core/daily_seed.gd")
@@ -35,20 +36,21 @@ const PLAY_MAX := Vector2(968.0, 1510.0)
 const START_POS := Vector2(520.0, 900.0)
 const PAD_RADIUS := 52.0
 const STAGE_COUNT := 4
+const HELPER_COUNT := 4
+const HELPER_KEYS := ["pre_rinse", "soap", "rinse", "polish"]
+const HELPER_NAMES := ["PRE-RINSE", "SOAP", "RINSE", "POLISH"]
+const HELPER_VARIANTS := [2, 1, 4, 3]
+const PAD_HELPER_POS := [
+	Vector2(240.0, 1450.0), Vector2(440.0, 1450.0),
+	Vector2(640.0, 1450.0), Vector2(840.0, 1450.0),
+]
 const STAGE_RADIUS := 82.0
 const LOAD_RADIUS := 118.0
 const CAR_SPAWN_POINT := Vector2(1060.0, 555.0)
 const CAR_QUEUE_SPEED := 560.0
 const CAR_TUNNEL_SPEED := 520.0
 const CAR_EXIT_SPEED := 620.0
-const DETAILER_SPEED := 390.0
-const ATTENDANT_SPEED := 390.0
-const CASHIER_POS := Vector2(146.0, 548.0)
-const PAD_BAY_POS := Vector2(150.0, 1450.0)
-const PAD_EQUIP_POS := Vector2(345.0, 1450.0)
-const PAD_DETAILER_POS := Vector2(540.0, 1450.0)
-const PAD_ATTENDANT_POS := Vector2(735.0, 1450.0)
-const PAD_CASHIER_POS := Vector2(920.0, 1450.0)
+const HELPER_SPEED := 390.0
 const CAMERA_ZOOM := 1.5
 
 var level: Dictionary = {}
@@ -69,7 +71,6 @@ var active_mouse := false
 var money := 0
 var earned := 0
 var bays := 1
-var equipment_level := 0
 var bay_stage: Array = []
 var bay_progress: Array = []
 var bay_views: Array = []
@@ -81,21 +82,14 @@ var cars_washed := 0
 var stage_works := 0
 var cars_loaded := 0
 var bays_bought := 0
-var equipment_bought := 0
 var car_counter := 0
 var pad_bay := PadZone.new()
-var pad_equip := PadZone.new()
-var pad_detailer := PadZone.new()
-var pad_attendant := PadZone.new()
-var pad_cashier := PadZone.new()
+var pad_helpers: Array = [PadZone.new(), PadZone.new(), PadZone.new(), PadZone.new()]
 var queue_flow := QueueFlow.new()
 
-# Hired helpers.
+# Hired station helpers: pre-rinse, soap, rinse, polish.
 var workers: Dictionary = {}
-var detailer_hired := false
-var detailer_timer := 0
-var attendant_hired := false
-var cashier_hired := false
+var helper_hired: Array = [false, false, false, false]
 
 var start_ms := 0
 var elapsed_ms := 0
@@ -131,10 +125,7 @@ var cars_label: Label
 var facility_label: Label
 var queue_label: Label
 var bay_pad_label: Label
-var equip_pad_label: Label
-var detailer_pad_label: Label
-var attendant_pad_label: Label
-var cashier_pad_label: Label
+var helper_pad_labels: Array = []
 
 
 func _ready() -> void:
@@ -175,7 +166,6 @@ func _prepare_level() -> void:
 	money = int(level["starting_money"])
 	earned = 0
 	bays = mini(int(level["starting_bays"]), WorldView.BAY_Y.size())
-	equipment_level = 0
 	bay_stage = []
 	bay_progress = []
 	bay_views = []
@@ -193,22 +183,21 @@ func _prepare_level() -> void:
 	stage_works = 0
 	cars_loaded = 0
 	bays_bought = 0
-	equipment_bought = 0
 	car_counter = 0
 	pad_bay.reset()
-	pad_equip.reset()
-	pad_detailer.reset()
-	pad_attendant.reset()
-	pad_cashier.reset()
+	for h in HELPER_COUNT:
+		(pad_helpers[h] as PadZone).reset()
 	queue_flow.reset(int(level["first_arrival_ticks"]))
-	workers = {
-		"detailer": {"hired": false, "pos": PAD_DETAILER_POS + Vector2(0.0, -32.0), "target": Vector2.ZERO, "has_target": false, "view": null, "phase": 0.0, "bay": -1},
-		"attendant": {"hired": false, "pos": PAD_ATTENDANT_POS + Vector2(0.0, -32.0), "target": Vector2.ZERO, "has_target": false, "view": null, "phase": 0.0, "bay": -1},
-	}
-	detailer_hired = false
-	detailer_timer = 0
-	attendant_hired = false
-	cashier_hired = false
+	helper_hired = [false, false, false, false]
+	workers = {}
+	for h in HELPER_COUNT:
+		var key: String = HELPER_KEYS[h]
+		workers[key] = {
+			"hired": false,
+			"pos": pad_helper_pos(h) + Vector2(0.0, -32.0),
+			"target": Vector2.ZERO, "has_target": false,
+			"view": null, "phase": 0.0,
+		}
 	player_pos = START_POS
 	move_dir = Vector2.ZERO
 	joystick_active = false
@@ -228,16 +217,12 @@ func max_bays_cap() -> int:
 	return mini(int(level["max_bays"]), WorldView.BAY_Y.size())
 
 
-func equipment_upgrade_count() -> int:
-	return (level["equipment_upgrade_costs"] as Array).size()
-
-
 func queue_capacity() -> int:
-	return int(level["queue_capacity"]) + equipment_level * int(level["equipment_upgrade_queue"])
+	return int(level["queue_capacity"])
 
 
 func stage_ticks_effective() -> int:
-	return maxi(1, int(level["stage_ticks"]) - equipment_level * int(level["equipment_upgrade_ticks"]))
+	return maxi(1, int(level["stage_ticks"]))
 
 
 func next_bay_cost() -> int:
@@ -249,43 +234,32 @@ func next_bay_cost() -> int:
 	return int(costs[bays])
 
 
-func next_equip_cost() -> int:
-	var costs: Array = level["equipment_upgrade_costs"]
-	if equipment_level >= costs.size():
+func helper_cost(index: int) -> int:
+	if index < 0 or index >= HELPER_COUNT:
 		return -1
-	return int(costs[equipment_level])
+	var costs: Array = level["helper_costs"]
+	if index >= costs.size():
+		return -1
+	return int(costs[index])
 
 
-func detailer_cost() -> int:
-	return int(level["detailer_cost"])
+func hired_helper_count() -> int:
+	var count := 0
+	for h in HELPER_COUNT:
+		if bool(helper_hired[h]):
+			count += 1
+	return count
 
 
-func attendant_cost() -> int:
-	return int(level["attendant_cost"])
-
-
-func cashier_cost() -> int:
-	return int(level["cashier_cost"])
-
-
+## Bay expansion pad sits on the next unbuilt lane footprint, like the
+## workshop expansion pad in Carpentry Tycoon.
 func pad_bay_pos() -> Vector2:
-	return PAD_BAY_POS
+	var next_slot := mini(bays, max_bays_cap() - 1)
+	return world_view.bay_center(next_slot)
 
 
-func pad_equip_pos() -> Vector2:
-	return PAD_EQUIP_POS
-
-
-func pad_detailer_pos() -> Vector2:
-	return PAD_DETAILER_POS
-
-
-func pad_attendant_pos() -> Vector2:
-	return PAD_ATTENDANT_POS
-
-
-func pad_cashier_pos() -> Vector2:
-	return PAD_CASHIER_POS
+func pad_helper_pos(index: int) -> Vector2:
+	return PAD_HELPER_POS[clampi(index, 0, HELPER_COUNT - 1)]
 
 
 func _bay_info() -> Array:
@@ -324,7 +298,7 @@ func _build_scene() -> void:
 	add_child(world_viewport)
 
 	world_view = WorldView.new()
-	world_view.configure(max_bays_cap(), bays, equipment_level, queue_capacity(), _bay_info())
+	world_view.configure(max_bays_cap(), bays, queue_capacity(), _bay_info())
 	world_viewport.add_child(world_view)
 
 	npc_layer = Node2D.new()
@@ -396,10 +370,9 @@ func _build_scene() -> void:
 
 	queue_label = _station_label("QUEUE 0/4", Rect2(430.0, 452.0, 220.0, 34.0), Color("#ffe6a8"))
 	bay_pad_label = _pad_label()
-	equip_pad_label = _pad_label()
-	detailer_pad_label = _pad_label()
-	attendant_pad_label = _pad_label()
-	cashier_pad_label = _pad_label()
+	helper_pad_labels = []
+	for _h in HELPER_COUNT:
+		helper_pad_labels.append(_pad_label())
 
 
 func _make_viewport_display() -> TextureRect:
@@ -598,14 +571,10 @@ func _interact() -> void:
 	# Hidden pads (maxed/capped/already hired) must not react to foot traffic.
 	if pad_bay.entered(player_pos, pad_bay_pos(), PAD_RADIUS) and next_bay_cost() >= 0:
 		_try_buy_bay()
-	if pad_equip.entered(player_pos, pad_equip_pos(), PAD_RADIUS) and next_equip_cost() >= 0:
-		_try_upgrade_equipment()
-	if pad_detailer.entered(player_pos, pad_detailer_pos(), PAD_RADIUS) and not detailer_hired:
-		_try_hire_detailer()
-	if pad_attendant.entered(player_pos, pad_attendant_pos(), PAD_RADIUS) and not attendant_hired:
-		_try_hire_attendant()
-	if pad_cashier.entered(player_pos, pad_cashier_pos(), PAD_RADIUS) and not cashier_hired:
-		_try_hire_cashier()
+	for h in HELPER_COUNT:
+		if (pad_helpers[h] as PadZone).entered(player_pos, pad_helper_pos(h), PAD_RADIUS) \
+				and not bool(helper_hired[h]):
+			_try_hire_helper(h)
 	_sync_labels()
 	if not finished and earned >= int(level["goal_coins"]):
 		_win()
@@ -629,30 +598,11 @@ func _try_buy_bay() -> void:
 	bay_views.append(null)
 	bay_customers.append(null)
 	bay_view_pos.append(Vector2.ZERO)
-	world_view.set_facility(bays, equipment_level, queue_capacity(), _bay_info())
+	world_view.set_facility(bays, queue_capacity(), _bay_info())
 	var lane_center: Vector2 = world_view.bay_center(bays - 1)
 	Juice.dust(fx_layer, lane_center, Color("#bfeaff"))
 	AudioManager.play("unlock", 1.05, -4.0)
 	_float_text("+1 BAY", lane_center + Vector2(0.0, -70.0), Color("#9ff0b0"))
-
-
-func _try_upgrade_equipment() -> void:
-	var cost := next_equip_cost()
-	if cost < 0:
-		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("EQUIP MAX", pad_equip_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
-		return
-	if money < cost:
-		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, pad_equip_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
-		return
-	money -= cost
-	equipment_level += 1
-	equipment_bought += 1
-	world_view.set_facility(bays, equipment_level, queue_capacity(), _bay_info())
-	Juice.dust(fx_layer, Vector2(590.0, 1340.0), Color("#9ff0ff"))
-	AudioManager.play("unlock", 0.95, -4.0)
-	_float_text("EQUIP LV %d" % equipment_level, pad_equip_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
 
 
 # --- world tick (cars + automation) ----------------------------------------
@@ -685,27 +635,26 @@ func _world_tick() -> void:
 	if queue_flow.tick_spawn(int(level["arrival_ticks"])):
 		if queue.size() < queue_capacity():
 			_spawn_car()
-	# 4. Attendant auto-loads queued cars into every empty bay.
-	if attendant_hired:
+	# 4. Pre-rinse helper auto-loads queued cars into every empty bay.
+	if bool(helper_hired[0]):
 		for i in bays:
 			if int(bay_stage[i]) >= 0:
 				continue
 			if queue.is_empty() or not bool((queue[0] as Dictionary)["arrived"]):
 				break
 			_load_bay_from_queue(i)
-			_attendant_note_load(i)
-	# 5. Detailer works an active bay that was not already worked this tick.
-	if detailer_hired:
-		if detailer_timer > 0:
-			detailer_timer -= 1
-		if detailer_timer == 0:
-			for i in bays:
-				if int(bay_stage[i]) >= 0 and not worked.has(i):
-					_work_bay(i)
-					worked.append(i)
-					detailer_timer = int(level["detailer_ticks"])
-					_detailer_note_work(i)
-					break
+			_helper_note_action(0, i)
+	# 5. Station helpers: each works one active bay at its own stage per tick.
+	for h in HELPER_COUNT:
+		if not bool(helper_hired[h]):
+			continue
+		for i in bays:
+			if int(bay_stage[i]) != h or worked.has(i):
+				continue
+			_work_bay(i)
+			worked.append(i)
+			_helper_note_action(h, i)
+			break
 	_sync_bays_view()
 	_sync_labels()
 	if not finished and earned >= int(level["goal_coins"]):
@@ -777,8 +726,8 @@ func _work_bay(bay: int) -> void:
 
 func _finish_car(bay: int) -> void:
 	var amount := int(level["car_value"])
-	if cashier_hired:
-		amount += int(level["cashier_bonus"])
+	if bool(helper_hired[3]):
+		amount += int(level["polish_bonus"])
 	money += amount
 	earned += amount
 	cars_washed += 1
@@ -913,115 +862,45 @@ func _move_worker(w: Dictionary, delta: float, speed: float) -> void:
 func _update_workers(delta: float) -> void:
 	if finished:
 		return
-	# Detailer walks toward the car it is assigned to (first active bay).
-	if detailer_hired:
-		var w: Dictionary = workers["detailer"]
-		var target_bay := -1
-		var current_bay := int(w["bay"])
-		if current_bay >= 0 and current_bay < bays and int(bay_stage[current_bay]) >= 0:
-			target_bay = current_bay
-		else:
-			for i in bays:
-				if int(bay_stage[i]) >= 0:
-					target_bay = i
-					break
-		w["bay"] = target_bay
-		if target_bay >= 0:
-			w["target"] = world_view.station_point(target_bay, int(bay_stage[target_bay]))
-			w["has_target"] = true
+	for h in HELPER_COUNT:
+		if not bool(helper_hired[h]):
+			continue
+		var w: Dictionary = workers[HELPER_KEYS[h]]
 		if bool(w["has_target"]):
-			_move_worker(w, delta, DETAILER_SPEED)
-	# Attendant walks toward bays it loads.
-	if attendant_hired:
-		var aw: Dictionary = workers["attendant"]
-		if bool(aw["has_target"]):
-			_move_worker(aw, delta, ATTENDANT_SPEED)
+			_move_worker(w, delta, HELPER_SPEED)
 
 
-func _detailer_note_work(bay: int) -> void:
-	var w: Dictionary = workers["detailer"]
-	w["bay"] = bay
-	w["target"] = world_view.station_point(bay, int(bay_stage[bay])) if int(bay_stage[bay]) >= 0 else world_view.station_point(bay, STAGE_COUNT - 1)
+func _helper_note_action(index: int, bay: int) -> void:
+	var w: Dictionary = workers[HELPER_KEYS[index]]
+	w["target"] = world_view.station_point(bay, index)
 	w["has_target"] = true
 
 
-func _attendant_note_load(bay: int) -> void:
-	var aw: Dictionary = workers["attendant"]
-	aw["target"] = world_view.station_point(bay, 0)
-	aw["has_target"] = true
-
-
-func _try_hire_detailer() -> void:
-	if detailer_hired:
+func _try_hire_helper(index: int) -> void:
+	if index < 0 or index >= HELPER_COUNT or bool(helper_hired[index]):
 		return
-	var cost := detailer_cost()
+	var cost := helper_cost(index)
 	if money < cost:
 		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, pad_detailer_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		_float_text("NEED %d" % cost, pad_helper_pos(index) + Vector2(0.0, -84.0), Color("#ffb3bd"))
 		return
 	money -= cost
-	detailer_hired = true
-	detailer_timer = int(level["detailer_ticks"])
-	var w: Dictionary = workers["detailer"]
+	helper_hired[index] = true
+	var w: Dictionary = workers[HELPER_KEYS[index]]
 	w["hired"] = true
-	w["bay"] = -1
 	w["has_target"] = false
-	w["pos"] = pad_detailer_pos() + Vector2(0.0, -36.0)
+	w["pos"] = pad_helper_pos(index) + Vector2(0.0, -36.0)
 	var wv = WorkerView.new()
-	wv.setup(96.0, 1)
+	wv.setup(96.0, int(HELPER_VARIANTS[index]))
 	wv.position = w["pos"]
 	npc_layer.add_child(wv)
 	w["view"] = wv
 	wv.appear()
+	if index == 3:
+		world_view.set_polish(true)
 	Juice.dust(fx_layer, w["pos"], Color("#fff1b8"))
 	AudioManager.play("unlock", 1.05, -4.0)
-	_float_text("DETAILER HIRED", pad_detailer_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
-
-
-func _try_hire_attendant() -> void:
-	if attendant_hired:
-		return
-	var cost := attendant_cost()
-	if money < cost:
-		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, pad_attendant_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
-		return
-	money -= cost
-	attendant_hired = true
-	var w: Dictionary = workers["attendant"]
-	w["hired"] = true
-	w["has_target"] = false
-	w["pos"] = pad_attendant_pos() + Vector2(0.0, -36.0)
-	var wv = WorkerView.new()
-	wv.setup(96.0, 2)
-	wv.position = w["pos"]
-	npc_layer.add_child(wv)
-	w["view"] = wv
-	wv.appear()
-	Juice.dust(fx_layer, w["pos"], Color("#fff1b8"))
-	AudioManager.play("unlock", 1.05, -4.0)
-	_float_text("ATTENDANT HIRED", pad_attendant_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
-
-
-func _try_hire_cashier() -> void:
-	if cashier_hired:
-		return
-	var cost := cashier_cost()
-	if money < cost:
-		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, pad_cashier_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
-		return
-	money -= cost
-	cashier_hired = true
-	world_view.set_cashier(true)
-	var wv = WorkerView.new()
-	wv.setup(76.0, 3)
-	wv.position = CASHIER_POS
-	npc_layer.add_child(wv)
-	wv.appear()
-	Juice.dust(fx_layer, CASHIER_POS, Color("#fff1b8"))
-	AudioManager.play("unlock", 1.0, -4.0)
-	_float_text("CASHIER HIRED", pad_cashier_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_float_text("%s HIRED" % HELPER_NAMES[index], pad_helper_pos(index) + Vector2(0.0, -84.0), Color("#9ff0b0"))
 
 
 # --- labels / feedback -----------------------------------------------------
@@ -1029,7 +908,7 @@ func _try_hire_cashier() -> void:
 func _sync_labels() -> void:
 	coins_label.text = "%d" % money
 	cars_label.text = "CARS %d" % cars_washed
-	facility_label.text = "BAYS %d  EQ %d" % [bays, equipment_level]
+	facility_label.text = "BAYS %d  CREW %d" % [bays, hired_helper_count()]
 	progress_label.text = "Earned %d / %d" % [earned, int(level["goal_coins"])]
 	queue_label.text = "QUEUE %d/%d" % [queue.size(), queue_capacity()]
 	_sync_pads()
@@ -1040,14 +919,10 @@ func _sync_pads() -> void:
 	var pads: Array = []
 	var bcost := next_bay_cost()
 	_sync_pad(bay_pad_label, pad_bay_pos(), bcost >= 0, "BAY", maxi(0, bcost), bcost >= 0 and money >= bcost, pads)
-	var ecost := next_equip_cost()
-	_sync_pad(equip_pad_label, pad_equip_pos(), ecost >= 0, "EQUIP", maxi(0, ecost), ecost >= 0 and money >= ecost, pads)
-	var dcost := detailer_cost()
-	_sync_pad(detailer_pad_label, pad_detailer_pos(), not detailer_hired, "DETAILER", dcost, money >= dcost, pads)
-	var acost := attendant_cost()
-	_sync_pad(attendant_pad_label, pad_attendant_pos(), not attendant_hired, "ATTENDANT", acost, money >= acost, pads)
-	var ccost := cashier_cost()
-	_sync_pad(cashier_pad_label, pad_cashier_pos(), not cashier_hired, "CASHIER", ccost, money >= ccost, pads)
+	for h in HELPER_COUNT:
+		var cost := helper_cost(h)
+		_sync_pad(helper_pad_labels[h], pad_helper_pos(h), not bool(helper_hired[h]),
+			HELPER_NAMES[h], cost, money >= cost, pads)
 	world_view.set_pads(pads)
 
 
@@ -1069,15 +944,18 @@ func _update_hint() -> void:
 			active_bay = i
 			break
 	if active_bay < 0 and not queue.is_empty():
-		text = "Stand at an empty bay to load the queued car - hire an ATTENDANT to auto-load"
+		if not bool(helper_hired[0]):
+			text = "Stand at an empty bay to load the queued car - hire PRE-RINSE to auto-load"
+		else:
+			text = "The PRE-RINSE helper is loading queued cars into empty bays"
 	elif active_bay >= 0:
 		var stage := int(bay_stage[active_bay])
 		var stage_name: String = WorldView.STAGE_NAMES[clampi(stage, 0, STAGE_COUNT - 1)]
 		text = "Walk to the glowing %s station and hold there to finish the stage" % stage_name
 	elif cars_washed > 0:
-		text = "Cars arrive from the right - build bays, upgrade equipment and hire helpers"
-	if bays >= max_bays_cap() and equipment_upgrade_count() > 0 and equipment_level >= equipment_upgrade_count():
-		text = "Car wash fully upgraded - reach the coin goal as fast as you can"
+		text = "Cars arrive from the right - build bays and hire station helpers"
+	if bays >= max_bays_cap() and hired_helper_count() >= HELPER_COUNT:
+		text = "Car wash fully staffed and expanded - reach the coin goal as fast as you can"
 	hint_label.text = text
 
 
@@ -1122,13 +1000,11 @@ func _win() -> void:
 			"time_ms": elapsed_ms,
 			"goal_coins": int(level["goal_coins"]),
 			"bays": bays,
-			"equipment_level": equipment_level,
 			"cars_washed": cars_washed,
 			"stage_works": stage_works,
 			"cars_loaded": cars_loaded,
-			"detailer_hired": detailer_hired,
-			"attendant_hired": attendant_hired,
-			"cashier_hired": cashier_hired,
+			"helpers_hired": hired_helper_count(),
+			"helper_hired": helper_hired.duplicate(),
 		})
 		var streak_text := "Streak: %d" % int(rec["streak"])
 		if bool(rec["new_best"]):

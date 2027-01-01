@@ -1,8 +1,9 @@
 class_name CarwashWorkerView
 extends Node2D
 ## Vector-drawn car wash crew: variant 0 is the player (blue overalls and red
-## cap), 1 the detailer (green cap + sponge), 2 the attendant (orange cap +
-## towel), 3 the cashier (teal visor).
+## cap), 1 soap helper (green cap + sponge), 2 pre-rinse helper (orange cap +
+## towel), 3 polish helper (teal visor + coin), 4 rinse helper (tinted soap
+## helper art).
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
 const Art := preload("res://games/carwash/carwash_art.gd")
@@ -10,10 +11,11 @@ const Art := preload("res://games/carwash/carwash_art.gd")
 const SKIN_TOP := Color("#ffe2c4")
 const SKIN_BOTTOM := Color("#f2bd91")
 
-const ART_KEYS := ["carwash_player", "carwash_detailer", "carwash_attendant", "carwash_cashier"]
+const ART_KEYS := ["carwash_player", "carwash_detailer", "carwash_attendant", "carwash_cashier", "carwash_detailer"]
+const ART_TINTS := [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color(0.68, 0.86, 1.0)]
 
 var size := 114.0
-var variant := 0  # 0 player, 1 detailer, 2 attendant, 3 cashier
+var variant := 0  # 0 player, 1 soap, 2 pre-rinse, 3 polish, 4 rinse
 var facing := "front"  # "front" walking down/idle, "back" walking up
 
 
@@ -54,7 +56,7 @@ func _draw() -> void:
 	if art == null:
 		art = Art.texture(art_key)
 	if art != null:
-		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14)
+		Art.draw_bottom_centered(self, art, Vector2(0.0, s * 0.46), s * 1.14, ART_TINTS[clampi(variant, 0, ART_TINTS.size() - 1)])
 		return
 	# Shoes.
 	for bx in [-0.13, 0.03]:
@@ -84,6 +86,9 @@ func _draw() -> void:
 	elif variant == 3:
 		overall_top = Color("#2fb3b0")
 		overall_bottom = Color("#1b767c")
+	elif variant == 4:
+		overall_top = Color("#5d9ee8")
+		overall_bottom = Color("#2f5fa8")
 	var overalls := Rect2(-s * 0.16, s * 0.02, s * 0.32, s * 0.32)
 	Style.gradient_round_rect(self, overalls, s * 0.05, overall_top, overall_bottom, 4)
 	draw_line(Vector2(-s * 0.10, -s * 0.02), Vector2(-s * 0.10, s * 0.03), overall_bottom, s * 0.03, true)
@@ -105,6 +110,9 @@ func _draw() -> void:
 	elif variant == 3:
 		cap_top = Color("#58cbc7")
 		cap_bottom = Color("#2b8b90")
+	elif variant == 4:
+		cap_top = Color("#79b8ff")
+		cap_bottom = Color("#3c74c4")
 	var cap := Rect2(-s * 0.17, -s * 0.50, s * 0.34, s * 0.11)
 	Style.gradient_round_rect(self, cap.grow(line * 0.45), s * 0.05, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 	Style.gradient_round_rect(self, cap, s * 0.05, cap_top, cap_bottom, 4)
@@ -119,9 +127,8 @@ func _draw() -> void:
 			Vector2(-s * 0.175, -s * 0.405), Vector2(-s * 0.10, -s * 0.395),
 			Vector2(-s * 0.14, -s * 0.37),
 		]), cap_bottom)
-	# Variant tools: sponge for the detailer, towel for the attendant, coin for
-	# the cashier.
-	if variant == 1:
+	# Variant tools: sponge for soap, towel for pre-rinse, coin for polish.
+	if variant == 1 or variant == 4:
 		var sp := Vector2(s * 0.30, s * 0.16)
 		Style.gradient_round_rect(self, Rect2(sp.x - s * 0.10, sp.y - s * 0.06, s * 0.20, s * 0.14), s * 0.05, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 		Style.gradient_round_rect(self, Rect2(sp.x - s * 0.085, sp.y - s * 0.045, s * 0.17, s * 0.11), s * 0.04, Color("#ffe27a"), Color("#e6a321"), 4)

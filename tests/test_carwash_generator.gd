@@ -45,14 +45,11 @@ func make_level(over: Dictionary = {}) -> Dictionary:
 	var lvl := {
 		"version": 1, "game": "carwash", "seed": 7, "difficulty": 4, "tick_ms": 100,
 		"starting_money": 30, "starting_bays": 1, "queue_capacity": 4,
-		"car_value": 10, "cashier_bonus": 5, "detailer_ticks": 2,
-		"first_arrival_ticks": 2, "equipment_upgrade_ticks": 1,
-		"equipment_upgrade_queue": 1, "bay_cost_growth": 1.25,
-		"stage_ticks": 10, "arrival_ticks": 5, "bay_base_cost": 25,
-		"max_bays": 2, "bay_costs": [25, 32],
-		"detailer_cost": 30, "attendant_cost": 35, "cashier_cost": 40,
-		"equipment_upgrade_costs": [20, 30],
-		"goal_coins": 100, "par_ticks": 100, "solution": [],
+		"car_value": 10, "polish_bonus": 5, "first_arrival_ticks": 2,
+		"bay_cost_growth": 1.25, "stage_ticks": 10, "arrival_ticks": 5,
+		"bay_base_cost": 25, "max_bays": 2, "bay_costs": [25, 32],
+		"helper_costs": [30, 35, 40, 50], "goal_coins": 100, "par_ticks": 100,
+		"solution": [],
 	}
 	for k in over:
 		lvl[k] = over[k]
@@ -80,9 +77,11 @@ func replay(level: Dictionary, solution: Array) -> Dictionary:
 	return state
 
 
-func solution_has_action(solution: Array, action: String) -> bool:
+func solution_has_action(solution: Array, action: String, arg: int = -999) -> bool:
 	for e in solution:
-		if str((e as Array)[1]) == action:
+		if str((e as Array)[1]) != action:
+			continue
+		if arg == -999 or int((e as Array)[2]) == arg:
 			return true
 	return false
 
@@ -97,20 +96,22 @@ func test_config() -> void:
 	check(int(cfg["starting_money"]) == 30, "starts with 30 coins")
 	check(int(cfg["queue_capacity"]) == 4, "queue capacity 4")
 	check(int(cfg["car_value"]) == 10, "car value 10")
-	check(int(cfg["cashier_bonus"]) == 5, "cashier bonus 5")
-	check(int(cfg["detailer_ticks"]) == 2, "detailer interval 2 ticks")
+	check(int(cfg["polish_bonus"]) == 5, "polish bonus 5")
 	check(int(cfg["first_arrival_ticks"]) == 2, "first arrival after 2 ticks")
-	check(int(cfg["equipment_upgrade_ticks"]) == 1, "equipment upgrade -1 stage tick")
-	check(int(cfg["equipment_upgrade_queue"]) == 1, "equipment upgrade +1 queue slot")
+	check(not cfg.has("equipment_upgrade_costs"), "no equipment upgrades in config")
+	check(not cfg.has("detailer_cost"), "no separate detailer in config")
 	check((cfg["difficulties"] as Array).size() == 6, "6 difficulty rows")
 	for d in range(1, 7):
 		var params := Gen.difficulty_params(d)
 		check(int(params["level"]) == d, "params %d level" % d)
 		check(int(params["goal_coins"]) % 10 == 0, "d=%d goal multiple of 10" % d)
 		check(int(params["par_min_ticks"]) < int(params["par_max_ticks"]), "d=%d par window ordered" % d)
-		check((params["equipment_upgrade_costs"] as Array).size() == 2, "d=%d two equipment upgrade tiers" % d)
-		var upgrades: Array = params["equipment_upgrade_costs"]
-		check(int(upgrades[0]) > 0 and int(upgrades[1]) > int(upgrades[0]), "d=%d equipment costs increasing" % d)
+		var helpers: Array = params["helper_costs"]
+		check(helpers.size() == Rules.HELPER_COUNT, "d=%d four stage helper costs" % d)
+		for i in helpers.size():
+			check(int(helpers[i]) > 0, "d=%d helper %d positive" % [d, i])
+			if i > 0:
+				check(int(helpers[i]) > int(helpers[i - 1]), "d=%d helper costs increasing at %d" % [d, i])
 		check(int(params["max_bays"]) >= int(params["starting_bays"]) + 1, "d=%d room to buy bays" % d)
 		check(int(params["max_bays"]) <= 3, "d=%d bay cap fits the world" % d)
 		check(int(params["arrival_ticks"]) >= 1, "d=%d arrival interval positive" % d)
@@ -153,8 +154,9 @@ func test_actions() -> void:
 	check((state["bay_work_tick"] as Array) == [-1], "initial work tick -1")
 	check(int(state["queue"]) == 0, "initial queue empty")
 	check(int(state["arrival_timer"]) == 2, "initial arrival timer")
-	check(int(state["equipment_level"]) == 0, "initial equipment level")
-	check(not bool(state["detailer_hired"]) and not bool(state["attendant_hired"]) and not bool(state["cashier_hired"]), "nobody hired")
+	check((state["helper_hired"] as Array) == [false, false, false, false], "no helpers hired initially")
+	check(int(state["helpers_hired"]) == 0, "helpers_hired stat 0")
+	check(not state.has("equipment_level"), "no equipment state")
 	check(int(state["cars_washed"]) == 0 and int(state["stage_works"]) == 0, "initial stats zero")
 
 	# load_bay + work through four stages and payment.
@@ -173,7 +175,6 @@ func test_actions() -> void:
 	s1["tick"] = 1
 	check(Rules.apply_action(lv2, s1, "work", 0), "work completes pre-rinse stage")
 	check((s1["bay_stage"] as Array) == [1] and (s1["bay_progress"] as Array) == [0], "car advances to soap stage")
-	# Finish the remaining three stages (2 works each).
 	var tick := 2
 	for _i in 6:
 		s1["tick"] = tick
@@ -185,71 +186,54 @@ func test_actions() -> void:
 	check(int(s1["stage_works"]) == 8, "stage_works stat")
 	check(not Rules.apply_action(lv2, s1, "work", 0), "empty bay cannot be worked")
 
-	# Cashier adds bonus to each completed car.
+	# Polish helper adds the bonus to each completed car.
 	var lv_bonus := make_level({"stage_ticks": 1})
 	var sb := Rules.new_state(lv_bonus)
 	sb["queue"] = 1
-	sb["cashier_hired"] = true
+	(sb["helper_hired"] as Array)[Rules.POLISH] = true
 	Rules.apply_action(lv_bonus, sb, "load_bay", 0)
 	for t in Rules.STAGE_COUNT:
 		sb["tick"] = t
 		check(Rules.apply_action(lv_bonus, sb, "work", 0), "one-tick stage %d" % t)
-	check(int(sb["earned"]) == 15 and int(sb["money"]) == 45, "cashier bonus paid with car")
+	check(int(sb["earned"]) == 15 and int(sb["money"]) == 45, "polish bonus paid with car")
 
 	# buy_bay prices grow and respect the cap.
-	var s2 := Rules.new_state(make_level({"starting_money": 100, "max_bays": 3, "bay_costs": [25, 32, 40]}))
-	check(Rules.next_bay_cost(make_level({"max_bays": 3, "bay_costs": [25, 32, 40]}), s2) == 32, "next bay cost at 1 owned")
-	check(Rules.apply_action(make_level({"max_bays": 3, "bay_costs": [25, 32, 40]}), s2, "buy_bay"), "buy second bay")
+	var bay_lv := make_level({"starting_money": 100, "max_bays": 3, "bay_costs": [25, 32, 40]})
+	var s2 := Rules.new_state(bay_lv)
+	check(Rules.next_bay_cost(bay_lv, s2) == 32, "next bay cost at 1 owned")
+	check(Rules.apply_action(bay_lv, s2, "buy_bay"), "buy second bay")
 	check(int(s2["money"]) == 68 and int(s2["bays"]) == 2, "second bay cost 32")
 	check((s2["bay_stage"] as Array).size() == 2 and (s2["bay_stage"] as Array) == [-1, -1], "new bay arrays appended")
 	check(int(s2["bays_bought"]) == 1, "bays_bought stat")
-	check(Rules.apply_action(make_level({"max_bays": 3, "bay_costs": [25, 32, 40]}), s2, "buy_bay"), "buy third bay")
+	check(Rules.apply_action(bay_lv, s2, "buy_bay"), "buy third bay")
 	check(int(s2["money"]) == 28 and int(s2["bays"]) == 3 and (s2["bay_stage"] as Array).size() == 3, "third bay cost 40")
-	check(not Rules.apply_action(make_level({"max_bays": 3, "bay_costs": [25, 32, 40]}), s2, "buy_bay"), "bay cap blocks buying")
-	check(Rules.next_bay_cost(make_level({"max_bays": 3, "bay_costs": [25, 32, 40]}), s2) == -1, "no next bay at cap")
+	check(not Rules.apply_action(bay_lv, s2, "buy_bay"), "bay cap blocks buying")
+	check(Rules.next_bay_cost(bay_lv, s2) == -1, "no next bay at cap")
 	var s2b := Rules.new_state(make_level())
 	s2b["money"] = 31
 	check(not Rules.apply_action(make_level(), s2b, "buy_bay"), "buy_bay rejected when one coin short")
 
-	# upgrade_equipment: costs, stage speed, queue capacity.
-	var s3 := Rules.new_state(make_level({"starting_money": 100}))
-	check(Rules.next_equipment_upgrade_cost(make_level(), s3) == 20, "first equipment upgrade cost 20")
-	check(Rules.stage_ticks(make_level(), s3) == 10 and Rules.queue_capacity(make_level(), s3) == 4, "base stage and queue values")
-	check(Rules.apply_action(make_level(), s3, "upgrade_equipment"), "first equipment upgrade")
-	check(int(s3["money"]) == 80 and int(s3["equipment_level"]) == 1, "equipment level 1")
-	check(Rules.stage_ticks(make_level(), s3) == 9 and Rules.queue_capacity(make_level(), s3) == 5, "equipment level 1 bonuses")
-	check(int(s3["equipment_upgrades_bought"]) == 1, "equipment upgrade stat")
-	check(Rules.apply_action(make_level(), s3, "upgrade_equipment"), "second equipment upgrade")
-	check(int(s3["money"]) == 50 and int(s3["equipment_level"]) == 2, "equipment level 2")
-	check(Rules.stage_ticks(make_level(), s3) == 8 and Rules.queue_capacity(make_level(), s3) == 6, "equipment level 2 bonuses")
-	check(not Rules.apply_action(make_level(), s3, "upgrade_equipment"), "no equipment upgrade beyond final tier")
-	check(Rules.next_equipment_upgrade_cost(make_level(), s3) == -1, "no equipment upgrade cost at max")
-	var s3b := Rules.new_state(make_level({"starting_money": 19}))
-	check(not Rules.apply_action(make_level(), s3b, "upgrade_equipment"), "upgrade_equipment rejected when short")
-	# Stage ticks floor at 1.
-	var lv_floor := make_level({"stage_ticks": 2, "equipment_upgrade_costs": [10, 20, 30]})
-	var s3c := Rules.new_state(make_level({"stage_ticks": 2, "starting_money": 100, "equipment_upgrade_costs": [10, 20, 30]}))
-	for _i in 3:
-		Rules.apply_action(lv_floor, s3c, "upgrade_equipment")
-	check(Rules.stage_ticks(lv_floor, s3c) == 1, "stage_ticks floors at 1")
-
-	# hire_detailer / hire_attendant / hire_cashier.
-	var s4 := Rules.new_state(make_level({"starting_money": 200}))
-	check(Rules.apply_action(make_level({"starting_money": 200}), s4, "hire_detailer"), "hire detailer")
-	check(int(s4["money"]) == 170 and bool(s4["detailer_hired"]) and int(s4["detailer_timer"]) == 2, "detailer hired with timer")
-	check(not Rules.apply_action(make_level({"starting_money": 200}), s4, "hire_detailer"), "cannot hire detailer twice")
-	check(Rules.apply_action(make_level({"starting_money": 200}), s4, "hire_attendant"), "hire attendant")
-	check(int(s4["money"]) == 135 and bool(s4["attendant_hired"]), "attendant hired")
-	check(not Rules.apply_action(make_level({"starting_money": 200}), s4, "hire_attendant"), "cannot hire attendant twice")
-	check(Rules.apply_action(make_level({"starting_money": 200}), s4, "hire_cashier"), "hire cashier")
-	check(int(s4["money"]) == 95 and bool(s4["cashier_hired"]), "cashier hired")
-	check(not Rules.apply_action(make_level({"starting_money": 200}), s4, "hire_cashier"), "cannot hire cashier twice")
+	# hire_helper: one station helper per stage, each paid once.
+	var lv_hire := make_level({"starting_money": 200})
+	var s4 := Rules.new_state(lv_hire)
+	check(Rules.helper_cost(lv_hire, 0) == 30 and Rules.helper_cost(lv_hire, 3) == 50, "helper cost table")
+	check(Rules.helper_cost(lv_hire, -1) == -1 and Rules.helper_cost(lv_hire, 4) == -1, "helper cost out of range")
+	check(Rules.apply_action(lv_hire, s4, "hire_helper", 0), "hire pre-rinse helper")
+	check(int(s4["money"]) == 170 and bool((s4["helper_hired"] as Array)[0]), "pre-rinse helper hired")
+	check(int(s4["helpers_hired"]) == 1, "helpers_hired stat")
+	check(not Rules.apply_action(lv_hire, s4, "hire_helper", 0), "cannot hire the same helper twice")
+	check(Rules.apply_action(lv_hire, s4, "hire_helper", 1), "hire soap helper")
+	check(int(s4["money"]) == 135 and bool((s4["helper_hired"] as Array)[1]), "soap helper hired")
+	check(Rules.apply_action(lv_hire, s4, "hire_helper", 2), "hire rinse helper")
+	check(int(s4["money"]) == 95 and bool((s4["helper_hired"] as Array)[2]), "rinse helper hired")
+	check(Rules.apply_action(lv_hire, s4, "hire_helper", 3), "hire polish helper")
+	check(int(s4["money"]) == 45 and bool((s4["helper_hired"] as Array)[3]), "polish helper hired")
+	check(not Rules.apply_action(lv_hire, s4, "hire_helper", -1), "negative helper index rejected")
+	check(not Rules.apply_action(lv_hire, s4, "hire_helper", 4), "out-of-range helper index rejected")
 	var s4b := Rules.new_state(make_level({"starting_money": 29}))
-	check(not Rules.apply_action(make_level({"starting_money": 29}), s4b, "hire_detailer"), "detailer rejected when short")
-	s4b["money"] = 34
-	check(not Rules.apply_action(make_level({"starting_money": 29}), s4b, "hire_attendant"), "attendant rejected when short")
-	s4b["money"] = 39
-	check(not Rules.apply_action(make_level({"starting_money": 29}), s4b, "hire_cashier"), "cashier rejected when short")
+	check(not Rules.apply_action(make_level({"starting_money": 29}), s4b, "hire_helper", 0), "helper rejected when short")
+	s4b["money"] = 49
+	check(not Rules.apply_action(make_level({"starting_money": 29}), s4b, "hire_helper", 3), "polish helper rejected when short")
 
 	# Invalid actions are strict no-ops.
 	var s5 := Rules.new_state(make_level())
@@ -258,10 +242,9 @@ func test_actions() -> void:
 	check(not Rules.apply_action(make_level(), s5, "load_bay", 0), "invalid load_bay")
 	check(not Rules.apply_action(make_level(), s5, "work", 0), "invalid work")
 	check(not Rules.apply_action(make_level(), s5, "buy_bay"), "invalid buy_bay")
-	check(not Rules.apply_action(make_level(), s5, "upgrade_equipment"), "invalid upgrade_equipment")
-	check(not Rules.apply_action(make_level(), s5, "hire_detailer"), "invalid hire_detailer")
-	check(not Rules.apply_action(make_level(), s5, "hire_attendant"), "invalid hire_attendant")
-	check(not Rules.apply_action(make_level(), s5, "hire_cashier"), "invalid hire_cashier")
+	check(not Rules.apply_action(make_level(), s5, "upgrade_equipment"), "unknown equipment action rejected")
+	check(not Rules.apply_action(make_level(), s5, "hire_detailer"), "unknown detailer action rejected")
+	check(not Rules.apply_action(make_level(), s5, "hire_helper", 0), "unaffordable hire_helper rejected")
 	check(not Rules.apply_action(make_level(), s5, "dance"), "unknown action rejected")
 	check(JSON.stringify(s5) == before, "invalid actions do not mutate state")
 
@@ -270,12 +253,14 @@ func test_actions() -> void:
 	s6["bay_stage"] = [2]
 	s6["bay_progress"] = [3]
 	s6["bay_work_tick"] = [4]
+	s6["helper_hired"] = [true, false, false, false]
 	var cl := Rules.clone_state(s6)
 	(cl["bay_stage"] as Array).append(9)
 	(cl["bay_progress"] as Array).append(9)
 	(cl["bay_work_tick"] as Array).append(9)
+	(cl["helper_hired"] as Array)[0] = false
 	cl["money"] = 0
-	check(s6["money"] != 0 and (s6["bay_stage"] as Array) == [2] and (s6["bay_progress"] as Array) == [3] and (s6["bay_work_tick"] as Array) == [4], "clone_state is deep")
+	check(s6["money"] != 0 and (s6["bay_stage"] as Array) == [2] and (s6["bay_progress"] as Array) == [3] and (s6["bay_work_tick"] as Array) == [4] and (s6["helper_hired"] as Array) == [true, false, false, false], "clone_state is deep")
 
 
 func test_tick_flow() -> void:
@@ -334,75 +319,72 @@ func test_tick_flow() -> void:
 
 func test_automations() -> void:
 	print("== carwash automations ==")
-	# Detailer works on its interval, always on the first eligible active bay.
+	# Pre-rinse helper loads queued cars and works pre-rinse on the same tick.
 	var level := make_level({"stage_ticks": 2, "starting_money": 100, "first_arrival_ticks": 50, "arrival_ticks": 50})
 	var s1 := Rules.new_state(level)
-	check(Rules.apply_action(level, s1, "hire_detailer"), "detailer hired for automation test")
-	check(int(s1["detailer_timer"]) == 2, "detailer timer starts full")
+	check(Rules.apply_action(level, s1, "hire_helper", Rules.PRE_RINSE), "pre-rinse helper hired")
 	s1["queue"] = 2
-	Rules.apply_action(level, s1, "load_bay", 0)
 	Rules.step(level, s1)
-	check(int((s1["bay_progress"] as Array)[0]) == 0 and int(s1["detailer_timer"]) == 1, "detailer not ready on first tick")
+	check((s1["bay_stage"] as Array) == [0] and int((s1["bay_progress"] as Array)[0]) == 1, "pre-rinse loads then works stage 0")
+	check(int(s1["queue"]) == 1 and int(s1["cars_loaded"]) == 1, "pre-rinse consumed one queued car")
 	Rules.step(level, s1)
-	check(int((s1["bay_progress"] as Array)[0]) == 1 and int(s1["detailer_timer"]) == 2, "detailer works after detailer_ticks")
-	check(int(s1["detailer_timer"]) == 2, "detailer timer resets after working")
+	check((s1["bay_stage"] as Array) == [1] and int((s1["bay_progress"] as Array)[0]) == 0, "pre-rinse completes stage 0 and waits for soap")
 	Rules.step(level, s1)
-	check(int((s1["bay_progress"] as Array)[0]) == 1 and int(s1["detailer_timer"]) == 1, "detailer cools down")
-	Rules.step(level, s1)
-	check((s1["bay_stage"] as Array) == [1] and int((s1["bay_progress"] as Array)[0]) == 0, "detailer completes stage")
+	check((s1["bay_stage"] as Array) == [1] and int((s1["bay_progress"] as Array)[0]) == 0, "pre-rinse does not work later stages")
 
-	# Detailer skips the bay worked by the player and hits the other bay.
+	# Pre-rinse fills every empty bay, then works only one pre-rinse bay per tick.
 	var lv2 := make_level({"stage_ticks": 5, "starting_money": 100, "max_bays": 2, "bay_costs": [25, 32], "first_arrival_ticks": 50, "arrival_ticks": 50})
 	var s2 := Rules.new_state(lv2)
-	check(Rules.apply_action(lv2, s2, "hire_detailer"), "detailer hired")
-	s2["detailer_timer"] = 0
-	s2["bays"] = 2
-	s2["bay_stage"] = [0, 0]
-	s2["bay_progress"] = [0, 0]
-	s2["bay_work_tick"] = [-1, -1]
-	Rules.step(lv2, s2, [["work", 0]])
-	check(int((s2["bay_progress"] as Array)[0]) == 1, "player worked bay 0")
-	check(int((s2["bay_progress"] as Array)[1]) == 1, "detailer worked bay 1 in parallel")
-	check(int(s2["stage_works"]) == 2, "two works in the tick across bays")
+	check(Rules.apply_action(lv2, s2, "buy_bay"), "second bay bought")
+	check(Rules.apply_action(lv2, s2, "hire_helper", Rules.PRE_RINSE), "pre-rinse hired with two bays")
+	s2["queue"] = 3
+	Rules.step(lv2, s2)
+	check((s2["bay_stage"] as Array) == [0, 0], "pre-rinse loaded both empty bays")
+	check(int(s2["queue"]) == 1 and int(s2["cars_loaded"]) == 2, "pre-rinse consumed two queued cars")
+	check(int((s2["bay_progress"] as Array)[0]) == 1 and int((s2["bay_progress"] as Array)[1]) == 0, "one pre-rinse helper works one bay per tick")
+	Rules.step(lv2, s2)
+	check(int((s2["bay_progress"] as Array)[0]) == 2 and int((s2["bay_progress"] as Array)[1]) == 0, "pre-rinse keeps working the first eligible bay")
 
-	# Detailer waits when only the player-worked bay is active, then fires next tick.
-	var lv3 := make_level({"stage_ticks": 5, "starting_money": 100, "first_arrival_ticks": 50, "arrival_ticks": 50})
+	# Soap helper only works stage 1; player and helper split two bays.
+	var lv3 := make_level({"stage_ticks": 5, "starting_money": 100, "max_bays": 2, "bay_costs": [25, 32], "first_arrival_ticks": 50, "arrival_ticks": 50})
 	var s3 := Rules.new_state(lv3)
-	Rules.apply_action(lv3, s3, "hire_detailer")
-	s3["detailer_timer"] = 0
-	s3["bay_stage"] = [0]
-	s3["bay_progress"] = [0]
+	check(Rules.apply_action(lv3, s3, "buy_bay"), "second bay bought for soap test")
+	check(Rules.apply_action(lv3, s3, "hire_helper", Rules.SOAP), "soap helper hired")
+	s3["bay_stage"] = [1, 1]
+	s3["bay_progress"] = [0, 0]
+	s3["bay_work_tick"] = [-1, -1]
 	Rules.step(lv3, s3, [["work", 0]])
-	check(int((s3["bay_progress"] as Array)[0]) == 1 and int(s3["detailer_timer"]) == 0, "detailer skips player-worked single bay")
-	Rules.step(lv3, s3)
-	check(int((s3["bay_progress"] as Array)[0]) == 2 and int(s3["detailer_timer"]) == 2, "detailer works when player is away")
+	check(int((s3["bay_progress"] as Array)[0]) == 1, "player worked bay 0 at soap")
+	check(int((s3["bay_progress"] as Array)[1]) == 1, "soap helper worked bay 1 in parallel")
+	check(int(s3["stage_works"]) == 2, "two works in the tick across bays")
 
-	# Attendant auto-loads every empty bay from the queue.
-	var lv4 := make_level({"starting_money": 100, "max_bays": 2, "bay_costs": [25, 32], "first_arrival_ticks": 50, "arrival_ticks": 50})
+	# Stage helpers do not double-work a bay the player already worked this tick.
+	var lv4 := make_level({"stage_ticks": 1, "starting_money": 100, "first_arrival_ticks": 50, "arrival_ticks": 50})
 	var s4 := Rules.new_state(lv4)
-	check(Rules.apply_action(lv4, s4, "hire_attendant"), "attendant hired")
-	s4["bays"] = 2
-	s4["bay_stage"] = [-1, -1]
-	s4["bay_progress"] = [0, 0]
-	s4["bay_work_tick"] = [-1, -1]
-	s4["queue"] = 3
+	check(Rules.apply_action(lv4, s4, "hire_helper", Rules.SOAP), "soap helper hired for skip test")
+	s4["bay_stage"] = [1]
+	s4["bay_progress"] = [0]
+	s4["bay_work_tick"] = [-1]
+	Rules.step(lv4, s4, [["work", 0]])
+	check((s4["bay_stage"] as Array) == [2] and int((s4["bay_progress"] as Array)[0]) == 0, "helper skips bay already worked by player")
+	check(int(s4["stage_works"]) == 1, "only one work on the shared bay")
 	Rules.step(lv4, s4)
-	check((s4["bay_stage"] as Array) == [0, 0], "attendant loaded both empty bays")
-	check(int(s4["queue"]) == 1 and int(s4["cars_loaded"]) == 2, "attendant consumed two queued cars")
+	check((s4["bay_stage"] as Array) == [2] and int((s4["bay_progress"] as Array)[0]) == 0, "soap helper ignores rinse stage")
+	s4["bay_stage"] = [1]
 	Rules.step(lv4, s4)
-	check((s4["bay_stage"] as Array) == [0, 0] and int(s4["queue"]) == 1, "attendant leaves busy bays alone")
+	check((s4["bay_stage"] as Array) == [2], "soap helper works soap on the next tick")
 
-	# Equipment upgrade reduces stage ticks for active work and grows queue cap.
-	var lv5 := make_level({"stage_ticks": 3, "starting_money": 100, "first_arrival_ticks": 50, "arrival_ticks": 50})
+	# Polish helper works polish and adds the payment bonus.
+	var lv5 := make_level({"stage_ticks": 2, "starting_money": 100, "first_arrival_ticks": 50, "arrival_ticks": 50})
 	var s5 := Rules.new_state(lv5)
-	check(Rules.apply_action(lv5, s5, "upgrade_equipment"), "equipment upgraded")
-	check(Rules.stage_ticks(lv5, s5) == 2, "equipment reduces stage ticks")
-	check(Rules.queue_capacity(lv5, s5) == 5, "equipment grows queue capacity")
-	s5["queue"] = 1
-	Rules.apply_action(lv5, s5, "load_bay", 0)
-	Rules.step(lv5, s5, [["work", 0]])
-	Rules.step(lv5, s5, [["work", 0]])
-	check((s5["bay_stage"] as Array) == [1], "two works complete a stage with upgraded equipment")
+	check(Rules.apply_action(lv5, s5, "hire_helper", Rules.POLISH), "polish helper hired")
+	s5["bay_stage"] = [3]
+	s5["bay_progress"] = [0]
+	s5["bay_work_tick"] = [-1]
+	Rules.step(lv5, s5)
+	check(int((s5["bay_progress"] as Array)[0]) == 1, "polish helper works polish stage")
+	Rules.step(lv5, s5)
+	check((s5["bay_stage"] as Array) == [-1] and int(s5["earned"]) == 15, "polish helper finishes car and pays bonus")
 
 
 func test_win_and_stuck() -> void:
@@ -433,7 +415,6 @@ func test_win_and_stuck() -> void:
 	s2["money"] = 0
 	s2["earned"] = 100
 	check(not Rules.is_stuck(lv2, s2), "won is never stuck")
-	# A max_bays=0 level with no bay costs is also stuck.
 	var lv_nobay := make_level({"starting_bays": 0, "max_bays": 0, "bay_costs": [], "starting_money": 999})
 	check(Rules.is_stuck(lv_nobay, Rules.new_state(lv_nobay)), "stuck: no bay costs at all")
 
@@ -447,7 +428,6 @@ func test_win_and_stuck() -> void:
 	s3["bay_stage"] = [0]
 	check(not Rules.is_stuck(lv3, s3), "not stuck with an active car")
 
-	# Stuck state is reached by simulation when no bays exist.
 	var lv4 := make_level({"starting_bays": 0, "starting_money": 0, "max_bays": 2, "bay_costs": [25, 32]})
 	var s4 := Rules.new_state(lv4)
 	Rules.step(lv4, s4)
@@ -465,52 +445,49 @@ func test_policy() -> void:
 	var got: Array = []
 	for a in acts:
 		got.append("%s:%d" % [str((a as Array)[0]), int((a as Array)[1])])
-	var expected := ["load_bay:0", "buy_bay:0", "hire_detailer:0", "upgrade_equipment:0"]
+	var expected := ["load_bay:0", "buy_bay:0", "hire_helper:0", "hire_helper:1"]
 	check(got == expected, "policy priority order: %s" % str(got))
 	check(int(s1["queue"]) == 2 and int(s1["money"]) == 100 and int(s1["bays"]) == 1, "policy does not mutate the input state")
 
-	# Policy with the attendant works instead of loading manually.
+	# Policy with pre-rinse hired works instead of loading manually.
 	var s2 := Rules.new_state(level)
 	s2["money"] = 0
 	s2["queue"] = 1
 	s2["bay_stage"] = [0]
-	s2["attendant_hired"] = true
+	(s2["helper_hired"] as Array)[Rules.PRE_RINSE] = true
 	var acts2 := Policy.actions_for_tick(level, s2)
 	var got2: Array = []
 	for a in acts2:
 		got2.append("%s:%d" % [str((a as Array)[0]), int((a as Array)[1])])
-	check(got2 == ["work:0"], "policy works while attendant handles the queue: %s" % str(got2))
+	check(got2 == ["work:0"], "policy works while pre-rinse handles the queue: %s" % str(got2))
 
-	# Policy splits player and detailer across two active bays.
+	# Policy prefers an active bay whose stage helper is not hired.
 	var s3 := Rules.new_state(level)
 	s3["money"] = 0
 	s3["bays"] = 2
-	s3["bay_stage"] = [0, 0]
+	s3["bay_stage"] = [0, 1]
 	s3["bay_progress"] = [0, 0]
 	s3["bay_work_tick"] = [-1, -1]
-	s3["detailer_hired"] = true
+	(s3["helper_hired"] as Array)[Rules.PRE_RINSE] = true
 	var acts3 := Policy.actions_for_tick(level, s3)
 	check(acts3.size() == 1, "policy emits one move action for two active bays")
 	if not acts3.is_empty():
-		check(str((acts3[0] as Array)[0]) == "work" and int((acts3[0] as Array)[1]) == 1, "policy works the second bay so the detailer gets the first")
+		check(str((acts3[0] as Array)[0]) == "work" and int((acts3[0] as Array)[1]) == 1, "policy works the bay whose helper is missing")
 
-	# End-to-end: policy solves generated levels and uses the upgrades/helpers.
+	# End-to-end: policy solves generated levels, buys bays and hires all helpers.
 	for d in [2, 4, 6]:
 		var lvl := Gen.generate(4242, d)
 		var res := Policy.solve(lvl)
 		check(bool(res["won"]), "d=%d policy wins" % d)
 		check(int(res["par_ticks"]) == int(lvl["par_ticks"]), "d=%d policy par matches level" % d)
 		check(solution_has_action(lvl["solution"], "buy_bay"), "d=%d solution buys a bay" % d)
-		check(solution_has_action(lvl["solution"], "hire_detailer"), "d=%d solution hires the detailer" % d)
-		check(solution_has_action(lvl["solution"], "upgrade_equipment"), "d=%d solution upgrades equipment" % d)
-		check(solution_has_action(lvl["solution"], "hire_cashier"), "d=%d solution hires the cashier" % d)
-		check(solution_has_action(lvl["solution"], "hire_attendant"), "d=%d solution hires the attendant" % d)
+		for h in Rules.HELPER_COUNT:
+			check(solution_has_action(lvl["solution"], "hire_helper", h), "d=%d solution hires helper %d" % [d, h])
 		var final_state := replay(lvl, lvl["solution"])
 		check(Rules.is_won(lvl, final_state), "d=%d replay wins" % d)
 		check(not Rules.is_stuck(lvl, final_state), "d=%d replay never stuck" % d)
-		check(int(final_state["equipment_level"]) >= 1, "d=%d replay upgrades equipment" % d)
+		check(int(final_state["helpers_hired"]) == Rules.HELPER_COUNT, "d=%d replay hires all helpers" % d)
 		check(int(final_state["bays"]) >= 2, "d=%d replay uses at least two bays" % d)
-		check(bool(final_state["cashier_hired"]) and bool(final_state["detailer_hired"]) and bool(final_state["attendant_hired"]), "d=%d replay hires all helpers" % d)
 
 
 func test_determinism() -> void:
@@ -539,13 +516,12 @@ func test_invariants() -> void:
 		check(int(lvl["starting_bays"]) == int(params["starting_bays"]), "d=%d starting_bays" % d)
 		check(int(lvl["queue_capacity"]) == int(params["queue_capacity"]), "d=%d queue_capacity" % d)
 		check(int(lvl["car_value"]) == int(params["car_value"]), "d=%d car_value" % d)
-		check(int(lvl["cashier_bonus"]) == int(params["cashier_bonus"]), "d=%d cashier_bonus" % d)
-		check(int(lvl["detailer_ticks"]) == int(params["detailer_ticks"]), "d=%d detailer_ticks" % d)
+		check(int(lvl["polish_bonus"]) == int(params["polish_bonus"]), "d=%d polish_bonus" % d)
 		check(int(lvl["first_arrival_ticks"]) == int(params["first_arrival_ticks"]), "d=%d first_arrival_ticks" % d)
-		check(int(lvl["equipment_upgrade_ticks"]) == int(params["equipment_upgrade_ticks"]), "d=%d equipment_upgrade_ticks" % d)
-		check(int(lvl["equipment_upgrade_queue"]) == int(params["equipment_upgrade_queue"]), "d=%d equipment_upgrade_queue" % d)
 		check(int(lvl["arrival_ticks"]) == int(params["arrival_ticks"]), "d=%d arrival_ticks" % d)
 		check(int(lvl["max_bays"]) == int(params["max_bays"]), "d=%d max_bays" % d)
+		check(not lvl.has("equipment_level") and not lvl.has("equipment_upgrade_costs"), "d=%d no equipment fields" % d)
+		check(not lvl.has("detailer_cost") and not lvl.has("cashier_cost"), "d=%d no old helper fields" % d)
 
 		# Jitter stays in the documented ranges.
 		var goal := int(lvl["goal_coins"])
@@ -554,10 +530,12 @@ func test_invariants() -> void:
 		check(absf(float(goal - base_goal)) <= float(base_goal) * 0.10 + 10.0, "d=%d goal within jitter" % d)
 		check(absi(int(lvl["stage_ticks"]) - int(params["stage_ticks"])) <= 1, "d=%d stage_ticks within jitter" % d)
 		check(absi(int(lvl["bay_base_cost"]) - int(params["bay_base_cost"])) <= 2, "d=%d bay_base_cost within jitter" % d)
-		check(int(lvl["detailer_cost"]) % 5 == 0 and absi(int(lvl["detailer_cost"]) - int(params["detailer_cost"])) <= 5, "d=%d detailer cost within jitter" % d)
-		check(int(lvl["attendant_cost"]) % 5 == 0 and absi(int(lvl["attendant_cost"]) - int(params["attendant_cost"])) <= 5, "d=%d attendant cost within jitter" % d)
-		check(int(lvl["cashier_cost"]) % 5 == 0 and absi(int(lvl["cashier_cost"]) - int(params["cashier_cost"])) <= 5, "d=%d cashier cost within jitter" % d)
-		check(lvl["equipment_upgrade_costs"] == params["equipment_upgrade_costs"], "d=%d equipment costs from table" % d)
+		var lvl_helpers: Array = lvl["helper_costs"]
+		var param_helpers: Array = params["helper_costs"]
+		check(lvl_helpers.size() == Rules.HELPER_COUNT, "d=%d helper_costs length" % d)
+		for i in Rules.HELPER_COUNT:
+			check(int(lvl_helpers[i]) % 5 == 0, "d=%d helper %d multiple of 5" % [d, i])
+			check(absi(int(lvl_helpers[i]) - int(param_helpers[i])) <= 5, "d=%d helper %d within jitter" % [d, i])
 
 		# Derived tables and par window.
 		var costs: Array = lvl["bay_costs"]
@@ -572,15 +550,15 @@ func test_invariants() -> void:
 	# Per-seed jitter really varies.
 	var goals := {}
 	var stage_values := {}
-	var helper_costs := {}
+	var helper_cost_values := {}
 	for i in 20:
 		var lvl2 := Gen.generate(1000 + i, 4)
 		goals[int(lvl2["goal_coins"])] = true
 		stage_values[int(lvl2["stage_ticks"])] = true
-		helper_costs[int(lvl2["cashier_cost"])] = true
+		helper_cost_values[int((lvl2["helper_costs"] as Array)[3])] = true
 	check(goals.size() > 3, "goal jitters across seeds (%d values)" % goals.size())
 	check(stage_values.size() > 1, "stage_ticks jitters across seeds")
-	check(helper_costs.size() > 1, "helper cost jitters across seeds")
+	check(helper_cost_values.size() > 1, "helper cost jitters across seeds")
 
 
 func test_rejects_bad_levels() -> void:
@@ -612,6 +590,10 @@ func test_rejects_bad_levels() -> void:
 	bad["bay_cost_growth"] = 1.5
 	check(not bool(Validator.validate(bad)["ok"]), "growth != 1.25 rejected")
 
+	bad = deep_copy(good)
+	bad["polish_bonus"] = -1
+	check(not bool(Validator.validate(bad)["ok"]), "negative polish bonus rejected")
+
 	var bad_costs: Array = (deep_copy(good["bay_costs"]) as Array)
 	bad_costs[1] = int(bad_costs[1]) + 1
 	bad = deep_copy(good)
@@ -623,8 +605,14 @@ func test_rejects_bad_levels() -> void:
 	check(not bool(Validator.validate(bad)["ok"]), "bay_costs wrong length rejected")
 
 	bad = deep_copy(good)
-	bad["equipment_upgrade_costs"] = [190, 100]
-	check(not bool(Validator.validate(bad)["ok"]), "equipment upgrade costs not increasing rejected")
+	(bad["helper_costs"] as Array).pop_back()
+	check(not bool(Validator.validate(bad)["ok"]), "helper_costs wrong length rejected")
+
+	bad = deep_copy(good)
+	var helper_costs: Array = deep_copy(good["helper_costs"])
+	helper_costs[2] = int(helper_costs[1])
+	bad["helper_costs"] = helper_costs
+	check(not bool(Validator.validate(bad)["ok"]), "helper costs not increasing rejected")
 
 	bad = deep_copy(good)
 	bad["max_bays"] = 50
@@ -632,12 +620,16 @@ func test_rejects_bad_levels() -> void:
 	check(not bool(Validator.validate(bad)["ok"]), "oversized car wash rejected")
 
 	bad = deep_copy(good)
-	bad["equipment_upgrade_queue"] = -1
-	check(not bool(Validator.validate(bad)["ok"]), "negative upgrade bonus rejected")
-
-	bad = deep_copy(good)
 	bad["solution"] = [[0, "work", 0]]
 	check(not bool(Validator.validate(bad)["ok"]), "solution with invalid action rejected")
+
+	bad = deep_copy(good)
+	bad["solution"] = [[0, "upgrade_equipment", 0]]
+	check(not bool(Validator.validate(bad)["ok"]), "solution with removed action rejected")
+
+	bad = deep_copy(good)
+	bad["solution"] = [[0, "hire_helper", 9]]
+	check(not bool(Validator.validate(bad)["ok"]), "solution with bad helper index rejected")
 
 	bad = deep_copy(good)
 	bad["solution"] = [[0, "dance", 0]]
@@ -660,18 +652,18 @@ func test_rejects_bad_levels() -> void:
 	bad["solution"] = []
 	check(not bool(Validator.validate(bad)["ok"]), "empty solution rejected")
 
-	# A valid-looking solution that deadlocks the car wash (no bays, upgrade
-	# burns the coins needed for the first bay).
+	# A valid-looking solution that deadlocks the car wash (no bays, helper
+	# purchase burns the coins needed for the first bay).
 	var stuck_level: Dictionary = deep_copy(good)
 	stuck_level["starting_bays"] = 0
 	stuck_level["starting_money"] = 10
-	stuck_level["equipment_upgrade_costs"] = [5]
+	stuck_level["helper_costs"] = [5, 10, 15, 20]
 	stuck_level["bay_base_cost"] = 25
 	stuck_level["bay_costs"] = [25, 32, 40]
 	stuck_level["max_bays"] = 3
 	stuck_level["goal_coins"] = 100
 	stuck_level["par_ticks"] = 5
-	stuck_level["solution"] = [[0, "upgrade_equipment", 0]]
+	stuck_level["solution"] = [[0, "hire_helper", 0]]
 	var stuck_res := Validator.validate(stuck_level)
 	check(not bool(stuck_res["ok"]), "solution that deadlocks the car wash rejected")
 	var stuck_msg := str(stuck_res["errors"])
@@ -684,10 +676,7 @@ func test_sweep() -> void:
 		var t0 := Time.get_ticks_msec()
 		var bad := 0
 		var missing_bay := 0
-		var missing_detailer := 0
-		var missing_equipment := 0
-		var missing_cashier := 0
-		var missing_attendant := 0
+		var missing_helpers := [0, 0, 0, 0]
 		var min_par := 1000000000
 		var max_par := 0
 		for i in SEEDS_PER_DIFFICULTY:
@@ -707,21 +696,14 @@ func test_sweep() -> void:
 			if d >= 2:
 				if not solution_has_action(lvl["solution"], "buy_bay"):
 					missing_bay += 1
-				if not solution_has_action(lvl["solution"], "hire_detailer"):
-					missing_detailer += 1
-				if not solution_has_action(lvl["solution"], "upgrade_equipment"):
-					missing_equipment += 1
-				if not solution_has_action(lvl["solution"], "hire_cashier"):
-					missing_cashier += 1
-				if not solution_has_action(lvl["solution"], "hire_attendant"):
-					missing_attendant += 1
+				for h in Rules.HELPER_COUNT:
+					if not solution_has_action(lvl["solution"], "hire_helper", h):
+						missing_helpers[h] += 1
 		check(bad == 0, "carwash d=%d all seeds valid (bad=%d)" % [d, bad])
 		if d >= 2:
 			check(missing_bay == 0, "carwash d=%d sweep buys bays (%d missing)" % [d, missing_bay])
-			check(missing_detailer == 0, "carwash d=%d sweep hires detailer (%d missing)" % [d, missing_detailer])
-			check(missing_equipment == 0, "carwash d=%d sweep upgrades equipment (%d missing)" % [d, missing_equipment])
-			check(missing_cashier == 0, "carwash d=%d sweep hires cashier (%d missing)" % [d, missing_cashier])
-			check(missing_attendant == 0, "carwash d=%d sweep hires attendant (%d missing)" % [d, missing_attendant])
+			for h in Rules.HELPER_COUNT:
+				check(int(missing_helpers[h]) == 0, "carwash d=%d sweep hires helper %d (%d missing)" % [d, h, int(missing_helpers[h])])
 		print("  d=%d  par=%d..%d ticks (%.1fs..%.1fs)  total=%d ms  invalid=%d" % [
 			d, min_par, max_par, min_par * 0.1, max_par * 0.1, Time.get_ticks_msec() - t0, bad])
 
