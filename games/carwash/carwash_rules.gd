@@ -122,7 +122,8 @@ static func apply_action(level: Dictionary, state: Dictionary, action: String, a
 			state["queue"] = int(state["queue"]) - 1
 			stages[arg] = 0
 			(state["bay_progress"] as Array)[arg] = 0
-			(state["bay_work_tick"] as Array)[arg] = -1
+			# Keep bay_work_tick so a bay that just finished and reloaded in the
+			# same tick cannot be worked twice by a stage helper.
 			state["cars_loaded"] = int(state["cars_loaded"]) + 1
 			return true
 		"work":

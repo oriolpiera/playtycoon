@@ -345,6 +345,22 @@ func test_automations() -> void:
 	Rules.step(lv2, s2)
 	check(int((s2["bay_progress"] as Array)[0]) == 2 and int((s2["bay_progress"] as Array)[1]) == 0, "pre-rinse keeps working the first eligible bay")
 
+	# A car finishing polish and reloading in the same tick still gets only one
+	# work on that bay: the freshly loaded car starts pre-rinse on the next tick.
+	var lv_reload := make_level({"stage_ticks": 1, "starting_money": 100, "first_arrival_ticks": 50, "arrival_ticks": 50})
+	var s_reload := Rules.new_state(lv_reload)
+	check(Rules.apply_action(lv_reload, s_reload, "hire_helper", Rules.PRE_RINSE), "pre-rinse hired for reload test")
+	s_reload["bay_stage"] = [3]
+	s_reload["bay_progress"] = [0]
+	s_reload["bay_work_tick"] = [-1]
+	s_reload["queue"] = 1
+	Rules.step(lv_reload, s_reload, [["work", 0]])
+	check(int(s_reload["earned"]) == 10 and int(s_reload["cars_washed"]) == 1, "polish finished in the reload tick")
+	check((s_reload["bay_stage"] as Array) == [0] and int((s_reload["bay_progress"] as Array)[0]) == 0, "reloaded car is not worked again in the same tick")
+	check(int(s_reload["stage_works"]) == 1, "only one work for the bay in the reload tick")
+	Rules.step(lv_reload, s_reload)
+	check((s_reload["bay_stage"] as Array) == [1] and int(s_reload["cars_loaded"]) == 1, "pre-rinse works the reloaded car next tick")
+
 	# Soap helper only works stage 1; player and helper split two bays.
 	var lv3 := make_level({"stage_ticks": 5, "starting_money": 100, "max_bays": 2, "bay_costs": [25, 32], "first_arrival_ticks": 50, "arrival_ticks": 50})
 	var s3 := Rules.new_state(lv3)
