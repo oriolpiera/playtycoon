@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/home.png" alt="Play Tycoon home screen with today's daily game and practice list" width="190">
+  <img src="assets/screenshots/home.png" alt="Play Tycoon home screen with today's daily game and a two-column practice grid" width="190">
   <img src="assets/screenshots/farm.png" alt="Farm Tycoon gameplay" width="190">
   <img src="assets/screenshots/pizzeria.png" alt="Pizza Tycoon gameplay" width="190">
   <img src="assets/screenshots/cafeteria.png" alt="Cafeteria Tycoon gameplay" width="190">
@@ -406,12 +406,12 @@ Full setup (Godot templates, SDK, keystore, local build and publish checks): [`d
 | `games/gasstation/` | world/car/worker views, `gasstation_game.gd`, `gasstation_art.gd`, `assets/` (11 sprite PNGs + `.import`), level economy `gasstation_*` modules |
 | `data/<game>/` | `difficulty.json` (6 levels; daily default 4, practice default 3) for every game |
 | `scripts/world/` | shared `joystick_view`, `queue_flow`, `pad_zone` |
-| `scripts/ui/` | `arcade_style`, `arcade_backdrop`, `arcade_surface`, `ui_style`, `win_overlay`, `stuck_overlay`, `hamburger_menu`, `menu_button` |
+| `scripts/ui/` | `arcade_style`, `arcade_backdrop`, `arcade_surface`, `ui_style`, `drag_scroll_container`, `win_overlay`, `stuck_overlay`, `hamburger_menu`, `menu_button` |
 | `scripts/fx/` | `juice.gd` |
 | `scenes/` | `home.*` (hub) |
 | `tests/` | headless + scene smoke suites |
-| `tools/` | `capture_preview`, `build_android_release.sh`, `publish_release.sh`, `art/` (sprite pipeline) |
-| `assets/` | README screenshots (`screenshots/`), app logo (`logo/`) and Obtainium badge (`badges/`) |
+| `tools/` | `capture_preview`, `generate_game_cards.py`, `build_android_release.sh`, `publish_release.sh`, `art/` (sprite pipeline) |
+| `assets/` | README screenshots (`screenshots/`), home card art (`game_cards/`), app logo (`logo/`) and Obtainium badge (`badges/`) |
 | `docs/` | design docs for every game (`docs/design/*.md`), `release-android.md`, `art-pipeline.md` |
 
 </details>

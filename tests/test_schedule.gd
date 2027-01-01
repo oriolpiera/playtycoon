@@ -29,6 +29,8 @@ func _initialize() -> void:
 	check(not Registry.has_game("nope"), "has_game false for unknown")
 	for gid in Registry.ids():
 		check(ResourceLoader.exists(Registry.scene_path(gid)), "scene exists for %s" % gid)
+		check(Registry.image_path(gid) == "res://assets/game_cards/%s.png" % gid, "card image path for %s" % gid)
+		check(Registry.image_path(gid) != "" and ResourceLoader.exists(Registry.image_path(gid)), "card image exists for %s" % gid)
 		check(Registry.title(gid) == TITLES[gid], "title for %s" % gid)
 		check(Registry.practice_difficulty(gid) == 3, "practice difficulty for %s" % gid)
 		check(Registry.max_difficulty(gid) == 6, "max difficulty for %s" % gid)
