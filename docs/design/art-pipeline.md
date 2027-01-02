@@ -705,3 +705,35 @@ vector pass and keeps facing), `tests/test_supermarket_generator.gd` 728 checks
 OK, and staged visual previews of initial, expanded (market level 2), checkout
 with hired cashier and NPC/bubble states. `SupermarketArt.use_art = false`
 forces the vector pass.
+
+## Lumber Tycoon sprite kit
+
+`games/lumber/lumber_art.gd` is the texture loader/cache (`use_art` flag,
+`texture`, `clear_cache`, `draw_centered`, `draw_bottom_centered`,
+`draw_rotated`) reading `res://games/lumber/assets/<name>.png`. ComfyUI-generated
+sprites (seed 42, 512 px, FLUX.2 klein 4B + BiRefNet; prompts in
+`tools/art/assets.txt` Lumber sections, output in `output_godot/lumber*`):
+
+| Asset | Image size | Target | Used by |
+|---|---:|---:|---|
+| `lumber_sawmill` | 403x324 (processed from 433x453) | 288 px base footprint centred at `SAWMILL_CENTER`, bottom at +72 | 3x3-tile 2:1 grid-aligned sawmill building (saw status pips stay vector) |
+| `lumber_plank_stack` | 334x472 | dynamic 44 + 24/plank, bottom-center at `STACK_CENTER + (0, 76)` | grown stack tower; vector pallet fallback when empty |
+| `lumber_log` | 358x321 | 38 px floating / 34 px on belt, rotated | flowing river logs and conveyor logs |
+| `lumber_chair` | 334x435 | 46-48 px | chair bench, shop stock, customer demand bubble / carried chair |
+| `lumber_table` | 425x363 | 38-40 px | table bench and dock table stock |
+| `lumber_robot_arm` | 292x432 | 118 px, rotated by swing | feeder/craftbot/loader/server machines |
+| `lumber_worker_front` | 258x463 | 118 px bottom-center at feet (`s * 0.46`) | player front view |
+| `lumber_worker_back` | 244x455 | 118 px bottom-center at feet | player rear view (falls back to front if missing) |
+| `lumber_customer_a` | 269x449 | 100 px bottom-center at feet | shop customer variant A |
+| `lumber_customer_b` | 297x452 | 100 px bottom-center at feet | shop customer variant B |
+| `lumber_truck` | 462x345 | 98 px bottom-center at feet | dock truck queue (plank demand bubble stays vector) |
+| `lumber_workshop` | 412x307 (processed) | 197 px wide, bottom-centre at `(204, 1056)` | 2x2-tile workshop building behind the chair/table benches |
+| `lumber_shop` | 398x330 (processed) | 196 px wide, bottom-centre at `(252, 1344)` | 2x2-tile furniture shop with awning and display chairs |
+| `lumber_yard_bay` | 552x474 (processed) | 104 px wide, bottom-centre at bay `c + (0, 24)` | built YARD expansion bay annex |
+| `lumber_dam` (optional) | when present | 96 px bottom-center at dam wall | DAM pond barrier; the iso prism vector dam is the shipped fallback |
+
+Every view keeps its vector fallback when `LumberArt.use_art = false` or a
+texture is missing. Verified by `tests/smoke_lumber_game.tscn` (all kit sprites
+load, player front/back art key, `use_art` disables lookup, missing sprite
+returns null) and visual QA previews `tools/capture_preview.tscn -- --game
+lumber --date 2027-01-15` plus a mid-run automation/dam capture.

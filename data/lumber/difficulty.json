@@ -5,115 +5,138 @@
   "starting_money": 30,
   "starting_saws": 1,
   "starting_logs": 6,
-  "starting_pond_logs": 6,
-  "plank_value": 10,
+  "chair_value": 12,
+  "table_value": 30,
   "pond_capacity": 10,
   "river_ticks": 2,
   "log_capacity": 10,
   "plank_capacity": 6,
-  "dock_capacity": 4,
+  "chair_capacity": 4,
+  "table_capacity": 4,
   "queue_capacity": 4,
   "carry_capacity": 4,
-  "plank_carry": 2,
-  "gatherer_ticks": 2,
-  "sawyer_ticks": 2,
-  "forklift_ticks": 2,
-  "dispatcher_ticks": 10,
+  "plank_carry": 4,
+  "conveyor_ticks": 2,
+  "feeder_ticks": 2,
+  "craftbot_ticks": 2,
+  "loader_ticks": 10,
+  "server_ticks": 8,
   "saw_cost_growth": 1.25,
   "yard_upgrade_saws": 1,
   "yard_upgrade_planks": 2,
-  "yard_upgrade_dock": 2,
+  "yard_upgrade_chairs": 1,
+  "yard_upgrade_tables": 2,
   "yard_upgrade_carry": 1,
+  "yard_upgrade_plank_carry": 1,
   "difficulties": [
     {
       "level": 1,
       "saw_ticks": 45,
+      "chair_ticks": 10,
+      "table_ticks": 20,
       "max_saws": 3,
       "saw_base_cost": 25,
-      "gatherer_cost": 35,
-      "dispatcher_cost": 50,
+      "conveyor_cost": 35,
+      "loader_cost": 50,
       "yard_upgrade_costs": [
         40,
         70
       ],
-      "goal_coins": 100,
-      "par_min_ticks": 200,
-      "par_max_ticks": 650
+      "goal_coins": 150,
+      "par_min_ticks": 150,
+      "par_max_ticks": 500,
+      "dam_cost": 90
     },
     {
       "level": 2,
       "saw_ticks": 42,
+      "chair_ticks": 9,
+      "table_ticks": 18,
       "max_saws": 4,
       "saw_base_cost": 25,
-      "gatherer_cost": 45,
-      "dispatcher_cost": 60,
+      "conveyor_cost": 45,
+      "loader_cost": 60,
       "yard_upgrade_costs": [
         50,
         100
       ],
-      "goal_coins": 400,
-      "par_min_ticks": 400,
-      "par_max_ticks": 1050
+      "goal_coins": 600,
+      "par_min_ticks": 350,
+      "par_max_ticks": 800,
+      "dam_cost": 140
     },
     {
       "level": 3,
       "saw_ticks": 39,
+      "chair_ticks": 8,
+      "table_ticks": 16,
       "max_saws": 6,
       "saw_base_cost": 26,
-      "gatherer_cost": 55,
-      "dispatcher_cost": 75,
+      "conveyor_cost": 55,
+      "loader_cost": 75,
       "yard_upgrade_costs": [
         80,
         150
       ],
-      "goal_coins": 800,
-      "par_min_ticks": 550,
-      "par_max_ticks": 1250
+      "goal_coins": 1200,
+      "par_min_ticks": 500,
+      "par_max_ticks": 1050,
+      "dam_cost": 200
     },
     {
       "level": 4,
       "saw_ticks": 36,
+      "chair_ticks": 7,
+      "table_ticks": 14,
       "max_saws": 7,
       "saw_base_cost": 28,
-      "gatherer_cost": 65,
-      "dispatcher_cost": 85,
+      "conveyor_cost": 65,
+      "loader_cost": 85,
       "yard_upgrade_costs": [
         100,
         190
       ],
-      "goal_coins": 1700,
-      "par_min_ticks": 800,
-      "par_max_ticks": 1550
+      "goal_coins": 2500,
+      "par_min_ticks": 750,
+      "par_max_ticks": 1500,
+      "dam_cost": 280
     },
     {
       "level": 5,
       "saw_ticks": 32,
+      "chair_ticks": 6,
+      "table_ticks": 12,
       "max_saws": 8,
       "saw_base_cost": 30,
-      "gatherer_cost": 75,
-      "dispatcher_cost": 100,
+      "conveyor_cost": 75,
+      "loader_cost": 100,
       "yard_upgrade_costs": [
         130,
         240
       ],
-      "goal_coins": 3400,
-      "par_min_ticks": 1050,
-      "par_max_ticks": 1900
+      "goal_coins": 5000,
+      "par_min_ticks": 1100,
+      "par_max_ticks": 2100,
+      "dam_cost": 380
     },
     {
       "level": 6,
       "saw_ticks": 28,
+      "chair_ticks": 5,
+      "table_ticks": 10,
       "max_saws": 9,
       "saw_base_cost": 32,
-      "gatherer_cost": 85,
-      "dispatcher_cost": 120,
+      "conveyor_cost": 85,
+      "loader_cost": 120,
       "yard_upgrade_costs": [
         160,
         300
       ],
-      "goal_coins": 6000,
-      "par_min_ticks": 1400,
-      "par_max_ticks": 2400
+      "goal_coins": 9000,
+      "par_min_ticks": 1500,
+      "par_max_ticks": 2800,
+      "dam_cost": 500
     }
-  ]
+  ],
+  "river_window_ticks": 16
 }

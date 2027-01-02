@@ -1,18 +1,20 @@
 extends Node2D
-## Lumber Tycoon controller: the virtual joystick walks the mill hand through
-## a river-fed sawmill chain. Gather floating logs from the pond, carry them
-## to the sawmill intake, start circular saws that cut planks into the yard
-## stack, haul planks from the stack to the truck dock and serve the truck
-## queue. Buy saws, expand the yard and hire the gatherer/sawyer/forklift/
-## dispatcher helpers at in-world purchase pads.
+## Lumber Tycoon controller: the virtual joystick walks the mill hand through a
+## river-fed furniture chain. Catch floating logs from the flowing river, carry
+## them to the sawmill intake, start circular saws that cut planks into the yard stack,
+## carry planks to the chair and table benches, then serve chairs to people at
+## the shop counter and tables to the trucks at the dock. Buy saws, expand the
+## yard and buy machine automations (conveyor, feeder, craftbot, server,
+## loader) at in-world purchase pads placed next to the action they upgrade.
 ##
 ## The UX is guided: one objective at a time appears in the step card, a gold
-## marker highlights the next station, and the camera frames the player
-## together with the current target. Level economy comes from LumberGenerator.
+## marker highlights the next station and the camera frames the player together
+## with the current target. Automated stages hide the dashed route line.
 
 const Gen := preload("res://games/lumber/lumber_generator.gd")
 const Rules := preload("res://games/lumber/lumber_rules.gd")
 const Daily := preload("res://core/daily_seed.gd")
+const Iso := preload("res://games/lumber/lumber_iso.gd")
 const WorldView := preload("res://games/lumber/lumber_world_view.gd")
 const HudView := preload("res://games/lumber/lumber_hud_view.gd")
 const GuideView := preload("res://games/lumber/lumber_guide_view.gd")
@@ -20,6 +22,9 @@ const GuideMarker := preload("res://games/lumber/lumber_guide_marker.gd")
 const JoystickView := preload("res://scripts/world/joystick_view.gd")
 const WorkerView := preload("res://games/lumber/lumber_worker_view.gd")
 const TruckView := preload("res://games/lumber/lumber_truck_view.gd")
+const CustomerView := preload("res://games/lumber/lumber_customer_view.gd")
+const RiverFlow := preload("res://games/lumber/lumber_river_flow.gd")
+const MachineView := preload("res://games/lumber/lumber_machine_view.gd")
 const Juice := preload("res://scripts/fx/juice.gd")
 const WinOverlay := preload("res://scripts/ui/win_overlay.gd")
 const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
@@ -35,25 +40,30 @@ const JOYSTICK_RADIUS := 110.0
 const JOYSTICK_DEADZONE := 0.18
 const PLAY_MIN := Vector2(112.0, 440.0)
 const PLAY_MAX := Vector2(968.0, 1530.0)
-const START_POS := Vector2(540.0, 1060.0)
+const START_POS := Vector2(540.0, 1110.0)
 const PAD_RADIUS := 52.0
 const POND_RADIUS := 112.0
 const SAWMILL_RADIUS := 112.0
 const STACK_RADIUS := 104.0
-const DOCK_RADIUS := 116.0
-const TRUCK_SPEED := 240.0
-const FIRST_TRUCK_TICKS := 4
-const TRUCK_INTERVAL_TICKS := 8
+const BENCH_RADIUS := 62.0
+const SHOP_COUNTER_RADIUS := 110.0
+const DOCK_RADIUS := 112.0
+const CUSTOMER_SPEED := 235.0
+const CUSTOMER_SPAWN_POINT := Vector2(112.0, 1490.0)
+const FIRST_CUSTOMER_TICKS := 3
+const CUSTOMER_INTERVAL_TICKS := 6
+const TRUCK_SPEED := 235.0
+const TRUCK_SPAWN_POINT := Vector2(1092.0, 1260.0)
+const FIRST_TRUCK_TICKS := 6
+const TRUCK_INTERVAL_TICKS := 10
 const PLAYER_SERVE_TICKS := 4
-const TRUCK_SPAWN_POINT := Vector2(1060.0, 1404.0)
-const GATHERER_SPEED := 340.0
-const FORKLIFT_SPEED := 380.0
-const GATHERER_CARRY_CAP := 4
-const FORKLIFT_CARRY_CAP := 2
+const CONVEYOR_CARRY_CAP := 4
+const CONVEYOR_TRAVEL_TICKS := 8
 const PICKUP_COOLDOWN_TICKS := 2
+const CATCH_RADIUS := 84.0
 const CAMERA_ZOOM := 1.5
 const CAMERA_ZOOM_MIN := 1.15
-const GUIDE_STEPS := 7
+const GUIDE_STEPS := 9
 
 var level: Dictionary = {}
 var mode := "daily"
@@ -73,45 +83,69 @@ var active_mouse := false
 var money := 0
 var earned := 0
 var pond := 0
+var river_logs: Array = []
 var river_timer := 0
+var dam_bought := false
 var log_pile := 0
 var plank_stack := 0
-var dock_stock := 0
+var chairs := 0
+var tables := 0
 var carry_logs := 0
 var carry_planks := 0
 var saws := 1
 var saw_timers: Array = []
+var chair_timer := 0
+var table_timer := 0
 var yard_level := 0
 var logs_gathered := 0
 var logs_deposited := 0
 var planks_cut := 0
 var planks_picked := 0
-var planks_hauled := 0
-var planks_loaded := 0
-var planks_sold := 0
+var chairs_made := 0
+var tables_made := 0
+var chairs_sold := 0
+var tables_sold := 0
 var saws_bought := 0
-var sawyer_timer := 0
+var machines_bought := 0
 var pickup_cd := 0
-var pad_saw := PadZone.new()
-var pad_yard := PadZone.new()
-var pad_gatherer := PadZone.new()
-var pad_sawyer := PadZone.new()
-var pad_forklift := PadZone.new()
-var pad_dispatcher := PadZone.new()
-var queue_flow := QueueFlow.new()
 
-# Hired helpers and truck queue.
-var workers: Dictionary = {}
-var dispatcher_hired := false
-var dispatcher_view: Node2D = null
+# Machine automations.
+var conveyor_bought := false
+var conveyor_cd := 0
+var conveyor_items: Array = []
+var feeder_bought := false
+var feeder_cd := 0
+var craftbot_bought := false
+var craftbot_cd := 0
+var craftbot_prefer_table := false
+var loader_bought := false
+var server_bought := false
+
+var pad_conveyor := PadZone.new()
+var pad_dam := PadZone.new()
+var pad_saw := PadZone.new()
+var pad_feeder := PadZone.new()
+var pad_yard := PadZone.new()
+var pad_craftbot := PadZone.new()
+var pad_server := PadZone.new()
+var pad_loader := PadZone.new()
+var truck_flow := QueueFlow.new()
+var customer_flow := QueueFlow.new()
+
+# Truck and customer queues.
 var trucks: Array = []
 var leavers: Array = []
 var truck_counter := 0
 var truck_served_count := 0
+var customers: Array = []
+var customer_leavers: Array = []
+var customer_counter := 0
+var customer_served_count := 0
 
 # Guided progression.
 var guide_index := 0
 var guide_active := true
+var guide_route_visible := true
 var guide_target := Vector2.ZERO
 
 var start_ms := 0
@@ -134,6 +168,8 @@ var world_ui: Node2D
 var viewport_rect: TextureRect
 var hud_view: Node2D
 var world_view: Node2D
+var river_flow: Node2D
+var machine_view: Node2D
 var npc_layer: Node2D
 var player_root: Node2D
 var player_view: Node2D
@@ -156,14 +192,18 @@ var yard_label: Label
 var pond_label: Label
 var sawmill_label: Label
 var stack_label: Label
+var conveyor_label: Label
+var shop_label: Label
 var dock_label: Label
 var carry_label: Label
+var conveyor_pad_label: Label
+var dam_pad_label: Label
 var saw_pad_label: Label
+var feeder_pad_label: Label
 var yard_pad_label: Label
-var gatherer_pad_label: Label
-var sawyer_pad_label: Label
-var forklift_pad_label: Label
-var dispatcher_pad_label: Label
+var craftbot_pad_label: Label
+var server_pad_label: Label
+var loader_pad_label: Label
 
 
 func _ready() -> void:
@@ -203,48 +243,65 @@ func _prepare_level() -> void:
 		level = Gen.generate(seed_value, difficulty)
 	money = int(level["starting_money"])
 	earned = 0
-	pond = mini(int(level["starting_pond_logs"]), int(level["pond_capacity"]))
-	river_timer = int(level["river_ticks"])
+	pond = 0
+	river_logs = []
+	river_timer = 0
+	dam_bought = false
 	log_pile = int(level["starting_logs"])
 	plank_stack = 0
-	dock_stock = 0
+	chairs = 0
+	tables = 0
 	carry_logs = 0
 	carry_planks = 0
 	saws = int(level["starting_saws"])
 	saw_timers = []
 	for _i in saws:
 		saw_timers.append(0)
+	chair_timer = 0
+	table_timer = 0
 	yard_level = 0
 	logs_gathered = 0
 	logs_deposited = 0
 	planks_cut = 0
 	planks_picked = 0
-	planks_hauled = 0
-	planks_loaded = 0
-	planks_sold = 0
+	chairs_made = 0
+	tables_made = 0
+	chairs_sold = 0
+	tables_sold = 0
 	saws_bought = 0
-	sawyer_timer = 0
+	machines_bought = 0
 	pickup_cd = 0
+	conveyor_bought = false
+	conveyor_cd = 0
+	conveyor_items = []
+	feeder_bought = false
+	feeder_cd = 0
+	craftbot_bought = false
+	craftbot_cd = 0
+	craftbot_prefer_table = false
+	loader_bought = false
+	server_bought = false
+	pad_conveyor.reset()
+	pad_dam.reset()
 	pad_saw.reset()
+	pad_feeder.reset()
 	pad_yard.reset()
-	pad_gatherer.reset()
-	pad_sawyer.reset()
-	pad_forklift.reset()
-	pad_dispatcher.reset()
-	workers = {
-		"gatherer": _new_worker_state(),
-		"sawyer": _new_worker_state(),
-		"forklift": _new_worker_state(),
-	}
-	dispatcher_hired = false
-	dispatcher_view = null
+	pad_craftbot.reset()
+	pad_server.reset()
+	pad_loader.reset()
 	trucks = []
 	leavers = []
-	queue_flow.reset(FIRST_TRUCK_TICKS)
+	truck_flow.reset(FIRST_TRUCK_TICKS)
 	truck_counter = 0
 	truck_served_count = 0
+	customers = []
+	customer_leavers = []
+	customer_flow.reset(FIRST_CUSTOMER_TICKS)
+	customer_counter = 0
+	customer_served_count = 0
 	guide_index = 0
 	guide_active = true
+	guide_route_visible = true
 	guide_target = WorldView.POND_CENTER
 	player_pos = START_POS
 	move_dir = Vector2.ZERO
@@ -258,14 +315,6 @@ func _prepare_level() -> void:
 	walk_phase = 0.0
 	tick_accum_ms = 0.0
 	elapsed_ms = 0
-
-
-func _new_worker_state() -> Dictionary:
-	return {
-		"hired": false, "view": null, "pos": Vector2.ZERO, "target": Vector2.ZERO,
-		"has_target": false, "state": "idle", "carry": 0, "carry_kind": "",
-		"slot": -1, "phase": 0.0,
-	}
 
 
 # --- layout / economy helpers ----------------------------------------------
@@ -290,8 +339,12 @@ func plank_capacity() -> int:
 	return int(level["plank_capacity"]) + yard_level * int(level["yard_upgrade_planks"])
 
 
-func dock_capacity() -> int:
-	return int(level["dock_capacity"]) + yard_level * int(level["yard_upgrade_dock"])
+func chair_capacity() -> int:
+	return int(level["chair_capacity"]) + yard_level * int(level["yard_upgrade_chairs"])
+
+
+func table_capacity() -> int:
+	return int(level["table_capacity"]) + yard_level * int(level["yard_upgrade_tables"])
 
 
 func carry_cap() -> int:
@@ -299,11 +352,11 @@ func carry_cap() -> int:
 
 
 func plank_carry_cap() -> int:
-	return int(level["plank_carry"]) + yard_level * int(level["yard_upgrade_carry"])
+	return int(level["plank_carry"]) + yard_level * int(level["yard_upgrade_plank_carry"])
 
 
 func queue_cap() -> int:
-	return mini(int(level["queue_capacity"]), WorldView.QUEUE_SLOTS.size())
+	return mini(int(level["queue_capacity"]), WorldView.SHOP_QUEUE_SLOTS.size())
 
 
 func next_saw_cost() -> int:
@@ -322,45 +375,60 @@ func next_yard_cost() -> int:
 	return int(costs[yard_level])
 
 
-func gatherer_cost() -> int:
-	return Rules.gatherer_cost(level)
+func conveyor_cost() -> int:
+	return Rules.conveyor_cost(level)
 
 
-func sawyer_cost() -> int:
-	return Rules.sawyer_cost(level)
+func feeder_cost() -> int:
+	return Rules.feeder_cost(level)
 
 
-func forklift_cost() -> int:
-	return Rules.forklift_cost(level)
+func craftbot_cost() -> int:
+	return Rules.craftbot_cost(level)
 
 
-func dispatcher_cost() -> int:
-	return Rules.dispatcher_cost(level)
+func loader_cost() -> int:
+	return Rules.loader_cost(level)
+
+
+func server_cost() -> int:
+	return Rules.server_cost(level)
+
+
+func dam_cost() -> int:
+	return Rules.dam_cost(level)
+
+
+func pad_conveyor_pos() -> Vector2:
+	return Iso.iso(-6.5, 0.5)
+
+
+func pad_dam_pos() -> Vector2:
+	return Iso.iso(-9.0, -6.0)
 
 
 func pad_saw_pos() -> Vector2:
-	return Vector2(420.0, 1010.0)
+	return Iso.iso(-5.0, -1.0)
 
 
-## The yard expansion pad moves down the yard bay row as tiers are bought.
+func pad_feeder_pos() -> Vector2:
+	return Iso.iso(-1.5, -5.5)
+
+
 func pad_yard_pos() -> Vector2:
-	return Vector2(170.0 + float(yard_level) * 92.0, 1080.0)
+	return Iso.iso(6.5, -1.5)
 
 
-func pad_gatherer_pos() -> Vector2:
-	return Vector2(170.0, 1270.0)
+func pad_craftbot_pos() -> Vector2:
+	return Iso.iso(3.5, 5.5)
 
 
-func pad_sawyer_pos() -> Vector2:
-	return Vector2(910.0, 752.0)
+func pad_server_pos() -> Vector2:
+	return Iso.iso(6.5, 8.5)
 
 
-func pad_forklift_pos() -> Vector2:
-	return Vector2(520.0, 1170.0)
-
-
-func pad_dispatcher_pos() -> Vector2:
-	return Vector2(430.0, 1380.0)
+func pad_loader_pos() -> Vector2:
+	return Iso.iso(11.0, 3.0)
 
 
 func _first_free_saw() -> int:
@@ -391,8 +459,6 @@ func _build_scene() -> void:
 	backdrop.z_index = -100
 	add_child(backdrop)
 
-	# The playfield renders through a zoomed SubViewport camera so the world
-	# scrolls with the player while the frame, HUD and joystick stay fixed.
 	world_viewport = SubViewport.new()
 	world_viewport.size = Vector2i(int(WorldView.PLAY_RECT.size.x), int(WorldView.PLAY_RECT.size.y))
 	world_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -403,9 +469,18 @@ func _build_scene() -> void:
 	world_view.configure(
 		yard_level, saws, max_saws_cap(),
 		pond, pond_capacity(), log_pile, log_capacity(),
-		plank_stack, plank_capacity(), dock_stock, dock_capacity(),
-		saw_timers, int(level["saw_ticks"]), yard_upgrade_count())
+		plank_stack, plank_capacity(), chairs, chair_capacity(), tables, table_capacity(),
+		chair_timer, table_timer, saw_timers, int(level["saw_ticks"]),
+		int(level["chair_ticks"]), int(level["table_ticks"]), yard_upgrade_count())
 	world_viewport.add_child(world_view)
+
+	river_flow = RiverFlow.new()
+	river_flow.z_index = 2
+	world_viewport.add_child(river_flow)
+
+	machine_view = MachineView.new()
+	machine_view.z_index = 4
+	world_viewport.add_child(machine_view)
 
 	npc_layer = Node2D.new()
 	npc_layer.z_index = 7
@@ -477,7 +552,6 @@ func _build_scene() -> void:
 	yard_label = _stat_label(Vector2(692.0 + 86.0, 288.0), 230.0)
 	ui_layer.add_child(yard_label)
 
-	# Guided objective card, fixed on the UI layer (one objective at a time).
 	guide_root = Node2D.new()
 	guide_root.z_index = 5
 	ui_layer.add_child(guide_root)
@@ -491,19 +565,24 @@ func _build_scene() -> void:
 	guide_progress_label = _guide_label(Vector2(gr.position.x + 122.0, gr.position.y + 66.0), Vector2(574.0, 28.0), 22, Color("#cfe3ff"))
 	guide_root.add_child(guide_progress_label)
 
-	pond_label = _station_label("POND 0/10", Rect2(124.0, 728.0, 272.0, 28.0), Color("#d6f1ff"))
-	sawmill_label = _station_label("INTAKE 0/10  SAWS 1", Rect2(418.0, 604.0, 300.0, 28.0), Color("#ffe6a8"))
-	stack_label = _station_label("STACK 0/6", Rect2(702.0, 766.0, 244.0, 28.0), Color("#ffe6a8"))
-	dock_label = _station_label("DOCK 0/4  TRUCKS 0", Rect2(608.0, 1182.0, 300.0, 28.0), Color("#ffe6a8"))
+	pond_label = _station_label("RIVER LOGS 0", Rect2(480.0, 580.0, 200.0, 26.0), Color("#d6f1ff"))
+	sawmill_label = _station_label("INTAKE 0/10  SAWS 1", Rect2(390.0, 900.0, 300.0, 24.0), Color("#ffe6a8"))
+	stack_label = _station_label("STACK 0/6", Rect2(706.0, 690.0, 244.0, 26.0), Color("#ffe6a8"))
+	conveyor_label = _station_label("CONVEYOR 0/4", Rect2(125.0, 760.0, 230.0, 26.0), Color("#d6f1ff"))
+	conveyor_label.visible = false
+	shop_label = _station_label("SHOP 0/4  PEOPLE 0", Rect2(110.0, 1372.0, 235.0, 26.0), Color("#ffe6a8"))
+	dock_label = _station_label("DOCK 0/4  TRUCKS 0", Rect2(600.0, 1198.0, 310.0, 26.0), Color("#ffe6a8"))
 
+	conveyor_pad_label = _pad_label()
+	dam_pad_label = _pad_label()
 	saw_pad_label = _pad_label()
+	feeder_pad_label = _pad_label()
 	yard_pad_label = _pad_label()
-	gatherer_pad_label = _pad_label()
-	sawyer_pad_label = _pad_label()
-	forklift_pad_label = _pad_label()
-	dispatcher_pad_label = _pad_label()
+	craftbot_pad_label = _pad_label()
+	server_pad_label = _pad_label()
+	loader_pad_label = _pad_label()
 
-	carry_label = _station_label("", Rect2(player_pos.x - 90.0, player_pos.y - 130.0, 180.0, 32.0), Color("#ffe15a"))
+	carry_label = _station_label("", Rect2(player_pos.x - 90.0, player_pos.y - 130.0, 220.0, 32.0), Color("#ffe15a"))
 	carry_label.add_theme_font_size_override("font_size", 28)
 	carry_label.visible = false
 
@@ -592,8 +671,7 @@ func _process(delta: float) -> void:
 	if manual_sim:
 		return
 	_move_player(delta)
-	_update_workers(delta)
-	_update_trucks(delta)
+	_update_queues(delta)
 	_interact()
 	_update_camera(delta)
 	_animate_player(delta)
@@ -606,6 +684,9 @@ func _process(delta: float) -> void:
 		tick_accum_ms -= tick_ms
 		_world_tick()
 		guard += 1
+	if river_flow != null:
+		var frac := clampf(tick_accum_ms / maxf(1.0, tick_ms), 0.0, 1.0)
+		river_flow.set_flow(_river_log_progresses(frac), dam_bought, pond, pond_capacity())
 
 
 func _update_camera(delta: float) -> void:
@@ -613,10 +694,9 @@ func _update_camera(delta: float) -> void:
 		return
 	var focus := player_pos
 	var desired_zoom := CAMERA_ZOOM
-	if guide_active and guide_target != Vector2.ZERO:
+	if guide_route_visible and guide_target != Vector2.ZERO:
 		var dist := player_pos.distance_to(guide_target)
 		if dist > 220.0:
-			# Frame the player together with the next objective.
 			focus = player_pos.lerp(guide_target, 0.36)
 			desired_zoom = clampf(CAMERA_ZOOM * 320.0 / maxf(dist, 320.0), CAMERA_ZOOM_MIN, CAMERA_ZOOM)
 	world_camera.position = focus
@@ -656,9 +736,8 @@ func _animate_player(delta: float) -> void:
 		player_view.scale = player_view.scale.lerp(Vector2.ONE, k)
 
 
-## Keep the carry badge attached to the player but inside the visible camera rect.
 func _clamped_carry_label_pos() -> Vector2:
-	var target := player_root.position + Vector2(-90.0, -130.0)
+	var target := player_root.position + Vector2(-110.0, -130.0)
 	if world_camera == null or world_viewport == null or carry_label == null:
 		return target
 	var zoom := maxf(0.001, world_camera.zoom.x)
@@ -746,15 +825,8 @@ func _move_to(pos: Vector2) -> void:
 func _interact() -> void:
 	if finished:
 		return
-	# 1. River pond: pick up one floating log while the carry bag has room.
-	if player_pos.distance_to(WorldView.POND_CENTER) <= POND_RADIUS \
-			and pond > 0 and carry_logs < carry_cap() and pickup_cd == 0:
-		pond -= 1
-		carry_logs += 1
-		logs_gathered += 1
-		pickup_cd = PICKUP_COOLDOWN_TICKS
-		AudioManager.play("pop", 1.12, -6.0)
-		_float_text("+1 LOG", WorldView.POND_CENTER + Vector2(0.0, -90.0), Color("#d6f1ff"))
+	# 1. Catch a floating river log (or pick one from the dam pond).
+	_try_catch_river_log()
 	# 2. Sawmill: drop carried logs into the intake.
 	if player_pos.distance_to(WorldView.SAWMILL_CENTER) <= SAWMILL_RADIUS and carry_logs > 0:
 		var log_space := log_capacity() - log_pile
@@ -774,37 +846,89 @@ func _interact() -> void:
 		pickup_cd = PICKUP_COOLDOWN_TICKS
 		AudioManager.play("pop", 1.22, -8.0)
 		_float_text("+1 PLANK", WorldView.STACK_CENTER + Vector2(0.0, 40.0), Color("#ffe08a"))
-	# 4. Truck dock: drop carried planks into the dock stock.
-	if carry_planks > 0 and player_pos.distance_to(WorldView.DOCK_CENTER) <= DOCK_RADIUS:
-		var dock_space := dock_capacity() - dock_stock
-		if dock_space > 0:
-			var moved := mini(carry_planks, dock_space)
-			carry_planks -= moved
-			dock_stock += moved
-			planks_loaded += moved
-			planks_hauled += moved
-			AudioManager.play("place", 1.05, -8.0)
-			Juice.dust(fx_layer, WorldView.DOCK_CENTER + Vector2(0.0, -40.0), Color("#ffe08a"))
-			_float_text("+%d PLANKS" % moved, WorldView.DOCK_CENTER + Vector2(0.0, -112.0), Color("#bfe8ff"))
-	# 5. Purchase pads: edge-triggered while standing on a pad.
+	# 4. Chair bench: load one carried plank to start a chair.
+	if player_pos.distance_to(WorldView.CHAIR_BENCH_POS) <= BENCH_RADIUS \
+			and carry_planks >= 1 and chair_timer == 0:
+		carry_planks -= 1
+		chair_timer = int(level["chair_ticks"])
+		AudioManager.play("place", 1.04, -8.0)
+		Juice.dust(fx_layer, WorldView.CHAIR_BENCH_POS + Vector2(0.0, -20.0), Color("#fff1c4"))
+		_float_text("CRAFTING CHAIR", WorldView.CHAIR_BENCH_POS + Vector2(0.0, -74.0), Color("#ffe08a"))
+	# 5. Table bench: load two carried planks to start a table.
+	if player_pos.distance_to(WorldView.TABLE_BENCH_POS) <= BENCH_RADIUS \
+			and carry_planks >= 2 and table_timer == 0:
+		carry_planks -= 2
+		table_timer = int(level["table_ticks"])
+		AudioManager.play("place", 1.0, -8.0)
+		Juice.dust(fx_layer, WorldView.TABLE_BENCH_POS + Vector2(0.0, -20.0), Color("#fff1c4"))
+		_float_text("CRAFTING TABLE", WorldView.TABLE_BENCH_POS + Vector2(0.0, -74.0), Color("#ffe08a"))
+	# 6. Purchase pads: edge-triggered while standing on a pad.
+	if pad_conveyor.entered(player_pos, pad_conveyor_pos(), PAD_RADIUS) and not conveyor_bought:
+		_try_buy_machine("conveyor")
+	if pad_dam.entered(player_pos, pad_dam_pos(), PAD_RADIUS) and not dam_bought:
+		_try_buy_machine("dam")
 	if pad_saw.entered(player_pos, pad_saw_pos(), PAD_RADIUS) and next_saw_cost() >= 0:
 		_try_buy_saw()
+	if pad_feeder.entered(player_pos, pad_feeder_pos(), PAD_RADIUS) and not feeder_bought:
+		_try_buy_machine("feeder")
 	if pad_yard.entered(player_pos, pad_yard_pos(), PAD_RADIUS) and next_yard_cost() >= 0:
 		_try_upgrade_yard()
-	if pad_gatherer.entered(player_pos, pad_gatherer_pos(), PAD_RADIUS) \
-			and not bool((workers["gatherer"] as Dictionary)["hired"]):
-		_try_hire_gatherer()
-	if pad_sawyer.entered(player_pos, pad_sawyer_pos(), PAD_RADIUS) \
-			and not bool((workers["sawyer"] as Dictionary)["hired"]):
-		_try_hire_sawyer()
-	if pad_forklift.entered(player_pos, pad_forklift_pos(), PAD_RADIUS) \
-			and not bool((workers["forklift"] as Dictionary)["hired"]):
-		_try_hire_forklift()
-	if pad_dispatcher.entered(player_pos, pad_dispatcher_pos(), PAD_RADIUS) and not dispatcher_hired:
-		_try_hire_dispatcher()
+	if pad_craftbot.entered(player_pos, pad_craftbot_pos(), PAD_RADIUS) and not craftbot_bought:
+		_try_buy_machine("craftbot")
+	if pad_server.entered(player_pos, pad_server_pos(), PAD_RADIUS) and not server_bought:
+		_try_buy_machine("server")
+	if pad_loader.entered(player_pos, pad_loader_pos(), PAD_RADIUS) and not loader_bought:
+		_try_buy_machine("loader")
 
 	_sync_labels()
 	_check_end()
+
+
+func _river_log_progresses(tick_frac: float = 0.0) -> Array:
+	var out: Array = []
+	if dam_bought:
+		return out
+	var window := maxf(1.0, float(int(level["river_window_ticks"])))
+	for t in river_logs:
+		var remaining := maxf(0.0, float(int(t)) - tick_frac)
+		out.append(clampf(1.0 - remaining / window, 0.0, 1.0))
+	return out
+
+
+func _try_catch_river_log() -> void:
+	if finished or carry_logs >= carry_cap() or pickup_cd != 0:
+		return
+	if dam_bought:
+		if pond > 0 and player_pos.distance_to(WorldView.POND_CENTER) <= POND_RADIUS:
+			pond -= 1
+			carry_logs += 1
+			logs_gathered += 1
+			pickup_cd = PICKUP_COOLDOWN_TICKS
+			AudioManager.play("pop", 1.12, -6.0)
+			_float_text("+1 LOG", WorldView.POND_CENTER + Vector2(0.0, -90.0), Color("#d6f1ff"))
+		return
+	if river_logs.is_empty():
+		return
+	var window := maxf(1.0, float(int(level["river_window_ticks"])))
+	var best_idx := -1
+	var best_dist := CATCH_RADIUS
+	var best_pos := Vector2.ZERO
+	for i in river_logs.size():
+		var prog := 1.0 - clampf(float(int(river_logs[i])) / window, 0.0, 1.0)
+		var log_pos := WorldView.river_log_point(prog)
+		var dist := player_pos.distance_to(log_pos)
+		if dist <= best_dist:
+			best_dist = dist
+			best_idx = i
+			best_pos = log_pos
+	if best_idx >= 0:
+		river_logs.remove_at(best_idx)
+		carry_logs += 1
+		logs_gathered += 1
+		pickup_cd = PICKUP_COOLDOWN_TICKS
+		AudioManager.play("pop", 1.12, -6.0)
+		Juice.dust(fx_layer, best_pos, Color("#d6f1ff"))
+		_float_text("+1 LOG", best_pos + Vector2(0.0, -70.0), Color("#d6f1ff"))
 
 
 func _check_end() -> void:
@@ -849,97 +973,81 @@ func _try_upgrade_yard() -> void:
 	money -= cost
 	yard_level += 1
 	world_view.set_yard(yard_level, yard_upgrade_count())
-	Juice.dust(fx_layer, Vector2(360.0, 600.0), Color("#ffd76a"))
+	Juice.dust(fx_layer, pad_yard_pos(), Color("#fff1b8"))
 	AudioManager.play("unlock", 0.9, -4.0)
 	_float_text("YARD LV %d" % yard_level, pad_yard_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
 
 
-func _spawn_worker_view(key: String, variant: int, pos: Vector2, p_size: float = 92.0) -> void:
-	var w: Dictionary = workers[key]
-	w["hired"] = true
-	w["state"] = "idle"
-	w["has_target"] = false
-	w["carry"] = 0
-	w["carry_kind"] = ""
-	w["slot"] = -1
-	w["pos"] = pos
-	var wv = WorkerView.new()
-	wv.setup(p_size, variant)
-	wv.position = pos
-	npc_layer.add_child(wv)
-	w["view"] = wv
-	wv.appear()
+func _machine_info(kind: String) -> Dictionary:
+	match kind:
+		"conveyor":
+			return {"title": "CONVEYOR", "cost": conveyor_cost(), "pos": pad_conveyor_pos()}
+		"feeder":
+			return {"title": "FEEDER", "cost": feeder_cost(), "pos": pad_feeder_pos()}
+		"craftbot":
+			return {"title": "CRAFTBOT", "cost": craftbot_cost(), "pos": pad_craftbot_pos()}
+		"server":
+			return {"title": "SERVER", "cost": server_cost(), "pos": pad_server_pos()}
+		"loader":
+			return {"title": "LOADER", "cost": loader_cost(), "pos": pad_loader_pos()}
+		"dam":
+			return {"title": "DAM", "cost": dam_cost(), "pos": pad_dam_pos()}
+	return {"title": "", "cost": 0, "pos": Vector2.ZERO}
 
 
-func _try_hire_gatherer() -> void:
-	var w: Dictionary = workers["gatherer"]
-	if bool(w["hired"]):
+func _machine_bought(kind: String) -> bool:
+	match kind:
+		"conveyor":
+			return conveyor_bought
+		"feeder":
+			return feeder_bought
+		"craftbot":
+			return craftbot_bought
+		"server":
+			return server_bought
+		"loader":
+			return loader_bought
+		"dam":
+			return dam_bought
+	return false
+
+
+func _try_buy_machine(kind: String) -> void:
+	var info := _machine_info(kind)
+	var cost := int(info["cost"])
+	var pos: Vector2 = info["pos"]
+	if _machine_bought(kind):
 		return
-	var cost := gatherer_cost()
 	if money < cost:
 		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, pad_gatherer_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
+		_float_text("NEED %d" % cost, pos + Vector2(0.0, -84.0), Color("#ffb3bd"))
 		return
 	money -= cost
-	_spawn_worker_view("gatherer", 1, pad_gatherer_pos() + Vector2(0.0, 36.0))
-	Juice.dust(fx_layer, pad_gatherer_pos(), Color("#fff1b8"))
+	machines_bought += 1
+	match kind:
+		"conveyor":
+			conveyor_bought = true
+			conveyor_cd = int(level["conveyor_ticks"])
+		"feeder":
+			feeder_bought = true
+			feeder_cd = int(level["feeder_ticks"])
+		"craftbot":
+			craftbot_bought = true
+			craftbot_cd = int(level["craftbot_ticks"])
+		"loader":
+			loader_bought = true
+		"server":
+			server_bought = true
+		"dam":
+			dam_bought = true
+			for _i in river_logs.size():
+				if pond < pond_capacity():
+					pond += 1
+			river_logs = []
+			river_timer = int(level["river_ticks"])
 	AudioManager.play("unlock", 1.05, -4.0)
-	_float_text("GATHERER HIRED", pad_gatherer_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
-
-
-func _try_hire_sawyer() -> void:
-	var w: Dictionary = workers["sawyer"]
-	if bool(w["hired"]):
-		return
-	var cost := sawyer_cost()
-	if money < cost:
-		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, pad_sawyer_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
-		return
-	money -= cost
-	_spawn_worker_view("sawyer", 2, WorldView.SAWMILL_WORKER_POS)
-	sawyer_timer = int(level["sawyer_ticks"])
-	Juice.dust(fx_layer, WorldView.SAWMILL_WORKER_POS, Color("#fff1b8"))
-	AudioManager.play("unlock", 1.05, -4.0)
-	_float_text("SAWYER HIRED", pad_sawyer_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
-
-
-func _try_hire_forklift() -> void:
-	var w: Dictionary = workers["forklift"]
-	if bool(w["hired"]):
-		return
-	var cost := forklift_cost()
-	if money < cost:
-		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, pad_forklift_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
-		return
-	money -= cost
-	_spawn_worker_view("forklift", 3, pad_forklift_pos() + Vector2(0.0, 36.0))
-	Juice.dust(fx_layer, pad_forklift_pos(), Color("#fff1b8"))
-	AudioManager.play("unlock", 1.05, -4.0)
-	_float_text("FORKLIFT HIRED", pad_forklift_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
-
-
-func _try_hire_dispatcher() -> void:
-	if dispatcher_hired:
-		return
-	var cost := dispatcher_cost()
-	if money < cost:
-		AudioManager.play("invalid", 1.0, -6.0)
-		_float_text("NEED %d" % cost, pad_dispatcher_pos() + Vector2(0.0, -84.0), Color("#ffb3bd"))
-		return
-	money -= cost
-	dispatcher_hired = true
-	world_view.set_dispatcher(true)
-	var wv = WorkerView.new()
-	wv.setup(92.0, 4)
-	wv.position = WorldView.DOCK_WORKER_POS
-	npc_layer.add_child(wv)
-	wv.appear()
-	dispatcher_view = wv
-	Juice.dust(fx_layer, WorldView.DOCK_WORKER_POS, Color("#fff1b8"))
-	AudioManager.play("unlock", 1.0, -4.0)
-	_float_text("DISPATCHER HIRED", pad_dispatcher_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	Juice.dust(fx_layer, pos, Color("#fff1b8"))
+	_float_text(str(info["title"]) + " ONLINE", pos + Vector2(0.0, -84.0), Color("#9ff0b0"))
 
 
 # --- world tick ------------------------------------------------------------
@@ -950,15 +1058,23 @@ func _world_tick() -> void:
 	if pickup_cd > 0:
 		pickup_cd -= 1
 
-	# 1. River current floats one log into the pond on its interval.
+	# 1. River stream: logs float down and stay catchable for a window; the
+	#    dam upgrade retains them in the pond instead.
+	if not dam_bought:
+		for i in range(river_logs.size() - 1, -1, -1):
+			river_logs[i] = int(river_logs[i]) - 1
+			if int(river_logs[i]) <= 0:
+				river_logs.remove_at(i)
 	if river_timer > 0:
 		river_timer -= 1
-	if river_timer == 0:
-		if pond < pond_capacity():
-			pond += 1
-			river_timer = int(level["river_ticks"])
+	if river_timer <= 0:
+		if dam_bought:
+			if pond < pond_capacity():
+				pond += 1
 		else:
-			river_timer = 0
+			river_logs.append(int(level["river_window_ticks"]))
+		river_timer = int(level["river_ticks"])
+	_try_catch_river_log()
 
 	# 2. Saws finish cutting on their timer; ready saws deposit into the stack.
 	for i in saws:
@@ -973,7 +1089,56 @@ func _world_tick() -> void:
 			planks_cut += 1
 			AudioManager.play("pop", 1.18, -12.0)
 
-	# 3. The player standing at the sawmill starts one free saw per tick.
+	# 3. Chair and table benches finish on their timers and fill the shops.
+	if chair_timer > 0:
+		chair_timer -= 1
+		if chair_timer == 0:
+			chair_timer = -1
+	if chair_timer < 0 and chairs < chair_capacity():
+		chair_timer = 0
+		chairs += 1
+		chairs_made += 1
+		AudioManager.play("pop", 1.24, -10.0)
+	if table_timer > 0:
+		table_timer -= 1
+		if table_timer == 0:
+			table_timer = -1
+	if table_timer < 0 and tables < table_capacity():
+		table_timer = 0
+		tables += 1
+		tables_made += 1
+		AudioManager.play("pop", 1.12, -10.0)
+
+	# 4. Conveyor belt: scoops river logs (or dam pond logs) up to its carry
+	#    cap and rides them along the belt to the sawmill intake.
+	if conveyor_bought:
+		if conveyor_cd > 0:
+			conveyor_cd -= 1
+		if conveyor_cd == 0 and conveyor_items.size() < CONVEYOR_CARRY_CAP:
+			var scooped := false
+			if dam_bought:
+				if pond > 0:
+					pond -= 1
+					scooped = true
+			elif not river_logs.is_empty():
+				river_logs.remove_at(0)
+				scooped = true
+			if scooped:
+				logs_gathered += 1
+				conveyor_items.append(0.0)
+				conveyor_cd = int(level["conveyor_ticks"])
+		var ci := 0
+		while ci < conveyor_items.size():
+			conveyor_items[ci] = minf(1.0, float(conveyor_items[ci]) + 1.0 / float(CONVEYOR_TRAVEL_TICKS))
+			if float(conveyor_items[ci]) >= 1.0 and log_pile < log_capacity():
+				conveyor_items.remove_at(ci)
+				log_pile += 1
+				logs_deposited += 1
+				AudioManager.play("place", 1.12, -16.0)
+			else:
+				ci += 1
+
+	# 5. The player standing at the sawmill starts one free saw per tick.
 	if player_pos.distance_to(WorldView.SAWMILL_CENTER) <= SAWMILL_RADIUS and log_pile > 0:
 		var idx := _first_free_saw()
 		if idx >= 0:
@@ -983,30 +1148,74 @@ func _world_tick() -> void:
 			Juice.dust(fx_layer, WorldView.SAWMILL_CENTER + Vector2(0.0, -20.0), Color("#fff1c4"))
 			_float_text("SAWING", WorldView.SAWMILL_CENTER + Vector2(0.0, -108.0), Color("#ffd25a"))
 
-	# 4. Hired sawyer starts a free saw from the intake on its interval.
-	if bool((workers["sawyer"] as Dictionary)["hired"]):
-		if sawyer_timer > 0:
-			sawyer_timer -= 1
-		if sawyer_timer == 0 and log_pile > 0 and _first_free_saw() >= 0:
+	# 6. Feeder machine starts a free saw from the intake on its interval.
+	if feeder_bought:
+		if feeder_cd > 0:
+			feeder_cd -= 1
+		if feeder_cd == 0 and log_pile > 0 and _first_free_saw() >= 0:
 			var sidx := _first_free_saw()
 			log_pile -= 1
 			saw_timers[sidx] = int(level["saw_ticks"])
-			sawyer_timer = int(level["sawyer_ticks"])
+			feeder_cd = int(level["feeder_ticks"])
 			AudioManager.play("place", 1.08, -14.0)
 
-	# 5. Trucks arrive at the loading dock until the queue is full.
-	if queue_flow.tick_spawn(TRUCK_INTERVAL_TICKS):
+	# 7. Craftbot machine loads the chair and table benches from the stack.
+	if craftbot_bought:
+		if craftbot_cd > 0:
+			craftbot_cd -= 1
+		if craftbot_cd == 0:
+			var crafted := false
+			var can_table := table_timer == 0 and plank_stack >= 2 and tables < table_capacity()
+			var can_chair := chair_timer == 0 and plank_stack >= 1 and chairs < chair_capacity()
+			if craftbot_prefer_table:
+				if can_table:
+					plank_stack -= 2
+					table_timer = int(level["table_ticks"])
+					craftbot_prefer_table = false
+					crafted = true
+				elif can_chair and (table_timer != 0 or tables >= table_capacity()):
+					plank_stack -= 1
+					chair_timer = int(level["chair_ticks"])
+					craftbot_prefer_table = false
+					crafted = true
+			else:
+				if can_chair:
+					plank_stack -= 1
+					chair_timer = int(level["chair_ticks"])
+					craftbot_prefer_table = true
+					crafted = true
+				elif can_table:
+					plank_stack -= 2
+					table_timer = int(level["table_ticks"])
+					craftbot_prefer_table = false
+					crafted = true
+			if crafted:
+				craftbot_cd = int(level["craftbot_ticks"])
+				AudioManager.play("place", 1.16, -14.0)
+
+	# 8. Spawn and serve the two distribution channels.
+	if truck_flow.tick_spawn(TRUCK_INTERVAL_TICKS):
 		if trucks.size() < queue_cap():
 			_spawn_truck()
-	# 6. The dispatcher (or the player at the dock) serves arrived trucks.
-	queue_flow.tick_serve()
+	if customer_flow.tick_spawn(CUSTOMER_INTERVAL_TICKS):
+		if customers.size() < queue_cap():
+			_spawn_customer()
+	truck_flow.tick_serve()
+	customer_flow.tick_serve()
+
 	var player_at_dock := player_pos.distance_to(WorldView.DOCK_CENTER) <= DOCK_RADIUS
-	var can_serve := dispatcher_hired or player_at_dock
-	if queue_flow.serve_ready() and can_serve and dock_stock > 0 and not trucks.is_empty() \
-			and bool((trucks[0] as Dictionary)["arrived"]):
+	if truck_flow.serve_ready() and (loader_bought or player_at_dock) and tables > 0 \
+			and not trucks.is_empty() and bool((trucks[0] as Dictionary)["arrived"]):
 		_serve_truck()
-		var serve_ticks := PLAYER_SERVE_TICKS if player_at_dock else int(level["dispatcher_ticks"])
-		queue_flow.start_serve(serve_ticks)
+		var truck_ticks := PLAYER_SERVE_TICKS if player_at_dock else int(level["loader_ticks"])
+		truck_flow.start_serve(truck_ticks)
+
+	var player_at_counter := player_pos.distance_to(WorldView.SHOP_COUNTER_CENTER) <= SHOP_COUNTER_RADIUS
+	if customer_flow.serve_ready() and (server_bought or player_at_counter) and chairs > 0 \
+			and not customers.is_empty() and bool((customers[0] as Dictionary)["arrived"]):
+		_serve_customer()
+		var customer_ticks := PLAYER_SERVE_TICKS if player_at_counter else int(level["server_ticks"])
+		customer_flow.start_serve(customer_ticks)
 
 	_sync_labels()
 	_check_end()
@@ -1017,7 +1226,9 @@ func _is_stuck() -> bool:
 		return false
 	if saws > 0:
 		return false
-	if plank_stack > 0 or dock_stock > 0 or carry_planks > 0:
+	if plank_stack > 0 or chairs > 0 or tables > 0 or carry_planks > 0:
+		return false
+	if chair_timer != 0 or table_timer != 0:
 		return false
 	var costs: Array = level["saw_costs"]
 	if costs.is_empty():
@@ -1056,19 +1267,19 @@ func _spawn_truck() -> void:
 	truck_counter += 1
 
 
-func _update_trucks(delta: float) -> void:
+func _update_queues(delta: float) -> void:
 	if finished:
 		return
-	_update_queue(delta)
-	_update_leavers(delta)
+	_update_trucks(delta)
+	_update_customers(delta)
 
 
-func _update_queue(delta: float) -> void:
+func _update_trucks(delta: float) -> void:
 	var step := TRUCK_SPEED * delta
 	for i in trucks.size():
 		var c: Dictionary = trucks[i]
-		var slot := mini(i, WorldView.QUEUE_SLOTS.size() - 1)
-		var target: Vector2 = WorldView.QUEUE_SLOTS[slot]
+		var slot := mini(i, WorldView.TRUCK_QUEUE_SLOTS.size() - 1)
+		var target: Vector2 = WorldView.TRUCK_QUEUE_SLOTS[slot]
 		var pos: Vector2 = c["pos"]
 		var view = c["view"]
 		if pos.distance_to(target) > 1.0:
@@ -1093,19 +1304,16 @@ func _update_queue(delta: float) -> void:
 			elif view != null and is_instance_valid(view):
 				var phase2 := float(c["bob"]) + Time.get_ticks_msec() * 0.004
 				view.position = target + Vector2(0.0, sin(phase2) * 1.5)
-
-
-func _update_leavers(delta: float) -> void:
 	for i in range(leavers.size() - 1, -1, -1):
 		var l: Dictionary = leavers[i]
 		var lpos: Vector2 = l["pos"]
-		var exit_pt: Vector2 = l.get("exit", Vector2(1120.0, 1404.0))
+		var exit_pt: Vector2 = l.get("exit", Vector2(1140.0, 1210.0))
 		var lv = l["view"]
-		var step := TRUCK_SPEED * 1.15 * delta
-		if lpos.distance_to(exit_pt) <= step:
+		var lstep := TRUCK_SPEED * 1.15 * delta
+		if lpos.distance_to(exit_pt) <= lstep:
 			lpos = exit_pt
 		else:
-			lpos = lpos.move_toward(exit_pt, step)
+			lpos = lpos.move_toward(exit_pt, lstep)
 		l["pos"] = lpos
 		if lv != null and is_instance_valid(lv):
 			lv.position = lpos + Vector2(0.0, sin(Time.get_ticks_msec() * 0.02 + float(int(l["lane"]) % 4)) * 2.0)
@@ -1117,7 +1325,7 @@ func _update_leavers(delta: float) -> void:
 
 
 func _serve_truck() -> void:
-	if trucks.is_empty() or dock_stock <= 0:
+	if trucks.is_empty() or tables <= 0:
 		return
 	var c: Dictionary = trucks.pop_front()
 	var view = c["view"]
@@ -1131,182 +1339,124 @@ func _serve_truck() -> void:
 	truck_served_count += 1
 	leavers.append({
 		"view": view, "pos": c["pos"], "lane": lane,
-		"exit": Vector2(1120.0, 1396.0 + float(lane % 4) * 22.0),
+		"exit": Vector2(1140.0, 1210.0 + float(lane % 4) * 22.0),
 	})
-	dock_stock -= 1
-	var coins := int(level["plank_value"])
+	tables -= 1
+	var coins := int(level["table_value"])
 	money += coins
 	earned += coins
-	planks_sold += 1
-	AudioManager.play("box_full", 1.08, -8.0)
+	tables_sold += 1
+	AudioManager.play("box_full", 1.06, -8.0)
 	_float_text("+%d" % coins, WorldView.DOCK_CENTER + Vector2(0.0, -116.0), Color("#ffe15a"))
 	_punch_label(coins_label)
 
 
-# --- hired helpers ---------------------------------------------------------
+# --- people shop queue -----------------------------------------------------
 
-func _move_worker(w: Dictionary, delta: float, speed: float, arrive: Callable) -> void:
-	if not bool(w["has_target"]):
-		return
-	var view = w["view"]
-	var start_pos: Vector2 = w["pos"]
-	var pos: Vector2 = w["pos"]
-	var target: Vector2 = w["target"]
-	var step := speed * delta
-	var moved := false
-	var arrived := false
-	if pos.distance_to(target) <= step:
-		pos = target
-		arrived = true
-	else:
-		pos = pos.move_toward(target, step)
-		moved = true
-	w["pos"] = pos
-	if arrived:
-		w["has_target"] = false
-		if view != null and is_instance_valid(view):
-			view.position = pos
-			view.rotation = 0.0
-			view.scale = Vector2.ONE
-		arrive.call()
-	else:
-		if moved:
-			w["phase"] = float(w["phase"]) + delta * 13.0
-		if view != null and is_instance_valid(view):
-			var step_vec := pos - start_pos
-			if view.has_method("set_facing"):
-				if step_vec.y < -0.05:
-					view.set_facing("back")
-				elif step_vec.y > 0.05:
-					view.set_facing("front")
-			var phase := float(w["phase"])
-			var bob := -absf(sin(phase)) * 5.0 if moved else 0.0
-			var sway := -sin(phase) * 2.0 if moved else 0.0
-			view.position = pos + Vector2(sway, bob)
-			view.rotation = sin(phase) * 0.08 if moved else 0.0
-			view.scale = Vector2(1.0 + sin(phase) * 0.04, 1.0 - sin(phase) * 0.035) if moved else Vector2.ONE
+func _spawn_customer() -> void:
+	var view = CustomerView.new()
+	view.setup(customer_counter * 5 + 2)
+	var pos := CUSTOMER_SPAWN_POINT
+	view.position = pos
+	view.scale = Vector2(0.92, 0.92)
+	view.modulate.a = 0.0
+	npc_layer.add_child(view)
+	var tw = view.create_tween()
+	tw.tween_property(view, "modulate:a", 1.0, 0.2)
+	customers.append({"view": view, "pos": pos, "arrived": false, "bob": float(customer_counter) * 1.7})
+	customer_counter += 1
 
 
-func _set_worker_carry(w: Dictionary, kind: String, count: int = 1) -> void:
-	w["carry_kind"] = kind
-	var view = w.get("view")
-	if view != null and is_instance_valid(view) and view.has_method("set_carry"):
-		view.set_carry(kind, count if kind != "" else 0)
-
-
-func _update_workers(delta: float) -> void:
-	if finished:
-		return
-	_update_gatherer(delta)
-	_update_forklift(delta)
-
-
-func _update_gatherer(delta: float) -> void:
-	var w: Dictionary = workers["gatherer"]
-	if not bool(w["hired"]):
-		return
-	if bool(w["has_target"]):
-		_move_worker(w, delta, GATHERER_SPEED, _gatherer_arrive.bind(w))
-		return
-	_plan_gatherer(w)
-	if bool(w["has_target"]):
-		_move_worker(w, delta, GATHERER_SPEED, _gatherer_arrive.bind(w))
-
-
-func _plan_gatherer(w: Dictionary) -> void:
-	var carry := int(w["carry"])
-	if carry >= GATHERER_CARRY_CAP or (carry > 0 and pond <= 0):
-		if log_pile < log_capacity():
-			w["state"] = "to_sawmill"
-			w["target"] = WorldView.SAWMILL_DROP_POINT
-			w["has_target"] = true
+func _update_customers(delta: float) -> void:
+	var step := CUSTOMER_SPEED * delta
+	for i in customers.size():
+		var c: Dictionary = customers[i]
+		var slot := mini(i, WorldView.SHOP_QUEUE_SLOTS.size() - 1)
+		var target: Vector2 = WorldView.SHOP_QUEUE_SLOTS[slot]
+		var pos: Vector2 = c["pos"]
+		var view = c["view"]
+		if pos.distance_to(target) > 1.0:
+			c["arrived"] = false
+			var prev := pos
+			pos = pos.move_toward(target, step)
+			c["pos"] = pos
+			if view != null and is_instance_valid(view):
+				var step_vec := pos - prev
+				if view.has_method("set_facing"):
+					if step_vec.y < -0.05:
+						view.set_facing("back")
+					elif step_vec.y > 0.05:
+						view.set_facing("front")
+				if pos.distance_to(target) <= 1.0:
+					view.position = target
+					view.rotation = 0.0
+					view.scale = Vector2(0.92, 0.92)
+					view.set_waiting(true)
+				else:
+					var phase := float(c["bob"]) + Time.get_ticks_msec() * 0.013
+					view.position = pos + Vector2(-sin(phase) * 1.5, -absf(sin(phase)) * 4.5)
+					view.rotation = sin(phase) * 0.075
+					view.scale = Vector2(0.92 + sin(phase) * 0.035, 0.92 - sin(phase) * 0.03)
+			if pos.distance_to(target) <= 1.0:
+				c["pos"] = target
+				c["arrived"] = true
 		else:
-			w["state"] = "idle"
+			c["pos"] = target
+			if not bool(c["arrived"]):
+				c["arrived"] = true
+				if view != null and is_instance_valid(view):
+					view.position = target
+					view.rotation = 0.0
+					view.scale = Vector2(0.92, 0.92)
+					view.set_waiting(true)
+			elif view != null and is_instance_valid(view):
+				var phase2 := float(c["bob"]) + Time.get_ticks_msec() * 0.004
+				view.position = target + Vector2(0.0, sin(phase2) * 1.5)
+	for i in range(customer_leavers.size() - 1, -1, -1):
+		var l: Dictionary = customer_leavers[i]
+		var lpos: Vector2 = l["pos"]
+		var exit_pt: Vector2 = l.get("exit", Vector2(60.0, 1450.0))
+		var lv = l["view"]
+		var lstep := CUSTOMER_SPEED * 1.15 * delta
+		if lpos.distance_to(exit_pt) <= lstep:
+			lpos = exit_pt
+		else:
+			lpos = lpos.move_toward(exit_pt, lstep)
+		l["pos"] = lpos
+		if lv != null and is_instance_valid(lv):
+			lv.position = lpos + Vector2(0.0, sin(Time.get_ticks_msec() * 0.02 + float(int(l["lane"]) % 4)) * 2.0)
+			lv.modulate.a = clampf(lpos.x / 80.0, 0.0, 1.0)
+		if lpos == exit_pt:
+			if lv != null and is_instance_valid(lv):
+				lv.queue_free()
+			customer_leavers.remove_at(i)
+
+
+func _serve_customer() -> void:
+	if customers.is_empty() or chairs <= 0:
 		return
-	if pond > 0:
-		w["state"] = "to_pond"
-		w["target"] = WorldView.POND_CENTER
-		w["has_target"] = true
-		return
-	if carry > 0 and log_pile < log_capacity():
-		w["state"] = "to_sawmill"
-		w["target"] = WorldView.SAWMILL_DROP_POINT
-		w["has_target"] = true
-	else:
-		w["state"] = "idle"
-
-
-func _gatherer_arrive(w: Dictionary) -> void:
-	var state := str(w["state"])
-	w["state"] = "idle"
-	w["has_target"] = false
-	if state == "to_pond":
-		if pond > 0 and int(w["carry"]) < GATHERER_CARRY_CAP:
-			pond -= 1
-			w["carry"] = int(w["carry"]) + 1
-			logs_gathered += 1
-			_set_worker_carry(w, "logs", int(w["carry"]))
-			AudioManager.play("pop", 1.18, -12.0)
-	elif state == "to_sawmill":
-		var space := log_capacity() - log_pile
-		if space > 0 and int(w["carry"]) > 0:
-			var moved := mini(int(w["carry"]), space)
-			w["carry"] = int(w["carry"]) - moved
-			log_pile += moved
-			logs_deposited += moved
-			_set_worker_carry(w, "logs" if int(w["carry"]) > 0 else "", int(w["carry"]))
-			AudioManager.play("place", 1.12, -12.0)
-			_float_text("+%d INTAKE" % moved, WorldView.SAWMILL_DROP_POINT + Vector2(0.0, -64.0), Color("#ffd9a0"))
-
-
-func _update_forklift(delta: float) -> void:
-	var w: Dictionary = workers["forklift"]
-	if not bool(w["hired"]):
-		return
-	if bool(w["has_target"]):
-		_move_worker(w, delta, FORKLIFT_SPEED, _forklift_arrive.bind(w))
-		return
-	_plan_forklift(w)
-	if bool(w["has_target"]):
-		_move_worker(w, delta, FORKLIFT_SPEED, _forklift_arrive.bind(w))
-
-
-func _plan_forklift(w: Dictionary) -> void:
-	var carry := int(w["carry"])
-	if carry < FORKLIFT_CARRY_CAP and plank_stack > 0:
-		w["state"] = "to_stack"
-		w["target"] = WorldView.STACK_CENTER
-		w["has_target"] = true
-		return
-	if carry > 0 and dock_stock < dock_capacity():
-		w["state"] = "to_dock"
-		w["target"] = WorldView.DOCK_CENTER
-		w["has_target"] = true
-		return
-	w["state"] = "idle"
-
-
-func _forklift_arrive(w: Dictionary) -> void:
-	var state := str(w["state"])
-	w["state"] = "idle"
-	w["has_target"] = false
-	if state == "to_stack":
-		if plank_stack > 0 and int(w["carry"]) < FORKLIFT_CARRY_CAP:
-			plank_stack -= 1
-			w["carry"] = int(w["carry"]) + 1
-			_set_worker_carry(w, "planks", int(w["carry"]))
-			AudioManager.play("pop", 1.22, -12.0)
-	elif state == "to_dock":
-		var space := dock_capacity() - dock_stock
-		if space > 0 and int(w["carry"]) > 0:
-			var moved := mini(int(w["carry"]), space)
-			w["carry"] = int(w["carry"]) - moved
-			dock_stock += moved
-			planks_hauled += moved
-			planks_loaded += moved
-			_set_worker_carry(w, "planks" if int(w["carry"]) > 0 else "", int(w["carry"]))
-			AudioManager.play("place", 1.10, -12.0)
-			_float_text("+%d PLANKS" % moved, WorldView.DOCK_CENTER + Vector2(0.0, -104.0), Color("#ffe08a"))
+	var c: Dictionary = customers.pop_front()
+	var view = c["view"]
+	if view != null and is_instance_valid(view):
+		view.set_has_chair(true)
+		view.set_waiting(false)
+		var tw = view.create_tween()
+		tw.tween_property(view, "scale", Vector2(1.02, 1.02), 0.10).set_ease(Tween.EASE_OUT)
+		tw.tween_property(view, "scale", Vector2(0.92, 0.92), 0.14).set_ease(Tween.EASE_IN)
+	var lane := customer_served_count
+	customer_served_count += 1
+	customer_leavers.append({
+		"view": view, "pos": c["pos"], "lane": lane,
+		"exit": Vector2(58.0, 1430.0 + float(lane % 4) * 22.0),
+	})
+	chairs -= 1
+	var coins := int(level["chair_value"])
+	money += coins
+	earned += coins
+	chairs_sold += 1
+	AudioManager.play("box_full", 1.14, -8.0)
+	_float_text("+%d" % coins, WorldView.SHOP_COUNTER_CENTER + Vector2(0.0, -100.0), Color("#ffe15a"))
+	_punch_label(coins_label)
 
 
 # --- guided objectives / camera focus ---------------------------------------
@@ -1320,32 +1470,174 @@ func _guide_condition(idx: int) -> bool:
 		2:
 			return planks_cut >= 1
 		3:
-			return planks_picked >= 1
+			return planks_picked >= 1 or craftbot_bought
 		4:
-			return planks_loaded >= 1
+			return chairs_made >= 1
 		5:
-			return planks_sold >= 1
+			return chairs_sold >= 1
 		6:
-			return saws > int(level["starting_saws"])
+			return tables_made >= 1
+		7:
+			return tables_sold >= 1
+		8:
+			return conveyor_bought
+	return false
+
+
+func _guide_automated(idx: int) -> bool:
+	match idx:
+		0, 1:
+			return conveyor_bought
+		2:
+			return feeder_bought
+		3, 4, 6:
+			return craftbot_bought
+		5:
+			return server_bought
+		7:
+			return loader_bought
 	return false
 
 
 func _recommended_target() -> Vector2:
 	if carry_logs > 0 and log_pile < log_capacity():
 		return WorldView.SAWMILL_CENTER
-	if carry_planks > 0 and dock_stock < dock_capacity():
-		return WorldView.DOCK_CENTER
-	if dock_stock > 0:
-		return WorldView.DOCK_CENTER
-	if plank_stack > 0:
+	if carry_planks > 0:
+		var can_table := carry_planks >= 2 and table_timer == 0 and tables < table_capacity()
+		var can_chair := carry_planks >= 1 and chair_timer == 0 and chairs < chair_capacity()
+		if can_table:
+			return WorldView.TABLE_BENCH_POS
+		if can_chair:
+			return WorldView.CHAIR_BENCH_POS
+		# Both benches are blocked/full: serve stocked manual channels before
+		# pointing at the stack (which does nothing when the plank carry is full).
+		if chairs > 0 and not server_bought:
+			return WorldView.SHOP_COUNTER_CENTER
+		if tables > 0 and not loader_bought:
+			return WorldView.DOCK_CENTER
+		if carry_planks < plank_carry_cap() and plank_stack > 0:
+			return WorldView.STACK_CENTER
+		if chairs > 0:
+			return WorldView.SHOP_COUNTER_CENTER
+		if tables > 0:
+			return WorldView.DOCK_CENTER
+		if table_timer != 0:
+			return WorldView.TABLE_BENCH_POS
+		if chair_timer != 0:
+			return WorldView.CHAIR_BENCH_POS
 		return WorldView.STACK_CENTER
-	if log_pile > 0:
+	if chairs > 0 and not server_bought:
+		return WorldView.SHOP_COUNTER_CENTER
+	if tables > 0 and not loader_bought:
+		return WorldView.DOCK_CENTER
+	if plank_stack > 0 and not craftbot_bought:
+		return WorldView.STACK_CENTER
+	if log_pile > 0 and not feeder_bought:
 		return WorldView.SAWMILL_CENTER
-	if pond > 0 and carry_logs == 0 and log_pile < log_capacity():
-		return WorldView.POND_CENTER
-	if next_saw_cost() >= 0 and money >= next_saw_cost() and saws < max_saws_cap():
-		return pad_saw_pos()
+	if not conveyor_bought and carry_logs == 0 and log_pile < log_capacity():
+		if dam_bought:
+			if pond > 0:
+				return WorldView.POND_CENTER
+		else:
+			return WorldView.RIVER_CENTER
+	if not craftbot_bought and plank_stack >= 1 and chair_timer == 0:
+		return WorldView.CHAIR_BENCH_POS
+	if not craftbot_bought and plank_stack >= 2 and table_timer == 0:
+		return WorldView.TABLE_BENCH_POS
 	return WorldView.SAWMILL_CENTER
+
+
+func _target_automated(target: Vector2) -> bool:
+	if target == WorldView.POND_CENTER or target == WorldView.RIVER_CENTER:
+		return conveyor_bought
+	if target == WorldView.SAWMILL_CENTER:
+		return feeder_bought
+	if target == WorldView.STACK_CENTER or target == WorldView.CHAIR_BENCH_POS or target == WorldView.TABLE_BENCH_POS:
+		return craftbot_bought
+	if target == WorldView.SHOP_COUNTER_CENTER:
+		return server_bought
+	if target == WorldView.DOCK_CENTER:
+		return loader_bought
+	return false
+
+
+func _craft_fraction(done: bool, timer: int, ticks: int, carry: int, needed: int) -> float:
+	if done:
+		return 1.0
+	var f := 0.0
+	if carry >= needed:
+		f += 0.35
+	if timer > 0:
+		f = maxf(f, 0.35 + 0.65 * clampf(1.0 - float(timer) / float(maxi(1, ticks)), 0.0, 1.0))
+	elif timer < 0:
+		f = 1.0
+	return clampf(f, 0.0, 1.0)
+
+
+func _craft_guide_step(idx: int, is_table: bool) -> Dictionary:
+	var goal := int(level["goal_coins"])
+	var step_label := "STEP %d/%d" % [idx + 1, GUIDE_STEPS]
+	var auto := craftbot_bought
+	if idx == 4:
+		var done := chairs_made >= 1
+		var title := "Craft a CHAIR at the CHAIR BENCH"
+		var progress := "Chairs made %d/1" % (1 if done else 0)
+		var target := WorldView.CHAIR_BENCH_POS
+		if not done and chair_timer == 0:
+			if carry_planks < 1:
+				if plank_stack + carry_planks >= 1:
+					target = WorldView.STACK_CENTER
+					progress = "Pick a plank from the YARD STACK (carried %d/1)" % carry_planks
+				else:
+					target = WorldView.SAWMILL_CENTER
+					progress = "Cut a plank at the SAWMILL first (carried %d/1)" % carry_planks
+			else:
+				progress = "At the CHAIR BENCH  -  carried planks %d/1" % carry_planks
+		elif not done and chair_timer > 0:
+			progress = "Crafting CHAIR %d%%" % int(round(100.0 * clampf(1.0 - float(chair_timer) / float(maxi(1, int(level["chair_ticks"]))), 0.0, 1.0)))
+		return {
+			"step": step_label,
+			"title": title,
+			"progress": progress,
+			"fraction": _craft_fraction(done, chair_timer, int(level["chair_ticks"]), carry_planks, 1),
+			"target": target,
+			"automated": auto,
+		}
+	if idx == 6:
+		var done6 := tables_made >= 1
+		var title6 := "Craft a TABLE at the TABLE BENCH"
+		var progress6 := "Tables made %d/1" % (1 if done6 else 0)
+		var target6 := WorldView.TABLE_BENCH_POS
+		if not done6 and table_timer == 0:
+			if carry_planks < 2:
+				if plank_stack + carry_planks >= 2:
+					target6 = WorldView.STACK_CENTER
+					progress6 = "Pick planks from the YARD STACK (carried %d/2)" % carry_planks
+				else:
+					target6 = WorldView.SAWMILL_CENTER
+					progress6 = "Cut planks at the SAWMILL first (carried %d/2)" % carry_planks
+			else:
+				progress6 = "At the TABLE BENCH  -  carried planks %d/2" % carry_planks
+		elif not done6 and table_timer > 0:
+			progress6 = "Crafting TABLE %d%%" % int(round(100.0 * clampf(1.0 - float(table_timer) / float(maxi(1, int(level["table_ticks"]))), 0.0, 1.0)))
+		return {
+			"step": step_label,
+			"title": title6,
+			"progress": progress6,
+			"fraction": _craft_fraction(done6, table_timer, int(level["table_ticks"]), carry_planks, 2),
+			"target": target6,
+			"automated": auto,
+		}
+	return {
+		"step": step_label,
+		"title": "Craft furniture",
+		"progress": "",
+		"fraction": 0.0,
+		"target": _recommended_target(),
+		"automated": auto,
+		"goal": goal,
+		"is_table": is_table,
+	}
 
 
 func _guide_info() -> Dictionary:
@@ -1353,12 +1645,20 @@ func _guide_info() -> Dictionary:
 	match guide_index:
 		0:
 			var done := logs_gathered >= 1
+			var target0 := WorldView.RIVER_CENTER
+			if dam_bought:
+				target0 = WorldView.POND_CENTER
+			elif not river_logs.is_empty():
+				var window := maxf(1.0, float(int(level["river_window_ticks"])))
+				var prog := 1.0 - clampf(float(int(river_logs[0])) / window, 0.0, 1.0)
+				target0 = WorldView.river_log_point(prog)
 			return {
 				"step": "STEP 1/%d" % GUIDE_STEPS,
-				"title": "Gather logs from the river POND",
-				"progress": "Logs gathered %d/1" % (1 if done else 0),
+				"title": "Catch logs from the flowing RIVER",
+				"progress": "Logs caught %d/1" % (1 if done else 0),
 				"fraction": 1.0 if done else 0.0,
-				"target": WorldView.POND_CENTER,
+				"target": target0,
+				"automated": _guide_automated(0),
 			}
 		1:
 			var done1 := logs_deposited >= 1
@@ -1368,6 +1668,7 @@ func _guide_info() -> Dictionary:
 				"progress": "Logs delivered %d/1" % (1 if done1 else 0),
 				"fraction": 1.0 if done1 else 0.0,
 				"target": WorldView.SAWMILL_CENTER,
+				"automated": _guide_automated(1),
 			}
 		2:
 			var done2 := planks_cut >= 1
@@ -1379,71 +1680,84 @@ func _guide_info() -> Dictionary:
 				"progress": saw_text,
 				"fraction": 1.0 if done2 else saw_prog,
 				"target": WorldView.SAWMILL_CENTER,
+				"automated": _guide_automated(2),
 			}
 		3:
-			var done3 := planks_picked >= 1
+			var done3 := planks_picked >= 1 or craftbot_bought
 			return {
 				"step": "STEP 4/%d" % GUIDE_STEPS,
 				"title": "Pick planks from the YARD STACK",
 				"progress": "Planks picked %d/1" % (1 if done3 else 0),
 				"fraction": 1.0 if done3 else 0.0,
 				"target": WorldView.STACK_CENTER,
+				"automated": _guide_automated(3),
 			}
 		4:
-			var done4 := planks_loaded >= 1
-			return {
-				"step": "STEP 5/%d" % GUIDE_STEPS,
-				"title": "Load the planks at the TRUCK DOCK",
-				"progress": "Planks loaded %d/1" % (1 if done4 else 0),
-				"fraction": 1.0 if done4 else 0.0,
-				"target": WorldView.DOCK_CENTER,
-			}
+			return _craft_guide_step(4, false)
 		5:
-			var done5 := planks_sold >= 1
+			var done5 := chairs_sold >= 1
 			return {
 				"step": "STEP 6/%d" % GUIDE_STEPS,
-				"title": "Serve a waiting truck at the DOCK",
-				"progress": "Planks sold %d/1" % (1 if done5 else 0),
-				"fraction": 1.0 if done5 else 0.0,
-				"target": WorldView.DOCK_CENTER,
+				"title": "Serve a chair at the SHOP COUNTER",
+				"progress": "Chairs ready %d  -  sold %d/1" % [chairs, 1 if done5 else 0],
+				"fraction": 1.0 if done5 else (0.5 if chairs > 0 else 0.0),
+				"target": WorldView.SHOP_COUNTER_CENTER,
+				"automated": _guide_automated(5),
 			}
 		6:
-			var done6 := saws > int(level["starting_saws"])
-			if done6:
-				return {
-					"step": "STEP 7/%d" % GUIDE_STEPS,
-					"title": "Second SAW bought!",
-					"progress": "Saws %d  -  keep the mill running" % saws,
-					"fraction": 1.0,
-					"target": pad_saw_pos(),
-				}
-			var cost := next_saw_cost()
-			if cost >= 0 and money >= cost:
-				return {
-					"step": "STEP 7/%d" % GUIDE_STEPS,
-					"title": "Buy a second SAW at the SAW pad",
-					"progress": "You have %d coins - buy a SAW for %d" % [money, cost],
-					"fraction": 1.0,
-					"target": pad_saw_pos(),
-				}
-			# Not affordable yet: keep the player on the production/sale loop
-			# until the next saw is within reach, then point at the SAW pad.
-			var target_cost := maxi(0, cost)
-			var missing := maxi(1, target_cost - money)
-			var coins_frac := clampf(float(money) / float(maxi(1, target_cost)), 0.0, 1.0) if target_cost > 0 else 0.0
+			return _craft_guide_step(6, true)
+		7:
+			var done7 := tables_sold >= 1
 			return {
-				"step": "STEP 7/%d" % GUIDE_STEPS,
-				"title": "Sell planks - %d more coins for a SAW" % missing,
-				"progress": "Coins %d / %d  -  follow the marker" % [money, target_cost],
-				"fraction": coins_frac,
-				"target": _recommended_target(),
+				"step": "STEP 8/%d" % GUIDE_STEPS,
+				"title": "Serve a table at the TRUCK DOCK",
+				"progress": "Tables ready %d  -  sold %d/1" % [tables, 1 if done7 else 0],
+				"fraction": 1.0 if done7 else (0.5 if tables > 0 else 0.0),
+				"target": WorldView.DOCK_CENTER,
+				"automated": _guide_automated(7),
 			}
+		8:
+			var done8 := conveyor_bought
+			var cost8 := maxi(0, conveyor_cost())
+			if done8:
+				return {
+					"step": "STEP 9/%d" % GUIDE_STEPS,
+					"title": "CONVEYOR online!",
+					"progress": "Keep the mill running",
+					"fraction": 1.0,
+					"target": pad_conveyor_pos(),
+					"automated": false,
+				}
+			if money >= cost8:
+				return {
+					"step": "STEP 9/%d" % GUIDE_STEPS,
+					"title": "Buy a CONVEYOR at the river bank pad",
+					"progress": "You have %d coins - buy it for %d" % [money, cost8],
+					"fraction": 1.0,
+					"target": pad_conveyor_pos(),
+					"automated": false,
+				}
+			# Not affordable yet: keep guiding the production and sales loop
+			# until the conveyor is within reach, then point at its pad.
+			var target8 := _recommended_target()
+			var missing8 := maxi(1, cost8 - money)
+			var frac8 := clampf(float(money) / float(maxi(1, cost8)), 0.0, 1.0) if cost8 > 0 else 0.0
+			return {
+				"step": "STEP 9/%d" % GUIDE_STEPS,
+				"title": "Sell furniture - %d more coins for a CONVEYOR" % missing8,
+				"progress": "Coins %d / %d  -  follow the marker" % [money, cost8],
+				"fraction": frac8,
+				"target": target8,
+				"automated": _target_automated(target8),
+			}
+	var target := _recommended_target()
 	return {
 		"step": "GOAL",
 		"title": "Reach %d coins - keep the mill running" % goal,
 		"progress": "Earned %d / %d" % [earned, goal],
 		"fraction": clampf(float(earned) / float(maxi(1, goal)), 0.0, 1.0),
-		"target": _recommended_target(),
+		"target": target,
+		"automated": _target_automated(target),
 	}
 
 
@@ -1474,51 +1788,77 @@ func _sync_guide_ui() -> void:
 	if guide_view == null:
 		return
 	var info := _guide_info()
+	var automated := bool(info.get("automated", false))
 	guide_active = true
+	guide_route_visible = not automated
 	guide_target = info["target"] as Vector2
-	guide_step_label.text = str(info["step"])
+	guide_step_label.text = str(info["step"]) + ("  ·  AUTO" if automated else "")
 	guide_title_label.text = str(info["title"])
 	guide_progress_label.text = str(info["progress"])
 	guide_view.set_step(guide_index, GUIDE_STEPS, float(info["fraction"]))
-	guide_marker.set_guide(guide_active, guide_target, player_pos)
+	guide_marker.set_guide(guide_route_visible, guide_target, player_pos)
 
 
 func _sync_guide_marker() -> void:
 	if guide_marker == null:
 		return
 	var info := _guide_info()
+	var automated := bool(info.get("automated", false))
+	guide_route_visible = not automated
 	guide_target = info["target"] as Vector2
-	guide_marker.set_guide(guide_active, guide_target, player_pos)
+	guide_marker.set_guide(guide_route_visible, guide_target, player_pos)
 
 
 # --- labels / feedback -----------------------------------------------------
 
 func _sync_labels() -> void:
 	coins_label.text = "%d" % money
+	var logs_full := carry_logs > 0 and carry_logs >= carry_cap()
+	var planks_full := carry_planks > 0 and carry_planks >= plank_carry_cap()
+	var carry_full := logs_full or planks_full
 	carry_hud_label.text = "L%d P%d" % [carry_logs, carry_planks]
+	carry_hud_label.add_theme_color_override("font_color", Color("#ff9f43") if carry_full else Color("#ffffff"))
 	yard_label.text = "LV %d/%d" % [yard_level, yard_upgrade_count()]
 	progress_label.text = "Earned %d / %d" % [earned, int(level["goal_coins"])]
-	pond_label.text = "POND %d/%d" % [pond, pond_capacity()]
+	if dam_bought:
+		pond_label.text = "POND %d/%d" % [pond, pond_capacity()]
+	else:
+		pond_label.text = "RIVER LOGS %d" % river_logs.size()
 	sawmill_label.text = "INTAKE %d/%d  SAWS %d" % [log_pile, log_capacity(), saws]
 	stack_label.text = "STACK %d/%d" % [plank_stack, plank_capacity()]
-	dock_label.text = "DOCK %d/%d  TRUCKS %d" % [dock_stock, dock_capacity(), trucks.size()]
+	conveyor_label.visible = conveyor_bought
+	if conveyor_bought:
+		var cfull := conveyor_items.size() >= CONVEYOR_CARRY_CAP
+		conveyor_label.text = "CONVEYOR %d/%d%s" % [conveyor_items.size(), CONVEYOR_CARRY_CAP, " MAX" if cfull else ""]
+		conveyor_label.add_theme_color_override("font_color", Color("#ff9f43") if cfull else Color("#d6f1ff"))
+	shop_label.text = "SHOP %d/%d  PEOPLE %d" % [chairs, chair_capacity(), customers.size()]
+	dock_label.text = "DOCK %d/%d  TRUCKS %d" % [tables, table_capacity(), trucks.size()]
 	world_view.set_yard(yard_level, yard_upgrade_count())
 	world_view.set_saws(saws, max_saws_cap(), saw_timers)
 	world_view.set_pond(pond, pond_capacity())
+	world_view.set_dam(dam_bought)
 	world_view.set_sawmill(log_pile, log_capacity())
 	world_view.set_stack(plank_stack, plank_capacity())
-	world_view.set_dock(dock_stock, dock_capacity())
-	world_view.set_dispatcher(dispatcher_hired)
+	world_view.set_shop(chairs, chair_capacity(), chair_timer)
+	world_view.set_dock(tables, table_capacity(), table_timer)
+	river_flow.set_flow(_river_log_progresses(), dam_bought, pond, pond_capacity())
+	machine_view.configure(
+		conveyor_bought, conveyor_items,
+		feeder_bought, feeder_cd, int(level["feeder_ticks"]),
+		craftbot_bought, craftbot_cd, int(level["craftbot_ticks"]),
+		loader_bought, truck_flow.serve_cooldown, int(level["loader_ticks"]),
+		server_bought, customer_flow.serve_cooldown, int(level["server_ticks"]))
 	_sync_pads()
 	var total_carry := carry_logs + carry_planks
 	carry_label.visible = total_carry > 0
 	if total_carry > 0:
 		var parts: Array = []
 		if carry_logs > 0:
-			parts.append("L%d" % carry_logs)
+			parts.append("L%d%s" % [carry_logs, " MAX" if logs_full else ""])
 		if carry_planks > 0:
-			parts.append("P%d" % carry_planks)
+			parts.append("P%d%s" % [carry_planks, " MAX" if planks_full else ""])
 		carry_label.text = " ".join(parts)
+		carry_label.add_theme_color_override("font_color", Color("#ff9f43") if carry_full else Color("#ffe15a"))
 	if player_view != null and is_instance_valid(player_view):
 		if carry_logs > 0:
 			player_view.set_carry("logs", carry_logs)
@@ -1532,21 +1872,16 @@ func _sync_labels() -> void:
 
 func _sync_pads() -> void:
 	var pads: Array = []
+	_sync_pad(conveyor_pad_label, pad_conveyor_pos(), not conveyor_bought, "CONVEYOR", conveyor_cost(), money >= conveyor_cost(), pads)
+	_sync_pad(dam_pad_label, pad_dam_pos(), not dam_bought, "DAM", dam_cost(), money >= dam_cost(), pads)
 	var saw_cost := next_saw_cost()
 	_sync_pad(saw_pad_label, pad_saw_pos(), saw_cost >= 0, "SAW", maxi(0, saw_cost), money >= saw_cost and saw_cost >= 0, pads)
+	_sync_pad(feeder_pad_label, pad_feeder_pos(), not feeder_bought, "FEEDER", feeder_cost(), money >= feeder_cost(), pads)
 	var yard_cost := next_yard_cost()
 	_sync_pad(yard_pad_label, pad_yard_pos(), yard_cost >= 0, "YARD", maxi(0, yard_cost), money >= yard_cost and yard_cost >= 0, pads)
-	var gcost := gatherer_cost()
-	var g_hired := bool((workers["gatherer"] as Dictionary)["hired"])
-	_sync_pad(gatherer_pad_label, pad_gatherer_pos(), not g_hired, "GATHERER", gcost, money >= gcost, pads)
-	var scost := sawyer_cost()
-	var s_hired := bool((workers["sawyer"] as Dictionary)["hired"])
-	_sync_pad(sawyer_pad_label, pad_sawyer_pos(), not s_hired, "SAWYER", scost, money >= scost, pads)
-	var fcost := forklift_cost()
-	var f_hired := bool((workers["forklift"] as Dictionary)["hired"])
-	_sync_pad(forklift_pad_label, pad_forklift_pos(), not f_hired, "FORKLIFT", fcost, money >= fcost, pads)
-	var dcost := dispatcher_cost()
-	_sync_pad(dispatcher_pad_label, pad_dispatcher_pos(), not dispatcher_hired, "DISPATCHER", dcost, money >= dcost, pads)
+	_sync_pad(craftbot_pad_label, pad_craftbot_pos(), not craftbot_bought, "CRAFTBOT", craftbot_cost(), money >= craftbot_cost(), pads)
+	_sync_pad(server_pad_label, pad_server_pos(), not server_bought, "SERVER", server_cost(), money >= server_cost(), pads)
+	_sync_pad(loader_pad_label, pad_loader_pos(), not loader_bought, "LOADER", loader_cost(), money >= loader_cost(), pads)
 	world_view.set_pads(pads)
 
 
@@ -1565,7 +1900,7 @@ func _update_hint() -> void:
 		hint_label.text = "No saws and not enough coins - open the menu to restart or press TRY AGAIN"
 		return
 	if guide_index >= GUIDE_STEPS:
-		hint_label.text = "Buy saws, expand the yard and hire helpers at the pads - reach the coin goal fast!"
+		hint_label.text = "Buy machines, expand the yard and reach the coin goal - chairs go to people, tables to trucks!"
 	else:
 		hint_label.text = "Drag to walk - follow the gold marker; objectives appear one at a time"
 
@@ -1605,7 +1940,7 @@ func _win() -> void:
 	AudioManager.play("win")
 	Juice.confetti(screen_fx_layer)
 
-	var lines: Array = ["%d coins earned  -  %d planks sold  -  Yard LV %d" % [earned, planks_sold, yard_level]]
+	var lines: Array = ["%d coins earned  -  %d chairs & %d tables sold  -  Yard LV %d" % [earned, chairs_sold, tables_sold, yard_level]]
 	if mode == "daily":
 		var rec := SaveManager.record_daily_win(GAME_ID, date_string, {
 			"time_ms": elapsed_ms,
@@ -1614,9 +1949,12 @@ func _win() -> void:
 			"saws": saws,
 			"logs_gathered": logs_gathered,
 			"planks_cut": planks_cut,
-			"planks_hauled": planks_hauled,
-			"planks_sold": planks_sold,
+			"chairs_made": chairs_made,
+			"tables_made": tables_made,
+			"chairs_sold": chairs_sold,
+			"tables_sold": tables_sold,
 			"saws_bought": saws_bought,
+			"machines_bought": machines_bought,
 		})
 		var streak_text := "Streak: %d" % int(rec["streak"])
 		if bool(rec["new_best"]):

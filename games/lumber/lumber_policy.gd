@@ -2,17 +2,17 @@ class_name LumberPolicy
 extends RefCounted
 ## Deterministic greedy reference policy for Lumber Tycoon.
 ## Emits the player actions for one tick in a fixed priority order:
-##   1. sell dock planks to trucks
-##   2. haul stacked planks to the loading dock while there is room
+##   1. sell shop chairs and dock tables
+##   2. start chair/table bench crafting while planks remain
 ##   3. start cutting intake logs at every free saw
 ##   4. gather river pond logs into the intake while there is room
 ##   5. upgrade the yard when the saw cap is full
 ##   6. buy saws while affordable and room remains
-##   7. hire helpers (gatherer, sawyer, forklift, dispatcher) when affordable
+##   7. buy machine automations (conveyor, feeder, craftbot, server, loader)
 ## The policy is a reference line for par/tests, not an optimal solver.
 
 const Rules := preload("res://games/lumber/lumber_rules.gd")
-const MAX_SOLVE_TICKS := 20000
+const MAX_SOLVE_TICKS := 30000
 
 
 ## Actions `[action, arg]` the policy wants to issue at the current tick.
@@ -20,15 +20,21 @@ static func actions_for_tick(level: Dictionary, state: Dictionary) -> Array:
 	var work := Rules.clone_state(state)
 	var out: Array = []
 
-	# 1. Sell dock planks to the truck queue.
-	if int(work["dock"]) > 0 and Rules.apply_action(level, work, "serve"):
-		out.append(["serve", 0])
+	# 1. Sell stocked furniture to both channels.
+	if int(work["chairs"]) > 0 and Rules.apply_action(level, work, "serve_shop"):
+		out.append(["serve_shop", 0])
+	if int(work["tables"]) > 0 and Rules.apply_action(level, work, "serve_dock"):
+		out.append(["serve_dock", 0])
 
-	# 2. Haul planks from the yard stack to the loading dock.
-	while int(work["planks"]) > 0 and int(work["dock"]) < Rules.dock_capacity(level, work):
-		if not Rules.apply_action(level, work, "haul"):
-			break
-		out.append(["haul", 0])
+	# 2. Start crafting at free benches while planks remain.
+	if int(work["table_timer"]) == 0 and int(work["planks"]) >= 2 \
+			and int(work["tables"]) < Rules.table_capacity(level, work):
+		if Rules.apply_action(level, work, "craft_table"):
+			out.append(["craft_table", 0])
+	if int(work["chair_timer"]) == 0 and int(work["planks"]) >= 1 \
+			and int(work["chairs"]) < Rules.chair_capacity(level, work):
+		if Rules.apply_action(level, work, "craft_chair"):
+			out.append(["craft_chair", 0])
 
 	# 3. Start every free saw with an intake log.
 	while int(work["logs"]) > 0 and Rules.first_free_saw(work) >= 0:
@@ -36,8 +42,16 @@ static func actions_for_tick(level: Dictionary, state: Dictionary) -> Array:
 			break
 		out.append(["cut", 0])
 
-	# 4. Gather pond logs into the intake while the intake has room.
-	while int(work["logs"]) < int(level["log_capacity"]) and int(work["pond"]) > 0:
+	# 4. Catch floating river logs (or gather from the dam pond) while the
+	#    intake has room.
+	while int(work["logs"]) < int(level["log_capacity"]):
+		var available := false
+		if bool(work["dam_bought"]):
+			available = int(work["pond"]) > 0
+		else:
+			available = not (work["river_logs"] as Array).is_empty()
+		if not available:
+			break
 		if not Rules.apply_action(level, work, "gather"):
 			break
 		out.append(["gather", 0])
@@ -58,19 +72,22 @@ static func actions_for_tick(level: Dictionary, state: Dictionary) -> Array:
 			break
 		out.append(["buy_saw", 0])
 
-	# 7. Hire helpers in order once affordable.
-	if not bool(work["gatherer_hired"]) and int(work["money"]) >= Rules.gatherer_cost(level) \
-			and Rules.apply_action(level, work, "hire_gatherer"):
-		out.append(["hire_gatherer", 0])
-	if not bool(work["sawyer_hired"]) and int(work["money"]) >= Rules.sawyer_cost(level) \
-			and Rules.apply_action(level, work, "hire_sawyer"):
-		out.append(["hire_sawyer", 0])
-	if not bool(work["forklift_hired"]) and int(work["money"]) >= Rules.forklift_cost(level) \
-			and Rules.apply_action(level, work, "hire_forklift"):
-		out.append(["hire_forklift", 0])
-	if not bool(work["dispatcher_hired"]) and int(work["money"]) >= Rules.dispatcher_cost(level) \
-			and Rules.apply_action(level, work, "hire_dispatcher"):
-		out.append(["hire_dispatcher", 0])
+	# 7. Buy machine automations in order once affordable.
+	if not bool(work["conveyor_bought"]) and int(work["money"]) >= Rules.conveyor_cost(level) \
+			and Rules.apply_action(level, work, "buy_conveyor"):
+		out.append(["buy_conveyor", 0])
+	if not bool(work["feeder_bought"]) and int(work["money"]) >= Rules.feeder_cost(level) \
+			and Rules.apply_action(level, work, "buy_feeder"):
+		out.append(["buy_feeder", 0])
+	if not bool(work["craftbot_bought"]) and int(work["money"]) >= Rules.craftbot_cost(level) \
+			and Rules.apply_action(level, work, "buy_craftbot"):
+		out.append(["buy_craftbot", 0])
+	if not bool(work["server_bought"]) and int(work["money"]) >= Rules.server_cost(level) \
+			and Rules.apply_action(level, work, "buy_server"):
+		out.append(["buy_server", 0])
+	if not bool(work["loader_bought"]) and int(work["money"]) >= Rules.loader_cost(level) \
+			and Rules.apply_action(level, work, "buy_loader"):
+		out.append(["buy_loader", 0])
 
 	return out
 

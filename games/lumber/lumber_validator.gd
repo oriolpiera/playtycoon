@@ -7,14 +7,16 @@ const Rules := preload("res://games/lumber/lumber_rules.gd")
 const GROWTH := 1.25
 const REQUIRED_KEYS := [
 	"version", "game", "seed", "difficulty", "tick_ms", "starting_money",
-	"starting_saws", "starting_logs", "starting_pond_logs", "plank_value",
-	"pond_capacity", "river_ticks", "log_capacity", "plank_capacity",
-	"dock_capacity", "queue_capacity", "carry_capacity", "plank_carry",
-	"saw_ticks", "max_saws", "saw_base_cost", "saw_cost_growth", "saw_costs",
-	"gatherer_cost", "gatherer_ticks", "sawyer_ticks", "forklift_ticks",
-	"dispatcher_cost", "dispatcher_ticks", "yard_upgrade_costs",
-	"yard_upgrade_saws", "yard_upgrade_planks", "yard_upgrade_dock",
-	"yard_upgrade_carry", "goal_coins", "par_ticks", "solution",
+	"starting_saws", "starting_logs", "chair_value",
+	"table_value", "pond_capacity", "river_ticks", "river_window_ticks", "log_capacity",
+	"plank_capacity", "chair_capacity", "table_capacity", "queue_capacity",
+	"carry_capacity", "plank_carry", "saw_ticks", "chair_ticks", "table_ticks",
+	"max_saws", "saw_base_cost", "saw_cost_growth", "saw_costs",
+	"conveyor_cost", "conveyor_ticks", "feeder_ticks", "craftbot_ticks",
+	"loader_cost", "dam_cost", "loader_ticks", "server_ticks", "yard_upgrade_costs",
+	"yard_upgrade_saws", "yard_upgrade_planks", "yard_upgrade_chairs",
+	"yard_upgrade_tables", "yard_upgrade_carry", "yard_upgrade_plank_carry",
+	"goal_coins", "par_ticks", "solution",
 ]
 
 
@@ -36,30 +38,38 @@ static func validate(level: Dictionary) -> Dictionary:
 	var starting_money := int(level["starting_money"])
 	var starting_saws := int(level["starting_saws"])
 	var starting_logs := int(level["starting_logs"])
-	var starting_pond_logs := int(level["starting_pond_logs"])
-	var plank_value := int(level["plank_value"])
+	var chair_value := int(level["chair_value"])
+	var table_value := int(level["table_value"])
 	var pond_capacity := int(level["pond_capacity"])
 	var river_ticks := int(level["river_ticks"])
+	var river_window_ticks := int(level["river_window_ticks"])
 	var log_capacity := int(level["log_capacity"])
 	var plank_capacity := int(level["plank_capacity"])
-	var dock_capacity := int(level["dock_capacity"])
+	var chair_capacity := int(level["chair_capacity"])
+	var table_capacity := int(level["table_capacity"])
 	var queue_capacity := int(level["queue_capacity"])
 	var carry_capacity := int(level["carry_capacity"])
 	var plank_carry := int(level["plank_carry"])
 	var saw_ticks := int(level["saw_ticks"])
+	var chair_ticks := int(level["chair_ticks"])
+	var table_ticks := int(level["table_ticks"])
 	var max_saws := int(level["max_saws"])
 	var base_cost := int(level["saw_base_cost"])
 	var growth := float(level["saw_cost_growth"])
-	var gatherer_cost := int(level["gatherer_cost"])
-	var gatherer_ticks := int(level["gatherer_ticks"])
-	var sawyer_ticks := int(level["sawyer_ticks"])
-	var forklift_ticks := int(level["forklift_ticks"])
-	var dispatcher_cost := int(level["dispatcher_cost"])
-	var dispatcher_ticks := int(level["dispatcher_ticks"])
+	var conveyor_cost := int(level["conveyor_cost"])
+	var conveyor_ticks := int(level["conveyor_ticks"])
+	var feeder_ticks := int(level["feeder_ticks"])
+	var craftbot_ticks := int(level["craftbot_ticks"])
+	var loader_cost := int(level["loader_cost"])
+	var dam_cost := int(level["dam_cost"])
+	var loader_ticks := int(level["loader_ticks"])
+	var server_ticks := int(level["server_ticks"])
 	var up_saws := int(level["yard_upgrade_saws"])
 	var up_planks := int(level["yard_upgrade_planks"])
-	var up_dock := int(level["yard_upgrade_dock"])
+	var up_chairs := int(level["yard_upgrade_chairs"])
+	var up_tables := int(level["yard_upgrade_tables"])
 	var up_carry := int(level["yard_upgrade_carry"])
+	var up_plank_carry := int(level["yard_upgrade_plank_carry"])
 	var goal_coins := int(level["goal_coins"])
 	var par_ticks := int(level["par_ticks"])
 
@@ -69,22 +79,26 @@ static func validate(level: Dictionary) -> Dictionary:
 		errors.append("starting_saws out of range: %d" % starting_saws)
 	if starting_logs < 0:
 		errors.append("starting_logs negative: %d" % starting_logs)
-	if starting_pond_logs < 0 or starting_pond_logs > pond_capacity:
-		errors.append("starting_pond_logs out of range: %d" % starting_pond_logs)
-	if plank_value <= 0 or plank_value > 1000:
-		errors.append("plank_value out of range: %d" % plank_value)
+	if chair_value <= 0 or chair_value > 1000:
+		errors.append("chair_value out of range: %d" % chair_value)
+	if table_value <= 0 or table_value > 1000:
+		errors.append("table_value out of range: %d" % table_value)
 	if pond_capacity < 1 or pond_capacity > 100:
 		errors.append("pond_capacity out of range: %d" % pond_capacity)
 	if river_ticks < 1 or river_ticks > 200:
 		errors.append("river_ticks out of range: %d" % river_ticks)
+	if river_window_ticks < 1 or river_window_ticks > 400:
+		errors.append("river_window_ticks out of range: %d" % river_window_ticks)
 	if log_capacity < 1 or log_capacity > 100:
 		errors.append("log_capacity out of range: %d" % log_capacity)
 	if starting_logs > log_capacity:
 		errors.append("starting_logs exceeds log_capacity")
 	if plank_capacity < 1 or plank_capacity > 100:
 		errors.append("plank_capacity out of range: %d" % plank_capacity)
-	if dock_capacity < 1 or dock_capacity > 100:
-		errors.append("dock_capacity out of range: %d" % dock_capacity)
+	if chair_capacity < 1 or chair_capacity > 100:
+		errors.append("chair_capacity out of range: %d" % chair_capacity)
+	if table_capacity < 1 or table_capacity > 100:
+		errors.append("table_capacity out of range: %d" % table_capacity)
 	if queue_capacity < 1 or queue_capacity > 20:
 		errors.append("queue_capacity out of range: %d" % queue_capacity)
 	if carry_capacity < 1 or carry_capacity > 20:
@@ -93,25 +107,33 @@ static func validate(level: Dictionary) -> Dictionary:
 		errors.append("plank_carry out of range: %d" % plank_carry)
 	if saw_ticks < 1 or saw_ticks > 300:
 		errors.append("saw_ticks out of range: %d" % saw_ticks)
+	if chair_ticks < 1 or chair_ticks > 300:
+		errors.append("chair_ticks out of range: %d" % chair_ticks)
+	if table_ticks < 1 or table_ticks > 300:
+		errors.append("table_ticks out of range: %d" % table_ticks)
 	if absf(growth - GROWTH) > 0.0001:
 		errors.append("saw_cost_growth must be 1.25: %s" % str(growth))
 	if max_saws < starting_saws or max_saws > 20:
 		errors.append("max_saws out of range: %d" % max_saws)
 	if base_cost <= 0 or base_cost > 10000:
 		errors.append("saw_base_cost out of range: %d" % base_cost)
-	if gatherer_cost <= 0 or gatherer_cost > 100000:
-		errors.append("gatherer_cost out of range: %d" % gatherer_cost)
-	if dispatcher_cost <= 0 or dispatcher_cost > 100000:
-		errors.append("dispatcher_cost out of range: %d" % dispatcher_cost)
-	if gatherer_ticks < 1 or gatherer_ticks > 100:
-		errors.append("gatherer_ticks out of range: %d" % gatherer_ticks)
-	if sawyer_ticks < 1 or sawyer_ticks > 100:
-		errors.append("sawyer_ticks out of range: %d" % sawyer_ticks)
-	if forklift_ticks < 1 or forklift_ticks > 100:
-		errors.append("forklift_ticks out of range: %d" % forklift_ticks)
-	if dispatcher_ticks < 1 or dispatcher_ticks > 100:
-		errors.append("dispatcher_ticks out of range: %d" % dispatcher_ticks)
-	if up_saws < 0 or up_planks < 0 or up_dock < 0 or up_carry < 0:
+	if conveyor_cost <= 0 or conveyor_cost > 100000:
+		errors.append("conveyor_cost out of range: %d" % conveyor_cost)
+	if loader_cost <= 0 or loader_cost > 100000:
+		errors.append("loader_cost out of range: %d" % loader_cost)
+	if dam_cost <= 0 or dam_cost > 100000:
+		errors.append("dam_cost out of range: %d" % dam_cost)
+	if conveyor_ticks < 1 or conveyor_ticks > 100:
+		errors.append("conveyor_ticks out of range: %d" % conveyor_ticks)
+	if feeder_ticks < 1 or feeder_ticks > 100:
+		errors.append("feeder_ticks out of range: %d" % feeder_ticks)
+	if craftbot_ticks < 1 or craftbot_ticks > 100:
+		errors.append("craftbot_ticks out of range: %d" % craftbot_ticks)
+	if loader_ticks < 1 or loader_ticks > 100:
+		errors.append("loader_ticks out of range: %d" % loader_ticks)
+	if server_ticks < 1 or server_ticks > 100:
+		errors.append("server_ticks out of range: %d" % server_ticks)
+	if up_saws < 0 or up_planks < 0 or up_chairs < 0 or up_tables < 0 or up_carry < 0 or up_plank_carry < 0:
 		errors.append("yard upgrade bonuses must be >= 0")
 	if goal_coins <= 0 or goal_coins > 1000000:
 		errors.append("goal_coins out of range: %d" % goal_coins)

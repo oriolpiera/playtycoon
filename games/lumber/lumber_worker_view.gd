@@ -1,12 +1,12 @@
 class_name LumberWorkerView
 extends Node2D
-## Vector-drawn lumber crew characters: variant 0 is the player (orange vest +
-## yellow hard hat), 1 the gatherer (green vest), 2 the sawyer (blue vest),
-## 3 the forklift driver (amber vest), 4 the dispatcher (teal vest).
-## Carried logs or planks are drawn as a tall stack above the head (inspired
-## by one-worker carry-stack factory games).
+## Vector-drawn mill hand for the player (variant 0, orange high-visibility
+## vest + yellow hard hat). Other machine automations are drawn by
+## lumber_machine_view.gd; carried logs or planks are drawn as a tall stack
+## above the head (inspired by one-worker carry-stack factory games).
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Art := preload("res://games/lumber/lumber_art.gd")
 
 const SKIN_TOP := Color("#ffe2c4")
 const SKIN_BOTTOM := Color("#f2bd91")
@@ -51,12 +51,24 @@ func appear() -> void:
 	tw2.tween_property(self, "scale", Vector2.ONE, 0.10)
 
 
+func _art_key() -> String:
+	return "lumber_worker_back" if facing == "back" else "lumber_worker_front"
+
+
 func _draw() -> void:
 	var s := size
 	var line := maxf(4.0, s * 0.045)
 	var outline := Style.OUTLINE_DEEP
 	# Shadow.
 	Style.fill_ellipse(self, Vector2(0.0, s * 0.46), Vector2(s * 0.26, s * 0.07), Color(0.02, 0.02, 0.10, 0.26))
+	var worker_tex := Art.texture(_art_key())
+	if worker_tex == null and facing == "back":
+		worker_tex = Art.texture("lumber_worker_front")
+	if worker_tex != null:
+		Art.draw_bottom_centered(self, worker_tex, Vector2(0.0, s * 0.46), s * 1.14)
+		if carry_kind != "" and carry_count > 0:
+			_draw_carry_stack(Vector2(0.0, -s * 0.52), s)
+		return
 	# Work boots.
 	for bx in [-0.13, 0.03]:
 		var boot := Rect2(s * bx, s * 0.36, s * 0.11, s * 0.11)

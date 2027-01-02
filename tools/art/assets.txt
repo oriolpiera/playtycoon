@@ -235,3 +235,29 @@ supermarket_customer_c | 512 | a cute chubby supermarket shopper wearing a brigh
 supermarket_customer_a_back | 512 | a cute chubby supermarket shopper seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
 supermarket_customer_b_back | 512 | a cute chubby supermarket shopper seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
 supermarket_customer_c_back | 512 | a cute chubby supermarket shopper seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+
+# Lumber Tycoon asset batch (lumber_art.gd loads these from games/lumber/assets/
+# when present; vector 2.5D pass remains as fallback when use_art is off or a
+# sprite is missing). Generated with seed 42 into output_godot/lumber.
+lumber_sawmill | 512 | a wooden lumber sawmill building with mint green pitched roof, open front with circular saw blades, warm timber walls, cute miniature factory building
+lumber_plank_stack | 512 | a tall neat tower stack of golden wooden planks on a wooden pallet, stacked lumber boards, cute miniature factory prop
+lumber_log | 512 | a single floating brown wooden log with light cut end grain, horizontal, cute miniature prop
+lumber_chair | 512 | a cute chunky wooden dining chair with warm honey wood, three-quarter front view, miniature furniture prop
+lumber_table | 512 | a cute chunky wooden dining table with warm honey wood, three-quarter view, miniature furniture prop
+lumber_robot_arm | 512 | a yellow industrial robotic arm on a round steel base with a gripper claw, cute miniature automation machine prop
+
+# Lumber Tycoon second batch (seed 42, 512 px, output_godot/lumber2):
+# grid-aligned sawmill replacement + remaining characters/vehicles/dam prop.
+lumber_sawmill_iso | 512 | a wooden lumber sawmill building with mint green pitched roof, open front with three circular saw blades, warm timber walls, strict orthographic 2:1 isometric grid alignment with base edges parallel to 26.5 degree isometric tile axes and front corner pointing down, cute miniature factory building
+lumber_worker_front | 512 | a friendly lumberjack mill worker wearing an orange high visibility vest and yellow hard hat, facing the camera in three-quarter front view, smiling, full body standing with arms at sides, cute chunky cartoon character
+lumber_worker_back | 512 | a friendly lumberjack mill worker wearing an orange high visibility vest and yellow hard hat, seen from behind in three-quarter rear view, full body standing with arms at sides, cute chunky cartoon character
+lumber_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+lumber_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+lumber_truck | 512 | a cute small timber delivery truck with a stack of golden wooden planks on its flatbed, red cab, facing three-quarter left, isometric vehicle, cute miniature truck prop
+lumber_dam | 512 | a small wooden log dam barrier across a river with wooden posts and horizontal beams, strict orthographic 2:1 isometric grid alignment, cute miniature lumber prop
+
+
+# Lumber Tycoon third batch (seed 42, 512 px, output_godot/lumber3):
+# grid-aligned fixed workshop/shop buildings (bases vertically fitted to 2:1).
+lumber_workshop | 512 | a small wooden furniture workshop building with open front showing a wooden chair workbench and table workbench inside, warm timber walls, mint green pitched roof, strict orthographic 2:1 isometric grid alignment with base edges parallel to 26.5 degree isometric tile axes and front corner pointing down, cute miniature factory building
+lumber_shop | 512 | a small wooden furniture shop building with green and cream striped awning, warm timber walls, display window with wooden chairs, orange tiled roof, strict orthographic 2:1 isometric grid alignment with base edges parallel to 26.5 degree isometric tile axes and front corner pointing down, cute miniature diorama shop building
