@@ -21,11 +21,12 @@ func _initialize() -> void:
 	test_config()
 	test_costs()
 	test_actions()
-	test_chain()
+	test_benches()
 	test_saw_holding()
 	test_river()
+	test_chain()
 	test_upgrade()
-	test_helpers()
+	test_machines()
 	test_win_and_stuck()
 	test_policy()
 	test_determinism()
@@ -47,16 +48,19 @@ func make_level(over: Dictionary = {}) -> Dictionary:
 	var lvl := {
 		"version": 1, "game": "lumber", "seed": 7, "difficulty": 4, "tick_ms": 100,
 		"starting_money": 30, "starting_saws": 1, "starting_logs": 6,
-		"starting_pond_logs": 6, "plank_value": 10, "pond_capacity": 10,
-		"river_ticks": 2, "log_capacity": 10, "plank_capacity": 4,
-		"dock_capacity": 3, "queue_capacity": 4, "carry_capacity": 4,
-		"plank_carry": 2, "saw_ticks": 5, "max_saws": 2, "saw_base_cost": 25,
-		"saw_cost_growth": 1.25, "saw_costs": [25, 32, 40, 49],
-		"gatherer_cost": 30, "gatherer_ticks": 2, "sawyer_ticks": 2,
-		"forklift_ticks": 2, "dispatcher_cost": 40, "dispatcher_ticks": 5,
+		"starting_pond_logs": 6, "chair_value": 12, "table_value": 30,
+		"pond_capacity": 10, "river_ticks": 2, "log_capacity": 10,
+		"plank_capacity": 4, "chair_capacity": 3, "table_capacity": 3,
+		"queue_capacity": 4, "carry_capacity": 4, "plank_carry": 4,
+		"saw_ticks": 5, "chair_ticks": 3, "table_ticks": 5, "max_saws": 2,
+		"saw_base_cost": 25, "saw_cost_growth": 1.25, "saw_costs": [25, 32, 40, 49],
+		"conveyor_cost": 30, "conveyor_ticks": 2, "feeder_ticks": 2,
+		"craftbot_ticks": 2, "loader_cost": 40, "loader_ticks": 5,
+		"server_ticks": 5,
 		"yard_upgrade_costs": [20, 30], "yard_upgrade_saws": 1,
-		"yard_upgrade_planks": 1, "yard_upgrade_dock": 1,
-		"yard_upgrade_carry": 1,
+		"yard_upgrade_planks": 1, "yard_upgrade_chairs": 1,
+		"yard_upgrade_tables": 1, "yard_upgrade_carry": 1,
+		"yard_upgrade_plank_carry": 1,
 		"goal_coins": 100, "par_ticks": 100, "solution": [],
 	}
 	for k in over:
@@ -74,24 +78,29 @@ func test_config() -> void:
 	check(int(cfg["starting_saws"]) == 1, "starts with one saw")
 	check(int(cfg["starting_logs"]) == 6, "starts with six intake logs")
 	check(int(cfg["starting_pond_logs"]) == 6, "starts with six pond logs")
-	check(int(cfg["plank_value"]) == 10, "plank value 10")
+	check(int(cfg["chair_value"]) == 12, "chair value 12")
+	check(int(cfg["table_value"]) == 30, "table value 30")
 	check(int(cfg["pond_capacity"]) == 10, "pond capacity 10")
 	check(int(cfg["river_ticks"]) == 2, "river flows every 2 ticks")
 	check(int(cfg["log_capacity"]) == 10, "intake capacity 10")
 	check(int(cfg["plank_capacity"]) == 6, "stack capacity 6")
-	check(int(cfg["dock_capacity"]) == 4, "dock capacity 4")
+	check(int(cfg["chair_capacity"]) == 4, "shop chair capacity 4")
+	check(int(cfg["table_capacity"]) == 4, "dock table capacity 4")
 	check(int(cfg["queue_capacity"]) == 4, "queue capacity 4")
 	check(int(cfg["carry_capacity"]) == 4, "log carry capacity 4")
-	check(int(cfg["plank_carry"]) == 2, "plank carry capacity 2")
-	check(int(cfg["gatherer_ticks"]) == 2, "gatherer interval 2 ticks")
-	check(int(cfg["sawyer_ticks"]) == 2, "sawyer interval 2 ticks")
-	check(int(cfg["forklift_ticks"]) == 2, "forklift interval 2 ticks")
-	check(int(cfg["dispatcher_ticks"]) == 10, "dispatcher interval 10 ticks")
+	check(int(cfg["plank_carry"]) == 4, "plank carry capacity 4")
+	check(int(cfg["conveyor_ticks"]) == 2, "conveyor interval 2 ticks")
+	check(int(cfg["feeder_ticks"]) == 2, "feeder interval 2 ticks")
+	check(int(cfg["craftbot_ticks"]) == 2, "craftbot interval 2 ticks")
+	check(int(cfg["loader_ticks"]) == 10, "loader interval 10 ticks")
+	check(int(cfg["server_ticks"]) == 8, "server interval 8 ticks")
 	check(absf(float(cfg["saw_cost_growth"]) - 1.25) < 0.0001, "saw cost growth 1.25")
 	check(int(cfg["yard_upgrade_saws"]) == 1, "yard upgrade +1 saw cap")
 	check(int(cfg["yard_upgrade_planks"]) == 2, "yard upgrade +2 stack")
-	check(int(cfg["yard_upgrade_dock"]) == 2, "yard upgrade +2 dock")
-	check(int(cfg["yard_upgrade_carry"]) == 1, "yard upgrade +1 carry")
+	check(int(cfg["yard_upgrade_chairs"]) == 1, "yard upgrade +1 chair capacity")
+	check(int(cfg["yard_upgrade_tables"]) == 2, "yard upgrade +2 table capacity")
+	check(int(cfg["yard_upgrade_carry"]) == 1, "yard upgrade +1 log carry")
+	check(int(cfg["yard_upgrade_plank_carry"]) == 1, "yard upgrade +1 plank carry")
 	check((cfg["difficulties"] as Array).size() == 6, "6 difficulty rows")
 	for d in range(1, 7):
 		var params := Gen.difficulty_params(d)
@@ -102,11 +111,11 @@ func test_config() -> void:
 		var upgrades: Array = params["yard_upgrade_costs"]
 		check(int(upgrades[0]) > 0 and int(upgrades[1]) > int(upgrades[0]), "d=%d yard costs increasing" % d)
 		check(int(params["max_saws"]) >= int(params["starting_saws"]) + 1, "d=%d room to buy saws" % d)
-		check(int(params["saw_ticks"]) > 0, "d=%d saw_ticks positive" % d)
-	check(int(Gen.difficulty_params(1)["goal_coins"]) == 100, "row 1 goal 100")
-	check(int(Gen.difficulty_params(6)["goal_coins"]) == 6000, "row 6 goal 6000")
-	check(int(Gen.difficulty_params(1)["saw_ticks"]) == 45, "row 1 saw_ticks 45")
-	check(int(Gen.difficulty_params(6)["saw_ticks"]) == 28, "row 6 saw_ticks 28")
+		check(int(params["saw_ticks"]) > 0 and int(params["chair_ticks"]) > 0 and int(params["table_ticks"]) > 0, "d=%d crafting ticks positive" % d)
+	check(int(Gen.difficulty_params(1)["goal_coins"]) == 150, "row 1 goal 150")
+	check(int(Gen.difficulty_params(6)["goal_coins"]) == 9000, "row 6 goal 9000")
+	check(int(Gen.difficulty_params(1)["chair_ticks"]) == 10 and int(Gen.difficulty_params(1)["table_ticks"]) == 20, "row 1 bench ticks")
+	check(int(Gen.difficulty_params(6)["chair_ticks"]) == 5 and int(Gen.difficulty_params(6)["table_ticks"]) == 10, "row 6 bench ticks")
 	check(Gen.difficulty_params(0)["level"] == 1 and Gen.difficulty_params(99)["level"] == 6, "difficulty clamps")
 	check(Registry.title("lumber") == "LUMBER TYCOON", "registry title")
 	check(Registry.has_game("lumber"), "registry has lumber")
@@ -122,19 +131,16 @@ func test_costs() -> void:
 	var expected_28 := [28, 35, 44, 55, 69, 86, 107, 134, 167, 209, 261]
 	for n in expected_28.size():
 		check(Rules.saw_cost(28, n) == int(expected_28[n]), "saw_cost(28, %d) == %d" % [n, expected_28[n]])
-	var expected_25 := [25, 32, 40, 49, 62]
-	for n in expected_25.size():
-		check(Rules.saw_cost(25, n) == int(expected_25[n]), "saw_cost(25, %d) == %d" % [n, expected_25[n]])
-	check(Rules.saw_cost(28, 0) == 28, "first saw costs base cost")
 	for n in range(1, 16):
 		check(Rules.saw_cost(28, n) > Rules.saw_cost(28, n - 1), "saw_cost increases at %d" % n)
 	var level := make_level()
-	check(Rules.gatherer_cost(level) == 30, "gatherer cost from level")
-	check(Rules.sawyer_cost(level) == 35, "sawyer cost round5(1.2 * gatherer)")
-	check(Rules.forklift_cost(level) == 40, "forklift cost round5(1.4 * gatherer)")
-	check(Rules.dispatcher_cost(level) == 40, "dispatcher cost from level")
+	check(Rules.conveyor_cost(level) == 30, "conveyor cost from level")
+	check(Rules.feeder_cost(level) == 35, "feeder cost round5(1.2 * conveyor)")
+	check(Rules.craftbot_cost(level) == 40, "craftbot cost round5(1.4 * conveyor)")
+	check(Rules.loader_cost(level) == 40, "loader cost from level")
+	check(Rules.server_cost(level) == 50, "server cost round5(1.2 * loader)")
 	var state := Rules.new_state(level)
-	check(Rules.next_saw_cost(level, state) == 32, "next saw cost uses the owned-saw index")
+	check(Rules.next_saw_cost(level, state) == 32, "next saw cost uses owned-saw index")
 	check(Rules.next_yard_upgrade_cost(level, state) == 20, "next yard cost first tier")
 
 
@@ -143,9 +149,10 @@ func test_actions() -> void:
 	var level := make_level()
 	var st := Rules.new_state(level)
 	check(int(st["money"]) == 30 and int(st["earned"]) == 0, "new state money/earned")
-	check(int(st["pond"]) == 6 and int(st["logs"]) == 6 and int(st["planks"]) == 0 and int(st["dock"]) == 0, "new state stocks")
+	check(int(st["pond"]) == 6 and int(st["logs"]) == 6 and int(st["planks"]) == 0 and int(st["chairs"]) == 0 and int(st["tables"]) == 0, "new state stocks")
 	check(int(st["saws"]) == 1 and st["saw_timers"] == [0], "new state saws")
-	check(not bool(st["gatherer_hired"]) and not bool(st["sawyer_hired"]) and not bool(st["forklift_hired"]) and not bool(st["dispatcher_hired"]), "no helpers hired")
+	check(int(st["chair_timer"]) == 0 and int(st["table_timer"]) == 0, "benches idle at start")
+	check(not bool(st["conveyor_bought"]) and not bool(st["feeder_bought"]) and not bool(st["craftbot_bought"]) and not bool(st["loader_bought"]) and not bool(st["server_bought"]), "no machines bought")
 
 	# Gather: pond -> intake.
 	check(Rules.apply_action(level, st, "gather"), "gather moves one log")
@@ -165,50 +172,85 @@ func test_actions() -> void:
 	st["saw_timers"] = [0]
 	check(not Rules.apply_action(level, st, "cut"), "cut rejected without intake log")
 
-	# Haul: stack -> dock.
+	# Craft chair/table from the plank stack.
 	st = Rules.new_state(level)
-	st["planks"] = 2
-	check(Rules.apply_action(level, st, "haul"), "haul moves one plank")
-	check(int(st["planks"]) == 1 and int(st["dock"]) == 1 and int(st["planks_hauled"]) == 1, "haul stock and stat")
-	st["dock"] = int(level["dock_capacity"])
-	check(not Rules.apply_action(level, st, "haul"), "haul rejected when dock full")
+	st["planks"] = 3
+	check(Rules.apply_action(level, st, "craft_chair"), "craft chair consumes one plank")
+	check(int(st["planks"]) == 2 and int(st["chair_timer"]) == 3, "chair timer starts")
+	check(not Rules.apply_action(level, st, "craft_chair"), "chair bench rejects while busy")
+	check(Rules.apply_action(level, st, "craft_table"), "craft table consumes two planks")
+	check(int(st["planks"]) == 0 and int(st["table_timer"]) == 5, "table timer starts")
+	check(not Rules.apply_action(level, st, "craft_table"), "table bench rejects while busy")
+	st["planks"] = 1
+	check(not Rules.apply_action(level, st, "craft_table"), "table rejected with one plank")
 	st["planks"] = 0
-	st["dock"] = 0
-	check(not Rules.apply_action(level, st, "haul"), "haul rejected without stack planks")
+	st["chair_timer"] = 0
+	check(not Rules.apply_action(level, st, "craft_chair"), "chair rejected without planks")
 
-	# Serve: dock -> coins.
+	# Serve channels.
 	st = Rules.new_state(level)
-	st["dock"] = 3
-	check(Rules.apply_action(level, st, "serve"), "serve sells dock stock")
-	check(int(st["dock"]) == 0 and int(st["money"]) == 60 and int(st["earned"]) == 30, "serve pays plank_value per plank")
-	check(int(st["planks_sold"]) == 3, "serve counts sold planks")
-	check(not Rules.apply_action(level, st, "serve"), "serve rejected when dock empty")
+	st["chairs"] = 3
+	check(Rules.apply_action(level, st, "serve_shop"), "serve_shop sells chairs")
+	check(int(st["chairs"]) == 0 and int(st["money"]) == 66 and int(st["earned"]) == 36 and int(st["chairs_sold"]) == 3, "shop pays chair_value")
+	check(not Rules.apply_action(level, st, "serve_shop"), "serve_shop rejected when empty")
+	st = Rules.new_state(level)
+	st["tables"] = 2
+	check(Rules.apply_action(level, st, "serve_dock"), "serve_dock sells tables")
+	check(int(st["tables"]) == 0 and int(st["money"]) == 90 and int(st["earned"]) == 60 and int(st["tables_sold"]) == 2, "dock pays table_value")
+	check(not Rules.apply_action(level, st, "serve_dock"), "serve_dock rejected when empty")
 
-	# Buy saw (the second saw costs saw_costs[1] = 32).
+	# Buy saw.
 	st = Rules.new_state(level)
 	st["money"] = 100
 	check(Rules.apply_action(level, st, "buy_saw"), "buy first extra saw")
 	check(int(st["saws"]) == 2 and int(st["money"]) == 68 and int(st["saws_bought"]) == 1, "buy saw cost and count")
 	check((st["saw_timers"] as Array).size() == 2, "saw timer slot appended")
-	check(Rules.next_saw_cost(level, st) == -1, "next saw is -1 at base cap")
-	st["money"] = 100
 	check(not Rules.apply_action(level, st, "buy_saw"), "buy saw rejected at cap")
 	var poor_saw := Rules.new_state(level)
 	poor_saw["money"] = 10
 	check(not Rules.apply_action(level, poor_saw, "buy_saw"), "buy saw rejected when unaffordable")
 
-	# Hire helpers.
-	for pair in [["hire_gatherer", "gatherer_hired"], ["hire_sawyer", "sawyer_hired"], ["hire_forklift", "forklift_hired"], ["hire_dispatcher", "dispatcher_hired"]]:
+	# Buy machines.
+	for item in [["buy_conveyor", "conveyor_bought", 30], ["buy_feeder", "feeder_bought", 35], ["buy_craftbot", "craftbot_bought", 40], ["buy_loader", "loader_bought", 40], ["buy_server", "server_bought", 50]]:
 		st = Rules.new_state(level)
 		st["money"] = 100
-		var act := str(pair[0])
-		var flag := str(pair[1])
+		var act := str(item[0])
+		var flag := str(item[1])
+		var cost := int(item[2])
 		check(Rules.apply_action(level, st, act), "%s succeeds" % act)
-		check(bool(st[flag]), "%s sets flag" % act)
+		check(bool(st[flag]) and int(st["money"]) == 100 - cost, "%s sets flag and charges cost" % act)
 		check(not Rules.apply_action(level, st, act), "%s rejected twice" % act)
 		st = Rules.new_state(level)
-		st["money"] = 0
+		st["money"] = cost - 1
 		check(not Rules.apply_action(level, st, act), "%s rejected when unaffordable" % act)
+	check(int(Rules.new_state(level)["machines_bought"]) == 0, "machines_bought starts at 0")
+
+
+func test_benches() -> void:
+	print("== lumber chair and table benches ==")
+	var level := make_level({"chair_capacity": 1, "table_capacity": 1})
+	var st := Rules.new_state(level)
+	st["planks"] = 4
+	check(Rules.apply_action(level, st, "craft_chair"), "start chair")
+	Rules.step(level, st)
+	check(int(st["chair_timer"]) == 2, "chair timer counts down")
+	Rules.step(level, st)
+	Rules.step(level, st)
+	check(int(st["chairs"]) == 1 and int(st["chairs_made"]) == 1 and int(st["chair_timer"]) == 0, "chair finished into shop stock")
+	# Shop full: a finished chair holds until space appears.
+	check(Rules.apply_action(level, st, "craft_chair"), "start second chair")
+	for _i in 3:
+		Rules.step(level, st)
+	check(int(st["chair_timer"]) == -1 and int(st["chairs"]) == 1, "finished chair holds when shop is full")
+	check(int(st["chairs_made"]) == 1, "held chair not counted until placed")
+	st["chairs"] = 0
+	Rules.step(level, st)
+	check(int(st["chair_timer"]) == 0 and int(st["chairs"]) == 1 and int(st["chairs_made"]) == 2, "held chair releases when shop has room")
+	# Table bench equivalent.
+	check(Rules.apply_action(level, st, "craft_table"), "start table")
+	for _i in 5:
+		Rules.step(level, st)
+	check(int(st["tables"]) == 1 and int(st["tables_made"]) == 1, "table finished into dock stock")
 
 
 func test_saw_holding() -> void:
@@ -217,7 +259,6 @@ func test_saw_holding() -> void:
 	var st := Rules.new_state(level)
 	st["planks"] = 1
 	st["logs"] = 2
-	st["plank_stack"] = 0
 	check(Rules.apply_action(level, st, "cut"), "cut starts while stack full")
 	Rules.step(level, st)
 	check(st["saw_timers"] == [2], "saw timer counts down")
@@ -226,12 +267,10 @@ func test_saw_holding() -> void:
 	Rules.step(level, st)
 	check(st["saw_timers"] == [-1], "finished saw holds when stack full")
 	check(int(st["planks"]) == 1 and int(st["planks_cut"]) == 0, "no plank lost when stack full")
-	# Free one stack slot and step: the held plank lands.
-	check(Rules.apply_action(level, st, "haul"), "haul frees stack slot")
+	st["planks"] = 0
 	Rules.step(level, st)
 	check(st["saw_timers"] == [0], "held saw releases into stack")
 	check(int(st["planks"]) == 1 and int(st["planks_cut"]) == 1, "held plank counted on deposit")
-	check(int(st["dock"]) == 1, "hauled plank sits at dock")
 
 
 func test_river() -> void:
@@ -253,25 +292,36 @@ func test_river() -> void:
 
 func test_chain() -> void:
 	print("== lumber full chain ==")
-	var level := make_level({"saw_ticks": 3})
+	var level := make_level({"saw_ticks": 2, "chair_ticks": 2, "table_ticks": 2})
 	var st := Rules.new_state(level)
 	st["pond"] = 1
 	st["logs"] = 0
 	check(Rules.apply_action(level, st, "gather"), "gather")
 	check(Rules.apply_action(level, st, "cut"), "cut")
-	for _i in 3:
+	for _i in 2:
 		Rules.step(level, st)
 	check(int(st["planks"]) == 1, "saw deposited one plank")
-	check(Rules.apply_action(level, st, "haul"), "haul")
-	check(Rules.apply_action(level, st, "serve"), "serve")
-	check(int(st["earned"]) == 10, "plank sold for 10 coins")
+	check(Rules.apply_action(level, st, "craft_chair"), "craft chair")
+	for _i in 2:
+		Rules.step(level, st)
+	check(int(st["chairs"]) == 1, "chair reaches shop stock")
+	check(Rules.apply_action(level, st, "serve_shop"), "serve shop")
+	check(int(st["earned"]) == 12, "chair sold for 12 coins")
+	# Now a table consumes two planks and sells at the dock for 30.
+	st["planks"] = 2
+	st["chair_timer"] = 0
+	check(Rules.apply_action(level, st, "craft_table"), "craft table")
+	for _i in 2:
+		Rules.step(level, st)
+	check(int(st["tables"]) == 1, "table reaches dock stock")
+	check(Rules.apply_action(level, st, "serve_dock"), "serve dock")
+	check(int(st["earned"]) == 42, "table sold for 30 coins")
 
 
 func test_upgrade() -> void:
 	print("== lumber yard upgrade ==")
 	var level := make_level({"yard_upgrade_costs": [20, 30], "max_saws": 2})
 	var st := Rules.new_state(level)
-	# Buy enough saws to hit base cap first.
 	st["money"] = 500
 	check(Rules.apply_action(level, st, "buy_saw"), "buy second saw")
 	check(Rules.next_saw_cost(level, st) == -1, "saw cap reached before upgrade")
@@ -279,7 +329,8 @@ func test_upgrade() -> void:
 	check(int(st["yard_level"]) == 1, "yard level 1")
 	check(Rules.max_saws(level, st) == 3, "yard tier unlocks one more saw")
 	check(Rules.plank_capacity(level, st) == int(level["plank_capacity"]) + 1, "stack capacity bonus")
-	check(Rules.dock_capacity(level, st) == int(level["dock_capacity"]) + 1, "dock capacity bonus")
+	check(Rules.chair_capacity(level, st) == int(level["chair_capacity"]) + 1, "chair capacity bonus")
+	check(Rules.table_capacity(level, st) == int(level["table_capacity"]) + 1, "table capacity bonus")
 	check(Rules.carry_capacity(level, st) == int(level["carry_capacity"]) + 1, "log carry bonus")
 	check(Rules.plank_carry_capacity(level, st) == int(level["plank_carry"]) + 1, "plank carry bonus")
 	check(Rules.next_saw_cost(level, st) == 40, "next saw cost follows costs table")
@@ -291,33 +342,35 @@ func test_upgrade() -> void:
 	check(not Rules.apply_action(level, poor, "upgrade_yard"), "upgrade rejected when unaffordable")
 
 
-func test_helpers() -> void:
-	print("== lumber helpers ==")
-	var level := make_level({"saw_ticks": 2, "gatherer_ticks": 2, "sawyer_ticks": 2, "forklift_ticks": 2, "dispatcher_ticks": 2})
+func test_machines() -> void:
+	print("== lumber machine automations ==")
+	var level := make_level({"saw_ticks": 2, "chair_ticks": 2, "table_ticks": 2, "conveyor_ticks": 2, "feeder_ticks": 2, "craftbot_ticks": 2, "loader_ticks": 2, "server_ticks": 2})
 	var st := Rules.new_state(level)
 	st["money"] = 1000
 	st["pond"] = 10
 	st["logs"] = 0
-	for act in ["hire_gatherer", "hire_sawyer", "hire_forklift", "hire_dispatcher"]:
+	for act in ["buy_conveyor", "buy_feeder", "buy_craftbot", "buy_loader", "buy_server"]:
 		check(Rules.apply_action(level, st, act), "%s" % act)
-	for _i in 120:
+	check(int(st["machines_bought"]) == 5, "machines_bought counts all five")
+	for _i in 240:
 		Rules.step(level, st)
-	check(int(st["logs_gathered"]) > 0, "gatherer moves pond logs")
-	check(int(st["planks_cut"]) > 0, "sawyer starts saws that produce planks")
-	check(int(st["planks_hauled"]) > 0, "forklift moves planks to dock")
-	check(int(st["planks_sold"]) > 0, "dispatcher sells dock stock")
-	check(int(st["earned"]) >= 10, "helpers earn coins")
-	# Explicit helper timing: dispatcher only sells on its interval.
-	var level2 := make_level({"dispatcher_ticks": 5})
+	check(int(st["logs_gathered"]) > 0, "conveyor moves pond logs")
+	check(int(st["planks_cut"]) > 0, "feeder starts saws that produce planks")
+	check(int(st["chairs_made"]) > 0, "craftbot loads the chair bench")
+	check(int(st["tables_made"]) > 0, "craftbot loads the table bench")
+	check(int(st["chairs_sold"]) > 0, "server sells shop chairs")
+	check(int(st["tables_sold"]) > 0, "loader sells dock tables")
+	check(int(st["earned"]) >= 42, "machines earn coins on both channels")
+	# Conveyor timer respects its interval.
+	var level2 := make_level({"conveyor_ticks": 5})
 	var st2 := Rules.new_state(level2)
 	st2["money"] = 100
-	check(Rules.apply_action(level2, st2, "hire_dispatcher"), "hire dispatcher")
-	st2["dock"] = 2
-	Rules.step(level2, st2)
-	check(int(st2["dock"]) == 2, "dispatcher waits for interval")
+	st2["pond"] = 5
+	st2["logs"] = 0
+	check(Rules.apply_action(level2, st2, "buy_conveyor"), "buy conveyor")
 	for _i in 5:
 		Rules.step(level2, st2)
-	check(int(st2["dock"]) == 0 and int(st2["earned"]) == 20, "dispatcher sells after interval")
+	check(int(st2["logs"]) == 1 and int(st2["logs_gathered"]) == 1, "conveyor gathers once per interval")
 
 
 func test_win_and_stuck() -> void:
@@ -329,25 +382,29 @@ func test_win_and_stuck() -> void:
 	st["saws"] = 0
 	st["saw_timers"] = []
 	st["money"] = 0
-	st["planks"] = 0
-	st["dock"] = 0
 	check(Rules.is_stuck(level, st), "no saws and broke is stuck")
 	st["money"] = 25
 	check(not Rules.is_stuck(level, st), "can still afford first saw")
 	st["money"] = 0
 	st["planks"] = 1
-	check(not Rules.is_stuck(level, st), "planks left can be sold")
+	check(not Rules.is_stuck(level, st), "planks can still be crafted and sold")
 	st["planks"] = 0
-	st["dock"] = 1
-	check(not Rules.is_stuck(level, st), "dock stock left can be sold")
-	st["dock"] = 0
+	st["chairs"] = 1
+	check(not Rules.is_stuck(level, st), "shop stock can still be sold")
+	st["chairs"] = 0
+	st["tables"] = 1
+	check(not Rules.is_stuck(level, st), "dock stock can still be sold")
+	st["tables"] = 0
+	st["chair_timer"] = 2
+	check(not Rules.is_stuck(level, st), "running bench is not stuck")
+	st["chair_timer"] = 0
 	st["earned"] = 100
 	check(Rules.is_won(level, st) and not Rules.is_stuck(level, st), "won state is not stuck")
 
 
 func test_policy() -> void:
 	print("== lumber policy ==")
-	var level := make_level({"goal_coins": 100, "saw_ticks": 4})
+	var level := make_level({"goal_coins": 100, "saw_ticks": 4, "chair_ticks": 2, "table_ticks": 3})
 	var st := Rules.new_state(level)
 	var acts := Policy.actions_for_tick(level, st)
 	check(not acts.is_empty(), "policy emits actions")
@@ -363,7 +420,8 @@ func test_policy() -> void:
 	var solved := Policy.solve(level)
 	check(bool(solved["won"]), "policy wins the sample level")
 	check(int(solved["par_ticks"]) > 0, "policy par ticks positive")
-	check(bool(Validator.validate(make_level({"goal_coins": 100, "saw_ticks": 4, "par_ticks": int(solved["par_ticks"]), "solution": solved["solution"]}))["ok"]), "validator accepts policy solution")
+	var replay := make_level({"goal_coins": 100, "saw_ticks": 4, "chair_ticks": 2, "table_ticks": 3, "par_ticks": int(solved["par_ticks"]), "solution": solved["solution"]})
+	check(bool(Validator.validate(replay)["ok"]), "validator accepts policy solution")
 
 
 func test_determinism() -> void:
@@ -410,14 +468,14 @@ func test_rejects_bad_levels() -> void:
 	check(not bool(Validator.validate(bad)["ok"]), "empty solution rejected")
 	bad = good.duplicate(true)
 	var sol: Array = (good["solution"] as Array).duplicate(true)
-	sol.append([999999, "serve", 0])
+	sol.append([999999, "serve_shop", 0])
 	bad["solution"] = sol
 	check(not bool(Validator.validate(bad)["ok"]), "solution action past par rejected")
 	bad = good.duplicate(true)
 	bad["solution"] = [[0, "dance", 0]]
 	check(not bool(Validator.validate(bad)["ok"]), "unknown action rejected")
 	bad = good.duplicate(true)
-	bad["solution"] = [[0, "serve", 0]]
+	bad["solution"] = [[0, "serve_shop", 0]]
 	check(not bool(Validator.validate(bad)["ok"]), "invalid action / no win rejected")
 
 

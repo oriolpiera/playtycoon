@@ -1,21 +1,22 @@
 class_name LumberRules
 extends RefCounted
 ## Pure rules for Lumber Tycoon.
-## A deterministic 100 ms tick simulation of a river-fed sawmill chain:
+## A deterministic 100 ms tick simulation of a river-fed furniture mill:
 ## logs float into the river pond, the player gathers them into the sawmill
-## intake, saws cut each log into a plank on a timer, finished planks stack in
-## the yard, are hauled to the loading dock and sold to queued trucks. The
-## player buys more saws, expands the yard and hires the gatherer, sawyer,
-## forklift and dispatcher helpers. Winning means reaching `goal_coins` in
-## cumulative gross revenue (`earned`); the run only deadlocks when no saw
-## exists and the first one is unaffordable.
+## intake, circular saws cut each log into a plank on a timer, planks stack in
+## the yard, two workshops craft chairs (1 plank) and tables (2 planks), and
+## two distribution channels sell them: people buy chairs at the shop counter
+## and trucks buy tables at the loading dock. Machine purchases automate each
+## stage (conveyor, feeder, craftbot, loader, server). Winning means reaching
+## `goal_coins` in cumulative gross revenue (`earned`).
 ##
 ## `state` is a plain Dictionary mutated in place by `apply_action`/`step`.
 
 const GAME_ID := "lumber"
 const ACTIONS := [
-	"gather", "cut", "haul", "serve", "buy_saw", "upgrade_yard",
-	"hire_gatherer", "hire_sawyer", "hire_forklift", "hire_dispatcher",
+	"gather", "cut", "craft_chair", "craft_table", "serve_shop", "serve_dock",
+	"buy_saw", "upgrade_yard", "buy_conveyor", "buy_feeder", "buy_craftbot",
+	"buy_loader", "buy_server",
 ]
 
 
@@ -32,23 +33,32 @@ static func new_state(level: Dictionary) -> Dictionary:
 		"river_timer": int(level["river_ticks"]),
 		"logs": int(level["starting_logs"]),
 		"planks": 0,
-		"dock": 0,
+		"chairs": 0,
+		"tables": 0,
 		"saws": start_saws,
 		"saw_timers": saw_timers,
+		"chair_timer": 0,
+		"table_timer": 0,
 		"yard_level": 0,
-		"gatherer_hired": false,
-		"gatherer_timer": 0,
-		"sawyer_hired": false,
-		"sawyer_timer": 0,
-		"forklift_hired": false,
-		"forklift_timer": 0,
-		"dispatcher_hired": false,
-		"dispatcher_timer": 0,
+		"conveyor_bought": false,
+		"conveyor_timer": 0,
+		"feeder_bought": false,
+		"feeder_timer": 0,
+		"craftbot_bought": false,
+		"craftbot_timer": 0,
+		"craftbot_prefer_table": false,
+		"loader_bought": false,
+		"loader_timer": 0,
+		"server_bought": false,
+		"server_timer": 0,
 		"logs_gathered": 0,
 		"planks_cut": 0,
-		"planks_hauled": 0,
-		"planks_sold": 0,
+		"chairs_made": 0,
+		"tables_made": 0,
+		"chairs_sold": 0,
+		"tables_sold": 0,
 		"saws_bought": 0,
+		"machines_bought": 0,
 	}
 
 
@@ -58,22 +68,27 @@ static func saw_cost(base_cost: int, n: int) -> int:
 	return TycoonMath.cost_growth(base_cost, n)
 
 
-static func gatherer_cost(level: Dictionary) -> int:
-	return int(level["gatherer_cost"])
+static func conveyor_cost(level: Dictionary) -> int:
+	return int(level["conveyor_cost"])
 
 
-## Derived price of the sawyer helper from the gatherer price.
-static func sawyer_cost(level: Dictionary) -> int:
-	return TycoonMath.round5(float(int(level["gatherer_cost"])) * 1.2)
+## Derived price of the saw auto-feeder from the conveyor price.
+static func feeder_cost(level: Dictionary) -> int:
+	return TycoonMath.round5(float(int(level["conveyor_cost"])) * 1.2)
 
 
-## Derived price of the forklift helper from the gatherer price.
-static func forklift_cost(level: Dictionary) -> int:
-	return TycoonMath.round5(float(int(level["gatherer_cost"])) * 1.4)
+## Derived price of the furniture craftbot from the conveyor price.
+static func craftbot_cost(level: Dictionary) -> int:
+	return TycoonMath.round5(float(int(level["conveyor_cost"])) * 1.4)
 
 
-static func dispatcher_cost(level: Dictionary) -> int:
-	return int(level["dispatcher_cost"])
+static func loader_cost(level: Dictionary) -> int:
+	return int(level["loader_cost"])
+
+
+## Derived price of the shop server machine from the loader price.
+static func server_cost(level: Dictionary) -> int:
+	return TycoonMath.round5(float(int(level["loader_cost"])) * 1.2)
 
 
 static func clone_state(state: Dictionary) -> Dictionary:
@@ -96,8 +111,12 @@ static func plank_capacity(level: Dictionary, state: Dictionary) -> int:
 	return int(level["plank_capacity"]) + int(state["yard_level"]) * int(level["yard_upgrade_planks"])
 
 
-static func dock_capacity(level: Dictionary, state: Dictionary) -> int:
-	return int(level["dock_capacity"]) + int(state["yard_level"]) * int(level["yard_upgrade_dock"])
+static func chair_capacity(level: Dictionary, state: Dictionary) -> int:
+	return int(level["chair_capacity"]) + int(state["yard_level"]) * int(level["yard_upgrade_chairs"])
+
+
+static func table_capacity(level: Dictionary, state: Dictionary) -> int:
+	return int(level["table_capacity"]) + int(state["yard_level"]) * int(level["yard_upgrade_tables"])
 
 
 static func carry_capacity(level: Dictionary, state: Dictionary) -> int:
@@ -105,7 +124,7 @@ static func carry_capacity(level: Dictionary, state: Dictionary) -> int:
 
 
 static func plank_carry_capacity(level: Dictionary, state: Dictionary) -> int:
-	return int(level["plank_carry"]) + int(state["yard_level"]) * int(level["yard_upgrade_carry"])
+	return int(level["plank_carry"]) + int(state["yard_level"]) * int(level["yard_upgrade_plank_carry"])
 
 
 ## Price of the next yard expansion, or -1 when fully expanded.
@@ -162,24 +181,37 @@ static func apply_action(level: Dictionary, state: Dictionary, action: String, a
 			state["logs"] = int(state["logs"]) - 1
 			(state["saw_timers"] as Array)[saw] = int(level["saw_ticks"])
 			return true
-		"haul":
-			if int(state["planks"]) <= 0:
-				return false
-			if int(state["dock"]) >= dock_capacity(level, state):
+		"craft_chair":
+			if int(state["planks"]) < 1 or int(state["chair_timer"]) != 0:
 				return false
 			state["planks"] = int(state["planks"]) - 1
-			state["dock"] = int(state["dock"]) + 1
-			state["planks_hauled"] = int(state["planks_hauled"]) + 1
+			state["chair_timer"] = int(level["chair_ticks"])
 			return true
-		"serve":
-			var stock := int(state["dock"])
-			if stock <= 0:
+		"craft_table":
+			if int(state["planks"]) < 2 or int(state["table_timer"]) != 0:
 				return false
-			var amount := stock * int(level["plank_value"])
-			state["money"] = int(state["money"]) + amount
-			state["earned"] = int(state["earned"]) + amount
-			state["planks_sold"] = int(state["planks_sold"]) + stock
-			state["dock"] = 0
+			state["planks"] = int(state["planks"]) - 2
+			state["table_timer"] = int(level["table_ticks"])
+			return true
+		"serve_shop":
+			var chairs_stock := int(state["chairs"])
+			if chairs_stock <= 0:
+				return false
+			var chair_amount := chairs_stock * int(level["chair_value"])
+			state["money"] = int(state["money"]) + chair_amount
+			state["earned"] = int(state["earned"]) + chair_amount
+			state["chairs_sold"] = int(state["chairs_sold"]) + chairs_stock
+			state["chairs"] = 0
+			return true
+		"serve_dock":
+			var tables_stock := int(state["tables"])
+			if tables_stock <= 0:
+				return false
+			var table_amount := tables_stock * int(level["table_value"])
+			state["money"] = int(state["money"]) + table_amount
+			state["earned"] = int(state["earned"]) + table_amount
+			state["tables_sold"] = int(state["tables_sold"]) + tables_stock
+			state["tables"] = 0
 			return true
 		"buy_saw":
 			var cost := next_saw_cost(level, state)
@@ -197,45 +229,60 @@ static func apply_action(level: Dictionary, state: Dictionary, action: String, a
 			state["money"] = int(state["money"]) - upgrade_cost
 			state["yard_level"] = int(state["yard_level"]) + 1
 			return true
-		"hire_gatherer":
-			if bool(state["gatherer_hired"]):
+		"buy_conveyor":
+			if bool(state["conveyor_bought"]):
 				return false
-			var gatherer_cost_value := gatherer_cost(level)
-			if int(state["money"]) < gatherer_cost_value:
+			var c_cost := conveyor_cost(level)
+			if int(state["money"]) < c_cost:
 				return false
-			state["money"] = int(state["money"]) - gatherer_cost_value
-			state["gatherer_hired"] = true
-			state["gatherer_timer"] = int(level["gatherer_ticks"])
+			state["money"] = int(state["money"]) - c_cost
+			state["conveyor_bought"] = true
+			state["conveyor_timer"] = int(level["conveyor_ticks"])
+			state["machines_bought"] = int(state["machines_bought"]) + 1
 			return true
-		"hire_sawyer":
-			if bool(state["sawyer_hired"]):
+		"buy_feeder":
+			if bool(state["feeder_bought"]):
 				return false
-			var sawyer_cost_value := sawyer_cost(level)
-			if int(state["money"]) < sawyer_cost_value:
+			var f_cost := feeder_cost(level)
+			if int(state["money"]) < f_cost:
 				return false
-			state["money"] = int(state["money"]) - sawyer_cost_value
-			state["sawyer_hired"] = true
-			state["sawyer_timer"] = int(level["sawyer_ticks"])
+			state["money"] = int(state["money"]) - f_cost
+			state["feeder_bought"] = true
+			state["feeder_timer"] = int(level["feeder_ticks"])
+			state["machines_bought"] = int(state["machines_bought"]) + 1
 			return true
-		"hire_forklift":
-			if bool(state["forklift_hired"]):
+		"buy_craftbot":
+			if bool(state["craftbot_bought"]):
 				return false
-			var forklift_cost_value := forklift_cost(level)
-			if int(state["money"]) < forklift_cost_value:
+			var cb_cost := craftbot_cost(level)
+			if int(state["money"]) < cb_cost:
 				return false
-			state["money"] = int(state["money"]) - forklift_cost_value
-			state["forklift_hired"] = true
-			state["forklift_timer"] = int(level["forklift_ticks"])
+			state["money"] = int(state["money"]) - cb_cost
+			state["craftbot_bought"] = true
+			state["craftbot_timer"] = int(level["craftbot_ticks"])
+			state["machines_bought"] = int(state["machines_bought"]) + 1
 			return true
-		"hire_dispatcher":
-			if bool(state["dispatcher_hired"]):
+		"buy_loader":
+			if bool(state["loader_bought"]):
 				return false
-			var dispatcher_cost_value := dispatcher_cost(level)
-			if int(state["money"]) < dispatcher_cost_value:
+			var l_cost := loader_cost(level)
+			if int(state["money"]) < l_cost:
 				return false
-			state["money"] = int(state["money"]) - dispatcher_cost_value
-			state["dispatcher_hired"] = true
-			state["dispatcher_timer"] = int(level["dispatcher_ticks"])
+			state["money"] = int(state["money"]) - l_cost
+			state["loader_bought"] = true
+			state["loader_timer"] = int(level["loader_ticks"])
+			state["machines_bought"] = int(state["machines_bought"]) + 1
+			return true
+		"buy_server":
+			if bool(state["server_bought"]):
+				return false
+			var s_cost := server_cost(level)
+			if int(state["money"]) < s_cost:
+				return false
+			state["money"] = int(state["money"]) - s_cost
+			state["server_bought"] = true
+			state["server_timer"] = int(level["server_ticks"])
+			state["machines_bought"] = int(state["machines_bought"]) + 1
 			return true
 	return false
 
@@ -262,7 +309,6 @@ static func step(level: Dictionary, state: Dictionary, actions: Array = []) -> v
 			state["river_timer"] = 0
 
 	# 3. Saws finish cutting on their timer and move planks to the yard stack.
-	#    A finished saw whose stack is full holds at -1 until there is room.
 	var saw_timers: Array = state["saw_timers"]
 	for i in saw_timers.size():
 		if int(saw_timers[i]) > 0:
@@ -275,35 +321,77 @@ static func step(level: Dictionary, state: Dictionary, actions: Array = []) -> v
 			state["planks"] = int(state["planks"]) + 1
 			state["planks_cut"] = int(state["planks_cut"]) + 1
 
-	# 4. Gatherer: hauls pond logs into the sawmill intake.
-	if bool(state["gatherer_hired"]):
-		if int(state["gatherer_timer"]) > 0:
-			state["gatherer_timer"] = int(state["gatherer_timer"]) - 1
-		if int(state["gatherer_timer"]) == 0 and apply_action(level, state, "gather"):
-			state["gatherer_timer"] = int(level["gatherer_ticks"])
+	# 4. Chair and table benches finish on their timers and move products to
+	#    the shop counter and truck dock stocks (holding when the stock is full).
+	if int(state["chair_timer"]) > 0:
+		state["chair_timer"] = int(state["chair_timer"]) - 1
+		if int(state["chair_timer"]) == 0:
+			state["chair_timer"] = -1
+	if int(state["chair_timer"]) < 0 and int(state["chairs"]) < chair_capacity(level, state):
+		state["chair_timer"] = 0
+		state["chairs"] = int(state["chairs"]) + 1
+		state["chairs_made"] = int(state["chairs_made"]) + 1
+	if int(state["table_timer"]) > 0:
+		state["table_timer"] = int(state["table_timer"]) - 1
+		if int(state["table_timer"]) == 0:
+			state["table_timer"] = -1
+	if int(state["table_timer"]) < 0 and int(state["tables"]) < table_capacity(level, state):
+		state["table_timer"] = 0
+		state["tables"] = int(state["tables"]) + 1
+		state["tables_made"] = int(state["tables_made"]) + 1
 
-	# 5. Sawyer: loads free saws from the intake.
-	if bool(state["sawyer_hired"]):
-		if int(state["sawyer_timer"]) > 0:
-			state["sawyer_timer"] = int(state["sawyer_timer"]) - 1
-		if int(state["sawyer_timer"]) == 0 and apply_action(level, state, "cut"):
-			state["sawyer_timer"] = int(level["sawyer_ticks"])
+	# 5. Machine automations.
+	if bool(state["conveyor_bought"]):
+		if int(state["conveyor_timer"]) > 0:
+			state["conveyor_timer"] = int(state["conveyor_timer"]) - 1
+		if int(state["conveyor_timer"]) == 0 and apply_action(level, state, "gather"):
+			state["conveyor_timer"] = int(level["conveyor_ticks"])
+	if bool(state["feeder_bought"]):
+		if int(state["feeder_timer"]) > 0:
+			state["feeder_timer"] = int(state["feeder_timer"]) - 1
+		if int(state["feeder_timer"]) == 0 and apply_action(level, state, "cut"):
+			state["feeder_timer"] = int(level["feeder_ticks"])
+	if bool(state["craftbot_bought"]):
+		if int(state["craftbot_timer"]) > 0:
+			state["craftbot_timer"] = int(state["craftbot_timer"]) - 1
+		if int(state["craftbot_timer"]) == 0:
+			var crafted := false
+			var can_table := int(state["table_timer"]) == 0 and int(state["planks"]) >= 2 \
+					and int(state["tables"]) < table_capacity(level, state)
+			var can_chair := int(state["chair_timer"]) == 0 and int(state["planks"]) >= 1 \
+					and int(state["chairs"]) < chair_capacity(level, state)
+			if bool(state["craftbot_prefer_table"]):
+				if can_table:
+					crafted = apply_action(level, state, "craft_table")
+					if crafted:
+						state["craftbot_prefer_table"] = false
+				elif can_chair and (int(state["table_timer"]) != 0 or int(state["tables"]) >= table_capacity(level, state)):
+					crafted = apply_action(level, state, "craft_chair")
+					if crafted:
+						state["craftbot_prefer_table"] = false
+			else:
+				if can_chair:
+					crafted = apply_action(level, state, "craft_chair")
+					if crafted:
+						state["craftbot_prefer_table"] = true
+				elif can_table:
+					crafted = apply_action(level, state, "craft_table")
+					if crafted:
+						state["craftbot_prefer_table"] = false
+			if crafted:
+				state["craftbot_timer"] = int(level["craftbot_ticks"])
+	if bool(state["loader_bought"]):
+		if int(state["loader_timer"]) > 0:
+			state["loader_timer"] = int(state["loader_timer"]) - 1
+		if int(state["loader_timer"]) == 0 and apply_action(level, state, "serve_dock"):
+			state["loader_timer"] = int(level["loader_ticks"])
+	if bool(state["server_bought"]):
+		if int(state["server_timer"]) > 0:
+			state["server_timer"] = int(state["server_timer"]) - 1
+		if int(state["server_timer"]) == 0 and apply_action(level, state, "serve_shop"):
+			state["server_timer"] = int(level["server_ticks"])
 
-	# 6. Forklift: moves stacked planks to the loading dock.
-	if bool(state["forklift_hired"]):
-		if int(state["forklift_timer"]) > 0:
-			state["forklift_timer"] = int(state["forklift_timer"]) - 1
-		if int(state["forklift_timer"]) == 0 and apply_action(level, state, "haul"):
-			state["forklift_timer"] = int(level["forklift_ticks"])
-
-	# 7. Dispatcher: sells dock stock to the truck queue.
-	if bool(state["dispatcher_hired"]):
-		if int(state["dispatcher_timer"]) > 0:
-			state["dispatcher_timer"] = int(state["dispatcher_timer"]) - 1
-		if int(state["dispatcher_timer"]) == 0 and apply_action(level, state, "serve"):
-			state["dispatcher_timer"] = int(level["dispatcher_ticks"])
-
-	# 8. Tick counter.
+	# 6. Tick counter.
 	state["tick"] = int(state["tick"]) + 1
 
 
@@ -313,15 +401,17 @@ static func is_won(level: Dictionary, state: Dictionary) -> bool:
 	return int(state["earned"]) >= int(level["goal_coins"])
 
 
-## True when no future money can ever be earned:
-## the mill has no saws and cannot afford the first one, with nothing left to
-## haul or sell. With at least one saw the river keeps feeding logs forever.
+## True when no future money can ever be earned: the mill has no saws, cannot
+## afford the first one and has nothing left to craft or sell. With at least
+## one saw the river keeps feeding logs forever.
 static func is_stuck(level: Dictionary, state: Dictionary) -> bool:
 	if is_won(level, state):
 		return false
 	if int(state["saws"]) > 0:
 		return false
-	if int(state["planks"]) > 0 or int(state["dock"]) > 0:
+	if int(state["planks"]) > 0 or int(state["chairs"]) > 0 or int(state["tables"]) > 0:
+		return false
+	if int(state["chair_timer"]) != 0 or int(state["table_timer"]) != 0:
 		return false
 	var costs: Array = level["saw_costs"]
 	if costs.is_empty():
