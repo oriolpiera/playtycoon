@@ -468,6 +468,25 @@ func _test_carry_max_indicators() -> void:
 	check(g.carry_label.text.contains("MAX") and g.carry_label.text.contains("L2"), "player carry label shows MAX at log cap")
 	check(g.carry_label.get_theme_color("font_color") == Color("#ff9f43"), "player carry label changes color at cap")
 	check(g.carry_hud_label.get_theme_color("font_color") == Color("#ff9f43"), "HUD carry number changes color at cap")
+	# Full plank carry with stocked manual channels must not point at the stack.
+	g.carry_logs = 0
+	g.carry_planks = g.plank_carry_cap()
+	g.chairs = g.chair_capacity()
+	g.tables = g.table_capacity()
+	g.plank_stack = 1
+	g.guide_index = 9
+	g._sync_labels()
+	check(g.guide_target == WorldView.SHOP_COUNTER_CENTER, "full-carry guide points at the stocked shop counter")
+	g.chairs = 0
+	g.chair_timer = -1
+	g._sync_labels()
+	check(g.guide_target == WorldView.DOCK_CENTER, "full-carry guide points at the stocked truck dock")
+	g.chairs = 0
+	g.tables = 0
+	g.chair_timer = 0
+	g.carry_planks = 0
+	g.plank_stack = 0
+	g._sync_labels()
 	# Conveyor MAX: full belt with a full intake holds 4 logs and shows MAX.
 	g._move_to(Vector2(540.0, 1110.0))
 	g.log_pile = g.log_capacity()

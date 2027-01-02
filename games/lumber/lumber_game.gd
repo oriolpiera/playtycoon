@@ -1503,9 +1503,27 @@ func _recommended_target() -> Vector2:
 	if carry_logs > 0 and log_pile < log_capacity():
 		return WorldView.SAWMILL_CENTER
 	if carry_planks > 0:
-		if carry_planks >= 2 and table_timer == 0 and tables < table_capacity():
+		var can_table := carry_planks >= 2 and table_timer == 0 and tables < table_capacity()
+		var can_chair := carry_planks >= 1 and chair_timer == 0 and chairs < chair_capacity()
+		if can_table:
 			return WorldView.TABLE_BENCH_POS
-		if carry_planks >= 1 and chair_timer == 0 and chairs < chair_capacity():
+		if can_chair:
+			return WorldView.CHAIR_BENCH_POS
+		# Both benches are blocked/full: serve stocked manual channels before
+		# pointing at the stack (which does nothing when the plank carry is full).
+		if chairs > 0 and not server_bought:
+			return WorldView.SHOP_COUNTER_CENTER
+		if tables > 0 and not loader_bought:
+			return WorldView.DOCK_CENTER
+		if carry_planks < plank_carry_cap() and plank_stack > 0:
+			return WorldView.STACK_CENTER
+		if chairs > 0:
+			return WorldView.SHOP_COUNTER_CENTER
+		if tables > 0:
+			return WorldView.DOCK_CENTER
+		if table_timer != 0:
+			return WorldView.TABLE_BENCH_POS
+		if chair_timer != 0:
 			return WorldView.CHAIR_BENCH_POS
 		return WorldView.STACK_CENTER
 	if chairs > 0 and not server_bought:
