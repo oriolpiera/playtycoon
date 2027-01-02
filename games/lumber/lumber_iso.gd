@@ -6,8 +6,8 @@ extends RefCounted
 ## channel, plaza, road, station pads and queue lines all use this projection.
 
 const CENTER := Vector2(540.0, 960.0)
-const HALF_W := 54.0
-const HALF_H := 44.0
+const HALF_W := 48.0
+const HALF_H := 24.0
 
 
 static func iso(u: float, v: float) -> Vector2:

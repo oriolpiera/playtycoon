@@ -28,7 +28,7 @@ The defining UX is **guided focus**:
 ## 1. Movement loop
 
 - **Isometric board**: `lumber_iso.gd` projects logical `(u, v)` coordinates
-  to screen space with half-tile `(54, 44)` around center `(540, 960)`:
+  to screen space with 2:1 half-tile `(48, 24)` around center `(540, 960)`:
   moving `+u` goes down-right and `+v` goes down-left. The dirt board, tile
   grid, diagonal upper river chute, waterfall, upper-channel logs, pedestrian
   plaza, truck road, station tiles, pads and both queue lines use the same
@@ -37,7 +37,7 @@ The defining UX is **guided focus**:
 - **Playfield**: fixed 1080x1920 portrait forest mill floor, playable bounds
   `(112, 440)-(968, 1530)`, player speed 430 px/s, fixed 100 ms tick, start at
   `(540, 1110)` between the sawmill, workshop and shops.
-- **River cascade & pond** (`POND_CENTER = (240, 641)`, radius 112): logs
+- **River cascade & pond** (`POND_CENTER = (252, 624)`, radius 112): logs
   slide along the diagonal isometric upper river chute, teeter on the
   waterfall lip, drop with gravity and spin, splash into the pond and drift to
   a stop (animated by `lumber_river_flow.gd`; foam lanes, splash rings and a
@@ -45,55 +45,55 @@ The defining UX is **guided focus**:
   one log every `river_ticks = 2` up to `pond_capacity = 10` (starting pond
   stock 6). Standing in the pond picks one log into the log carry (base cap
   `carry_capacity = 4`, `+1` per yard tier) with a 2-tick pickup cooldown.
-- **Sawmill** (`SAWMILL_CENTER = (540, 784)`, radius 112): walking to the
+- **Sawmill** (`SAWMILL_CENTER = (564, 804)`, radius 112): walking to the
   sawmill drops carried logs into the intake up to `log_capacity = 10` and
   starts one free saw per tick while intake logs remain. Each saw runs a
   `saw_ticks` timer; when it finishes, one plank is added to the yard stack
   (up to `plank_capacity = 6`, `+2` per yard tier). If the stack is full a
   finished saw holds at `-1` and the stack shows a red overflow warning until
   room appears.
-- **Yard stack** (`STACK_CENTER = (810, 960)`, radius 104): the tall plank
+- **Yard stack** (`STACK_CENTER = (828, 936)`, radius 104): the tall plank
   tower is drawn one bundle per stored plank. Standing at the stack picks one
   plank into the plank carry (base cap `plank_carry = 4`, `+1` per yard tier)
   with the same pickup cooldown.
-- **Furniture workshop** (`CHAIR_BENCH_POS = (162, 1092)`,
-  `TABLE_BENCH_POS = (297, 1114)`, radius 62 each): carrying planks to the
+- **Furniture workshop** (`CHAIR_BENCH_POS = (156, 1080)`,
+  `TABLE_BENCH_POS = (300, 1152)`, radius 62 each): carrying planks to the
   **CHAIR BENCH** loads 1 plank and starts a `chair_ticks` timer; carrying 2
   planks to the **TABLE BENCH** starts a `table_ticks` timer. Finished chairs
   move into the shop stock (`chair_capacity = 4`, `+1` per yard tier) and
   finished tables into the dock stock (`table_capacity = 4`, `+2` per yard
   tier); a finished piece whose stock is full waits on its bench (`-1`).
-- **People shop counter** (`SHOP_COUNTER_CENTER = (216, 1268)`, radius 110):
+- **People shop counter** (`SHOP_COUNTER_CENTER = (233, 1286)`, radius 110):
   customers queue in four diagonal slots on the isometric left plaza (first
   after 3 ticks, then every 6 ticks, cap `min(queue_capacity, 4)`). Serving a
   customer consumes 1 chair and pays `chair_value = 12` coins; the customer
   leaves carrying a chair.
-- **Truck dock** (`DOCK_CENTER = (756, 1312)`, radius 112): trucks queue along
+- **Truck dock** (`DOCK_CENTER = (756, 1313)`, radius 112): trucks queue along
   the diagonal bottom-right road (first after 6 ticks, then every 10 ticks,
   cap `min(queue_capacity, 4)`). Serving a truck consumes 1 table and pays
   `table_value = 30` coins; the truck drives off loaded with a table stack.
 - **Purchase pads next to the action they upgrade** (edge-triggered through
   `PadZone`, one purchase per entry, hidden pads ignore foot traffic):
-  - `CONVEYOR` at `(405, 674)` near the pond/sawmill path: buys the log
+  - `CONVEYOR` at `(396, 720)` near the pond/sawmill path: buys the log
     conveyor machine (`conveyor_cost`) that carries up to 4 logs from the pond
     along a visible belt to the sawmill intake every `conveyor_ticks`.
-  - `SAW` at `(351, 806)` by the sawmill: buys the next circular saw for
+  - `SAW` at `(348, 816)` by the sawmill: buys the next circular saw for
     `saw_costs[saws]` while below `max_saws_cap()`.
-  - `FEEDER` at `(729, 806)` by the sawmill: buys the saw auto-feeder robot arm
+  - `FEEDER` at `(732, 792)` by the sawmill: buys the saw auto-feeder robot arm
     (`feeder_cost`, 1.2x conveyor rounded to 5) that starts free saws from
     intake every `feeder_ticks`.
-  - `YARD` at `(891, 1114)` by the stack yard bays: buys the next yard
+  - `YARD` at `(924, 1080)` by the stack yard bays: buys the next yard
     expansion for `yard_upgrade_costs[yard_level]`: `+1` saw cap, `+2` stack,
     `+1` chair capacity, `+2` table capacity, `+1` log carry, `+1` plank carry
     and a built annex bay.
-  - `CRAFTBOT` at `(405, 1158)` by the workshop: buys the workshop robot arm
+  - `CRAFTBOT` at `(444, 1176)` by the workshop: buys the workshop robot arm
     (`craftbot_cost`, 1.4x conveyor rounded to 5) that loads both benches from
     the stack every `craftbot_ticks`, alternating chair/table so both channels
     are fed.
-  - `SERVER` at `(405, 1290)` by the shop counter: buys the shop server robot
+  - `SERVER` at `(396, 1296)` by the shop counter: buys the shop server robot
     (`server_cost`, 1.2x loader rounded to 5) that serves people every
     `server_ticks`.
-  - `LOADER` at `(929, 1365)` by the truck dock: buys the dock loader crane
+  - `LOADER` at `(924, 1296)` by the truck dock: buys the dock loader crane
     (`loader_cost`) that serves trucks every `loader_ticks`.
 - **Daily badge stats** saved on daily win: `time_ms`, `goal_coins`,
   `yard_level`, `saws`, `logs_gathered`, `planks_cut`, `chairs_made`,

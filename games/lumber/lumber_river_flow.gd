@@ -10,17 +10,17 @@ const WorldView := preload("res://games/lumber/lumber_world_view.gd")
 
 signal log_splashed(pos: Vector2)
 
-const RIVER_START := Vector2(464.4, 423.2)
-const RIVER_LIP := Vector2(302.4, 555.2)
-const FALL_LANDING := Vector2(276.0, 632.0)
-const CHUTE_TOP_L := Vector2(286.0, 546.0)
-const CHUTE_TOP_R := Vector2(334.0, 558.0)
-const CHUTE_BOT_L := Vector2(248.0, 650.0)
-const CHUTE_BOT_R := Vector2(304.0, 664.0)
+const RIVER_START := Vector2(472.8, 446.4)
+const RIVER_LIP := Vector2(256.8, 554.4)
+const FALL_LANDING := Vector2(270.0, 618.0)
+const CHUTE_TOP_L := Vector2(223.2, 537.6)
+const CHUTE_TOP_R := Vector2(290.4, 571.2)
+const CHUTE_BOT_L := Vector2(236.0, 608.0)
+const CHUTE_BOT_R := Vector2(300.0, 642.0)
 const POND_LOG_OFFSETS := [
-	Vector2(-92.0, -14.0), Vector2(-36.0, -34.0), Vector2(28.0, -24.0), Vector2(86.0, -6.0),
-	Vector2(-66.0, 22.0), Vector2(-6.0, 18.0), Vector2(58.0, 28.0), Vector2(108.0, 10.0),
-	Vector2(-118.0, 8.0), Vector2(16.0, -6.0),
+	Vector2(-110.0, -18.0), Vector2(-52.0, -38.0), Vector2(16.0, -30.0), Vector2(82.0, -12.0),
+	Vector2(-82.0, 22.0), Vector2(-18.0, 16.0), Vector2(46.0, 28.0), Vector2(112.0, 10.0),
+	Vector2(-140.0, 6.0), Vector2(0.0, -2.0),
 ]
 
 var pond_logs := 0
