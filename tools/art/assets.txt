@@ -255,3 +255,9 @@ lumber_customer_a | 512 | a cute chubby village customer wearing a coral orange 
 lumber_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
 lumber_truck | 512 | a cute small timber delivery truck with a stack of golden wooden planks on its flatbed, red cab, facing three-quarter left, isometric vehicle, cute miniature truck prop
 lumber_dam | 512 | a small wooden log dam barrier across a river with wooden posts and horizontal beams, strict orthographic 2:1 isometric grid alignment, cute miniature lumber prop
+
+
+# Lumber Tycoon third batch (seed 42, 512 px, output_godot/lumber3):
+# grid-aligned fixed workshop/shop buildings (bases vertically fitted to 2:1).
+lumber_workshop | 512 | a small wooden furniture workshop building with open front showing a wooden chair workbench and table workbench inside, warm timber walls, mint green pitched roof, strict orthographic 2:1 isometric grid alignment with base edges parallel to 26.5 degree isometric tile axes and front corner pointing down, cute miniature factory building
+lumber_shop | 512 | a small wooden furniture shop building with green and cream striped awning, warm timber walls, display window with wooden chairs, orange tiled roof, strict orthographic 2:1 isometric grid alignment with base edges parallel to 26.5 degree isometric tile axes and front corner pointing down, cute miniature diorama shop building

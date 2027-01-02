@@ -44,7 +44,7 @@
 - **Deterministic dailies and streaks:** each date maps to a generated level from a fixed seed at the selected difficulty; winning the daily extends that game's streak, and streaks follow each game's scheduled appearances.
 - **Practice any game:** every game has a practice mode with a random seed, saved best time, and its own default difficulty.
 - **Movement-first tycoon loops:** joystick walking, carry bags, timed production stages, customer queues, in-world purchase pads and hireable helpers.
-- **Isometric sprite kits and 2.5D vector fallback:** every game ships a generated sprite set behind its `*_art.gd` loader with a 2.5D vector fallback (`use_art = false`); Lumber Tycoon ships a ComfyUI kit (grid-aligned sawmill, plank stack, log, chair, table, robot arm, worker front/back, customers, truck and dam) and keeps the full vector pass as fallback.
+- **Isometric sprite kits and 2.5D vector fallback:** every game ships a generated sprite set behind its `*_art.gd` loader with a 2.5D vector fallback (`use_art = false`); Lumber Tycoon ships a ComfyUI kit (grid-aligned sawmill, workshop, shop and yard bay, plank stack, log, chair, table, robot arm, worker front/back, customers and truck, with an optional dam sprite) and keeps the full vector pass as fallback.
 - **One-command Android release:** a signed APK is built on GitHub Actions and attached to the GitHub Release.
 
 The shared shell (hub, daily schedule + seeds, per-game save/streak, practice, difficulty menu, overlays, juice, placeholder SFX, Android release tooling) comes from **Play Once a Day**.

@@ -424,7 +424,7 @@ func pad_craftbot_pos() -> Vector2:
 
 
 func pad_server_pos() -> Vector2:
-	return Iso.iso(5.5, 8.5)
+	return Iso.iso(6.5, 8.5)
 
 
 func pad_loader_pos() -> Vector2:
@@ -566,7 +566,7 @@ func _build_scene() -> void:
 	guide_root.add_child(guide_progress_label)
 
 	pond_label = _station_label("RIVER LOGS 0", Rect2(480.0, 580.0, 200.0, 26.0), Color("#d6f1ff"))
-	sawmill_label = _station_label("INTAKE 0/10  SAWS 1", Rect2(395.0, 942.0, 300.0, 24.0), Color("#ffe6a8"))
+	sawmill_label = _station_label("INTAKE 0/10  SAWS 1", Rect2(390.0, 900.0, 300.0, 24.0), Color("#ffe6a8"))
 	stack_label = _station_label("STACK 0/6", Rect2(706.0, 690.0, 244.0, 26.0), Color("#ffe6a8"))
 	conveyor_label = _station_label("CONVEYOR 0/4", Rect2(125.0, 760.0, 230.0, 26.0), Color("#d6f1ff"))
 	conveyor_label.visible = false

@@ -716,7 +716,7 @@ sprites (seed 42, 512 px, FLUX.2 klein 4B + BiRefNet; prompts in
 
 | Asset | Image size | Target | Used by |
 |---|---:|---:|---|
-| `lumber_sawmill` | 433x453 | 292 px bottom-center at `SAWMILL_CENTER + (0, 104)` | 2:1 grid-aligned sawmill building (saw status pips stay vector) |
+| `lumber_sawmill` | 403x324 (processed from 433x453) | 288 px base footprint centred at `SAWMILL_CENTER`, bottom at +72 | 3x3-tile 2:1 grid-aligned sawmill building (saw status pips stay vector) |
 | `lumber_plank_stack` | 334x472 | dynamic 44 + 24/plank, bottom-center at `STACK_CENTER + (0, 76)` | grown stack tower; vector pallet fallback when empty |
 | `lumber_log` | 358x321 | 38 px floating / 34 px on belt, rotated | flowing river logs and conveyor logs |
 | `lumber_chair` | 334x435 | 46-48 px | chair bench, shop stock, customer demand bubble / carried chair |
@@ -727,6 +727,9 @@ sprites (seed 42, 512 px, FLUX.2 klein 4B + BiRefNet; prompts in
 | `lumber_customer_a` | 269x449 | 100 px bottom-center at feet | shop customer variant A |
 | `lumber_customer_b` | 297x452 | 100 px bottom-center at feet | shop customer variant B |
 | `lumber_truck` | 462x345 | 98 px bottom-center at feet | dock truck queue (plank demand bubble stays vector) |
+| `lumber_workshop` | 412x307 (processed) | 197 px wide, bottom-centre at `(204, 1056)` | 2x2-tile workshop building behind the chair/table benches |
+| `lumber_shop` | 398x330 (processed) | 196 px wide, bottom-centre at `(252, 1344)` | 2x2-tile furniture shop with awning and display chairs |
+| `lumber_yard_bay` | 552x474 (processed) | 104 px wide, bottom-centre at bay `c + (0, 24)` | built YARD expansion bay annex |
 | `lumber_dam` (optional) | when present | 96 px bottom-center at dam wall | DAM pond barrier; the iso prism vector dam is the shipped fallback |
 
 Every view keeps its vector fallback when `LumberArt.use_art = false` or a

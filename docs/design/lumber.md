@@ -52,7 +52,7 @@ The defining UX is **guided focus**:
   the river are transferred into the pond. Standing in the dam pond picks one
   log with the same carry cap/cooldown and the conveyor scoops from the pond
   as well.
-- **Sawmill** (`SAWMILL_CENTER = (564, 804)`, radius 112): walking to the
+- **Sawmill** (`SAWMILL_CENTER = (540, 792)`, radius 112): walking to the
   sawmill drops carried logs into the intake up to `log_capacity = 10` and
   starts one free saw per tick while intake logs remain. Each saw runs a
   `saw_ticks` timer; when it finishes, one plank is added to the yard stack
@@ -70,7 +70,7 @@ The defining UX is **guided focus**:
   move into the shop stock (`chair_capacity = 4`, `+1` per yard tier) and
   finished tables into the dock stock (`table_capacity = 4`, `+2` per yard
   tier); a finished piece whose stock is full waits on its bench (`-1`).
-- **People shop counter** (`SHOP_COUNTER_CENTER = (233, 1286)`, radius 110):
+- **People shop counter** (`SHOP_COUNTER_CENTER = (252, 1296)`, radius 110):
   customers queue in four diagonal slots on the isometric left plaza (first
   after 3 ticks, then every 6 ticks, cap `min(queue_capacity, 4)`). Serving a
   customer consumes 1 chair and pays `chair_value = 12` coins; the customer
@@ -100,7 +100,7 @@ The defining UX is **guided focus**:
     (`craftbot_cost`, 1.4x conveyor rounded to 5) that loads both benches from
     the stack every `craftbot_ticks`, alternating chair/table so both channels
     are fed.
-  - `SERVER` at `(396, 1296)` by the shop counter: buys the shop server robot
+  - `SERVER` at `(444, 1320)` by the shop counter: buys the shop server robot
     (`server_cost`, 1.2x loader rounded to 5) that serves people every
     `server_ticks`.
   - `LOADER` at `(924, 1296)` by the truck dock: buys the dock loader crane
@@ -165,9 +165,11 @@ every frame.
   `lumber_customer_view.gd` draws people with chair demand bubbles;
   `lumber_truck_view.gd` draws trucks with table demand bubbles;
   `lumber_worker_view.gd` draws the player/hand with carried stacks.
-  `lumber_art.gd` loads optional ComfyUI sprites from `games/lumber/assets/`
-  (sawmill, plank stack, log, chair, table, robot arm) with the vector pass as
-  automatic fallback when `use_art` is false or a texture is missing.
+  `lumber_art.gd` loads ComfyUI sprites from `games/lumber/assets/` (2:1
+  grid-aligned sawmill, 2x2-tile workshop and shop buildings, yard bay,
+  plank stack, log, chair, table, robot arm, worker front/back, customers,
+  truck and optional dam) with the vector pass as automatic fallback when
+  `use_art` is false or a texture is missing.
 
 ## 2. Economy layer (pure, deterministic)
 

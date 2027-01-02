@@ -31,8 +31,8 @@ const ROAD_POLYGON := [
 ]
 const ROAD_CENTER_A := Vector2(1068.0, 1272.0)
 const ROAD_CENTER_B := Vector2(693.6, 1459.2)
-const SAWMILL_CENTER := Vector2(564.0, 804.0)
-const SAWMILL_DROP_POINT := Vector2(396.0, 816.0)
+const SAWMILL_CENTER := Vector2(540.0, 792.0)
+const SAWMILL_DROP_POINT := Vector2(444.0, 816.0)
 const SAWMILL_WORKER_POS := Vector2(650.0, 872.0)
 const SAWMILL_RADIUS := 112.0
 const STACK_CENTER := Vector2(828.0, 936.0)
@@ -43,13 +43,13 @@ const BENCH_RADIUS := 62.0
 const WORKSHOP_POLYGON := [
 	Vector2(175.2, 1036.8), Vector2(376.8, 1137.6), Vector2(271.2, 1190.4), Vector2(69.6, 1089.6),
 ]
-const SHOP_COUNTER_CENTER := Vector2(232.8, 1286.4)
+const SHOP_COUNTER_CENTER := Vector2(252.0, 1296.0)
 const SHOP_COUNTER_RADIUS := 110.0
-const SHOP_DESK_U0 := 2.6
+const SHOP_DESK_U0 := 3.0
 const SHOP_DESK_V0 := 9.0
-const SHOP_DESK_U1 := 4.6
+const SHOP_DESK_U1 := 5.0
 const SHOP_DESK_V1 := 11.0
-const SHOP_DESK := Rect2(136.8, 1238.4, 192.0, 96.0)
+const SHOP_DESK := Rect2(156.0, 1248.0, 192.0, 96.0)
 const SHOP_QUEUE_SLOTS := [
 	Vector2(309.6, 1324.8), Vector2(343.2, 1341.6), Vector2(376.8, 1358.4), Vector2(410.4, 1375.2),
 ]
@@ -395,12 +395,18 @@ func _draw_reserved_bay(c: Vector2, k: int) -> void:
 
 func _draw_yard_bay(c: Vector2, k: int) -> void:
 	var outline := Style.OUTLINE_DEEP
+	var bay_tex := Art.texture("lumber_yard_bay")
+	if bay_tex != null:
+		draw_colored_polygon(_diamond_points(c + Vector2(0.0, 18.0), 48.0, 24.0), Color(0.08, 0.06, 0.04, 0.18))
+		var art_w := 104.0
+		var art_h := art_w * float(bay_tex.get_height()) / float(bay_tex.get_width())
+		Art.draw_bottom_centered(self, bay_tex, c + Vector2(0.0, 24.0), art_h)
+		return
 	_draw_iso_prism(_diamond_points(c + Vector2(0.0, 14.0), 56.0, 28.0), 8.0, Color("#d9b07a"), Color("#b78a55"), Color("#9a6f42"), Color("#7d5630"), 4.0)
 	var walls := _diamond_points(c + Vector2(0.0, -18.0), 38.0, 19.0)
 	_draw_iso_prism(walls, 32.0, Color("#ecd3a8"), Color("#c9a270"), Color("#b88850"), Color("#8f653b"), 4.0)
 	var roof := _diamond_points(c + Vector2(0.0, -40.0), 46.0, 23.0)
 	_draw_iso_prism(roof, 8.0, Color("#e09a54"), Color("#c27a35"), Color("#a75f28"), Color("#87491c"), 4.0)
-	# Little lit window on the front face.
 	var win := Rect2(c.x - 8.0, c.y + 0.0, 16.0, 14.0)
 	Style.gradient_round_rect(self, win.grow(2.0), 4.0, outline, outline, 3)
 	Style.gradient_round_rect(self, win, 4.0, Color("#ffe9b5"), Color("#dca54a"), 3)
@@ -432,30 +438,33 @@ func _text_centered(text: String, baseline_center: Vector2, font_size: int, colo
 func _draw_sawmill() -> void:
 	var c := SAWMILL_CENTER
 	var outline := Style.OUTLINE_DEEP
-	Style.fill_ellipse(self, c + Vector2(0.0, 108.0), Vector2(160.0, 28.0), Color(0.10, 0.07, 0.03, 0.28))
+	# 3x3 tile footprint shadow/grounding diamond.
+	draw_colored_polygon(_diamond_points(c + Vector2(0.0, 4.0), 146.0, 73.0), Color(0.08, 0.06, 0.04, 0.22))
 	var sawmill_art := Art.texture("lumber_sawmill")
 	if sawmill_art != null:
-		Art.draw_bottom_centered(self, sawmill_art, c + Vector2(0.0, 104.0), 292.0)
+		var art_w := 288.0
+		var art_h := art_w * float(sawmill_art.get_height()) / float(sawmill_art.get_width())
+		Art.draw_bottom_centered(self, sawmill_art, c + Vector2(0.0, 72.0), art_h)
 		_draw_saw_status_pips(c)
 	else:
-		var body := Rect2(c.x - 150.0, c.y - 86.0, 300.0, 190.0)
+		var body := Rect2(c.x - 150.0, c.y - 112.0, 300.0, 184.0)
 		Style.gradient_round_rect(self, body.grow(4.0), 12.0, outline, outline, 6)
 		Style.gradient_round_rect(self, body, 12.0, Color("#d8b07c"), Color("#9c6b3c"), 6)
 		for i in 7:
 			var bx := body.position.x + 22.0 + float(i) * 43.0
 			draw_line(Vector2(bx, body.position.y + 8.0), Vector2(bx, body.end.y - 8.0), Color(0.34, 0.2, 0.09, 0.24), 2.5, true)
 		var roof := PackedVector2Array([
-			Vector2(c.x - 172.0, c.y - 80.0), Vector2(c.x - 96.0, c.y - 142.0),
-			Vector2(c.x + 8.0, c.y - 128.0), Vector2(c.x + 88.0, c.y - 142.0),
-			Vector2(c.x + 172.0, c.y - 80.0), Vector2(c.x + 148.0, c.y - 66.0),
-			Vector2(c.x - 148.0, c.y - 66.0),
+			Vector2(c.x - 172.0, c.y - 106.0), Vector2(c.x - 96.0, c.y - 168.0),
+			Vector2(c.x + 8.0, c.y - 154.0), Vector2(c.x + 88.0, c.y - 168.0),
+			Vector2(c.x + 172.0, c.y - 106.0), Vector2(c.x + 148.0, c.y - 92.0),
+			Vector2(c.x - 148.0, c.y - 92.0),
 		])
 		Style.gradient_polygon(self, roof, Color("#7c5a46"), Color("#55392c"))
 		draw_polyline(PackedVector2Array([roof[0], roof[1], roof[2], roof[3], roof[4], roof[5], roof[6], roof[0]]), outline, 5.0, true)
-		var sign := Rect2(c.x - 78.0, c.y - 62.0, 156.0, 34.0)
+		var sign := Rect2(c.x - 78.0, c.y - 88.0, 156.0, 34.0)
 		Style.gradient_round_rect(self, sign.grow(3.0), 8.0, outline, outline, 4)
 		Style.gradient_round_rect(self, sign, 8.0, Color("#fff7e8"), Color("#ead4ae"), 4)
-		_text_centered("SAWMILL", Vector2(c.x, c.y - 37.0), 22, Color("#5d3416"))
+		_text_centered("SAWMILL", Vector2(c.x, c.y - 63.0), 22, Color("#5d3416"))
 		for i in saw_slots:
 			var sc := saw_slot_center(i)
 			var timer := int(saw_timers[i]) if i < saw_timers.size() else 0
@@ -482,7 +491,7 @@ func _draw_saw_status_pips(c: Vector2) -> void:
 	var span := 24.0
 	var start_x := c.x - float(maxi(1, saw_slots) - 1) * span * 0.5
 	for i in saw_slots:
-		var p := Vector2(start_x + float(i) * span, c.y + 118.0)
+		var p := Vector2(start_x + float(i) * span, c.y + 86.0)
 		var timer := int(saw_timers[i]) if i < saw_timers.size() else 0
 		var col := Color("#9aa7bd")
 		if timer > 0:
@@ -576,10 +585,19 @@ func _draw_workshop() -> void:
 		var t := float(k) / 3.0
 		draw_line(top[0].lerp(top[1], t), top[3].lerp(top[2], t), Color(0.35, 0.25, 0.12, 0.20), 2.5, true)
 		draw_line(top[0].lerp(top[3], t), top[1].lerp(top[2], t), Color(0.35, 0.25, 0.12, 0.20), 2.5, true)
-	var sign := Rect2(top[0].x - 6.0, top[0].y - 30.0, 118.0, 26.0)
-	Style.gradient_round_rect(self, sign.grow(3.0), 7.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, sign, 7.0, Color("#fff7e8"), Color("#ead4ae"), 4)
-	_text_centered("WORKSHOP", Vector2(sign.position.x + sign.size.x * 0.5, sign.position.y + 18.0), 14, Color("#5d3416"))
+	var workshop_tex := Art.texture("lumber_workshop")
+	if workshop_tex != null:
+		# 2x2 tile footprint centred on logical (-2.5, 4.5) -> screen (204, 1008)
+		var wc := Vector2(204.0, 1008.0)
+		draw_colored_polygon(_diamond_points(wc + Vector2(0.0, 3.0), 98.0, 49.0), Color(0.08, 0.06, 0.04, 0.18))
+		var art_w := 197.0
+		var art_h := art_w * float(workshop_tex.get_height()) / float(workshop_tex.get_width())
+		Art.draw_bottom_centered(self, workshop_tex, wc + Vector2(0.0, 48.0), art_h)
+	else:
+		var sign := Rect2(top[0].x - 6.0, top[0].y - 30.0, 118.0, 26.0)
+		Style.gradient_round_rect(self, sign.grow(3.0), 7.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+		Style.gradient_round_rect(self, sign, 7.0, Color("#fff7e8"), Color("#ead4ae"), 4)
+		_text_centered("WORKSHOP", Vector2(sign.position.x + sign.size.x * 0.5, sign.position.y + 18.0), 14, Color("#5d3416"))
 	_draw_chair_bench(CHAIR_BENCH_POS, chair_timer, chair_ticks)
 	_draw_table_bench(TABLE_BENCH_POS, table_timer, table_ticks)
 
@@ -651,6 +669,16 @@ func _draw_table_icon(c: Vector2, s: float) -> void:
 
 func _draw_shop_counter() -> void:
 	var outline := Style.OUTLINE_DEEP
+	var shop_tex := Art.texture("lumber_shop")
+	if shop_tex != null:
+		var c := SHOP_COUNTER_CENTER
+		draw_colored_polygon(_diamond_points(c + Vector2(0.0, 3.0), 98.0, 49.0), Color(0.08, 0.06, 0.04, 0.18))
+		var art_w := 196.0
+		var art_h := art_w * float(shop_tex.get_height()) / float(shop_tex.get_width())
+		Art.draw_bottom_centered(self, shop_tex, c + Vector2(0.0, 48.0), art_h)
+		for i in SHOP_QUEUE_SLOTS.size():
+			_draw_ground_marker(SHOP_QUEUE_SLOTS[i], 26.0, 13.0, Color(1, 1, 1, 0.36))
+		return
 	for i in SHOP_QUEUE_SLOTS.size():
 		_draw_ground_marker(SHOP_QUEUE_SLOTS[i], 26.0, 13.0, Color(1, 1, 1, 0.36))
 	var top := Iso.rect_polygon(SHOP_DESK_U0, SHOP_DESK_V0, SHOP_DESK_U1, SHOP_DESK_V1)

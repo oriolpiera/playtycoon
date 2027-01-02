@@ -17,6 +17,9 @@ const TARGET_HEIGHT := {
 	"lumber_customer_b": 100.0,
 	"lumber_truck": 96.0,
 	"lumber_dam": 90.0,
+	"lumber_workshop": 148.0,
+	"lumber_shop": 168.0,
+	"lumber_yard_bay": 88.0,
 }
 
 static var use_art := true

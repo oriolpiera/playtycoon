@@ -10,7 +10,7 @@ const Iso := preload("res://games/lumber/lumber_iso.gd")
 const WorldView := preload("res://games/lumber/lumber_world_view.gd")
 
 const CONVEYOR_PATH := [
-	Vector2(132.0, 684.0), Vector2(264.0, 750.0), Vector2(396.0, 816.0),
+	Vector2(156.0, 672.0), Vector2(300.0, 744.0), Vector2(444.0, 816.0),
 ]
 const FEEDER_POS := Vector2(676.0, 858.0)
 const CRAFTBOT_POS := Vector2(390.0, 1070.0)
