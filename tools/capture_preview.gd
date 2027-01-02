@@ -12,6 +12,7 @@ func _ready() -> void:
 	var seed_value := -1
 	var difficulty := 3
 	var show_home := false
+	var show_empire := false
 	var show_win := false
 	var show_menu := false
 	var game_id := "farm"
@@ -26,6 +27,9 @@ func _ready() -> void:
 			i += 2
 		elif a == "--home":
 			show_home = true
+			i += 1
+		elif a == "--empire":
+			show_empire = true
 			i += 1
 		elif a == "--win":
 			show_win = true
@@ -54,6 +58,8 @@ func _ready() -> void:
 		GameSession.seed_value = seed_value
 		GameSession.difficulty = difficulty
 	var scene_path := "res://scenes/home.tscn" if show_home else str(GameRegistry.scene_path(game_id))
+	if show_empire:
+		scene_path = "res://scenes/empire_map.tscn"
 	var game: Node = load(scene_path).instantiate()
 	add_child(game)
 	await get_tree().create_timer(0.5).timeout

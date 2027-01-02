@@ -229,8 +229,9 @@ func _make_dialog_button(text: String, primary: bool) -> Button:
 func request_home() -> void:
 	if game_id == "":
 		return
+	var destination := "res://scenes/empire_map.tscn" if mode == "empire" else "res://scenes/home.tscn"
 	_ask("LEAVE GAME?", "Your current progress will be lost.", "GO HOME", func() -> void:
-		get_tree().change_scene_to_file("res://scenes/home.tscn")
+		get_tree().change_scene_to_file(destination)
 	)
 
 

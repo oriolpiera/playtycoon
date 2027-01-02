@@ -21,6 +21,7 @@ const Registry := preload("res://core/game_registry.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
 const Backdrop := preload("res://scripts/ui/arcade_backdrop.gd")
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const Empire := preload("res://core/empire_state.gd")
 
 const GAME_ID := "farm"
 const PLAYER_SPEED := 430.0
@@ -110,7 +111,9 @@ var walk_phase := 0.0
 # Test hooks.
 var level_override: Dictionary = {}
 var test_skip_reload := false
+var test_skip_empire_return := false
 var manual_sim := false
+var empire: Empire
 
 # Views.
 var world_viewport: SubViewport
@@ -150,6 +153,8 @@ var egg_views: Dictionary = {}
 func _ready() -> void:
 	_consume_session()
 	_prepare_level()
+	if mode == "empire":
+		_setup_empire()
 	_build_scene()
 	_build_views()
 	_sync_labels()
@@ -160,6 +165,8 @@ func _ready() -> void:
 
 
 func _on_difficulty_changed(level_idx: int) -> void:
+	if mode == "empire":
+		return
 	GameSession.difficulty = Registry.resolve_difficulty(GAME_ID, mode, level_idx)
 	if test_skip_reload:
 		return
@@ -168,7 +175,11 @@ func _on_difficulty_changed(level_idx: int) -> void:
 
 func _consume_session() -> void:
 	mode = GameSession.mode
-	if mode == "daily":
+	if mode == "empire":
+		date_string = ""
+		difficulty = 1
+		seed_value = 1
+	elif mode == "daily":
 		date_string = GameSession.date_string if GameSession.date_string != "" else Daily.today_string()
 		seed_value = Daily.for_date(GAME_ID, date_string)
 		difficulty = GameSession.difficulty if GameSession.difficulty > 0 else int(Gen.load_config()["daily_difficulty"])
@@ -176,6 +187,37 @@ func _consume_session() -> void:
 		date_string = ""
 		difficulty = maxi(1, GameSession.difficulty)
 		seed_value = GameSession.seed_value if GameSession.seed_value != 0 else int(randi() & 0x7fffffff)
+
+
+func _setup_empire() -> void:
+	empire = Empire.new(SaveManager)
+	empire.simulate()
+	money = empire.coins()
+
+
+func _empire_target_pad() -> String:
+	if empire == null:
+		return ""
+	return str(empire.incident_definition(GAME_ID).get("pad", ""))
+
+
+func _finish_empire_repair(cost: int) -> void:
+	if mode != "empire" or empire == null:
+		return
+	if not empire.repair(GAME_ID, cost):
+		AudioManager.play("invalid", 1.0, -6.0)
+		return
+	AudioManager.play("win")
+	_float_text("REPAIRED!", player_pos + Vector2(0.0, -120.0), Color("#9ff0b0"))
+	Juice.confetti(screen_fx_layer)
+	if test_skip_empire_return:
+		return
+	get_tree().create_timer(0.9).timeout.connect(_return_to_empire_map)
+
+
+func _return_to_empire_map() -> void:
+	if is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/empire_map.tscn")
 
 
 func _prepare_level() -> void:
@@ -346,7 +388,8 @@ func _build_scene() -> void:
 	ui_layer.add_child(hud_view)
 
 	ui_layer.add_child(Style.make_title("FARM TYCOON"))
-	ui_layer.add_child(Style.make_mode("DAILY" if mode == "daily" else "PRACTICE"))
+	var mode_text := "DAILY" if mode == "daily" else ("REPAIR" if mode == "empire" else "PRACTICE")
+	ui_layer.add_child(Style.make_mode(mode_text))
 	time_label = Style.make_time("00:00")
 	ui_layer.add_child(time_label)
 	progress_label = Style.make_progress("")
@@ -702,11 +745,13 @@ func _interact() -> void:
 		_try_hire_seller()
 
 	_sync_labels()
-	if not finished and earned >= int(level["goal_coins"]):
+	if not finished and mode != "empire" and earned >= int(level["goal_coins"]):
 		_win()
 
 
 func _try_buy_chicken() -> void:
+	if mode == "empire" and _empire_target_pad() != "CHICKEN":
+		return
 	var cost := next_chicken_cost()
 	if cost < 0:
 		AudioManager.play("invalid", 1.0, -6.0)
@@ -727,9 +772,12 @@ func _try_buy_chicken() -> void:
 	Juice.dust(fx_layer, pad_chicken_pos(), Color("#fff1b8"))
 	AudioManager.play("unlock", 1.05, -4.0)
 	_float_text("+1 CHICKEN", pad_chicken_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_finish_empire_repair(cost)
 
 
 func _try_upgrade_coop() -> void:
+	if mode == "empire" and _empire_target_pad() != "COOP":
+		return
 	var cost := next_coop_cost()
 	if cost < 0:
 		AudioManager.play("invalid", 1.0, -6.0)
@@ -746,6 +794,7 @@ func _try_upgrade_coop() -> void:
 	Juice.dust(fx_layer, Vector2(240.0, 560.0), Color("#ffd76a"))
 	AudioManager.play("unlock", 0.9, -4.0)
 	_float_text("COOP LV %d" % coop_level, pad_coop_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_finish_empire_repair(cost)
 
 
 # --- world tick (chickens + wheat regrowth) --------------------------------
@@ -800,7 +849,7 @@ func _world_tick() -> void:
 		queue_flow.start_serve(PLAYER_SERVE_TICKS if player_at_stall else SELLER_SERVE_TICKS)
 
 	_sync_labels()
-	if not finished and earned >= int(level["goal_coins"]):
+	if not finished and mode != "empire" and earned >= int(level["goal_coins"]):
 		_win()
 
 
@@ -817,7 +866,10 @@ func _sync_labels() -> void:
 	coins_label.text = "%d" % money
 	feed_label.text = "%d" % feed
 	coop_label.text = "LV %d/%d" % [coop_level, coop_upgrade_count()]
-	progress_label.text = "Earned %d / %d" % [earned, int(level["goal_coins"])]
+	if mode == "empire":
+		progress_label.text = "REPAIR %s" % _empire_target_pad()
+	else:
+		progress_label.text = "Earned %d / %d" % [earned, int(level["goal_coins"])]
 	stall_label.text = "CRATE %d  QUEUE %d" % [stall_stock, queue.size()]
 	_sync_pads()
 	carry_label.visible = carry_total() > 0
@@ -853,6 +905,8 @@ func _sync_pads() -> void:
 
 
 func _sync_pad(label: Label, center: Vector2, visible: bool, title: String, cost: int, affordable: bool, pads: Array) -> void:
+	if mode == "empire" and title != _empire_target_pad():
+		visible = false
 	label.visible = visible
 	if not visible:
 		return
@@ -863,6 +917,9 @@ func _sync_pad(label: Label, center: Vector2, visible: bool, title: String, cost
 
 
 func _update_hint() -> void:
+	if mode == "empire":
+		hint_label.text = "Walk to the %s pad and buy a replacement" % _empire_target_pad()
+		return
 	var text := "Drag to walk - harvest ripe wheat and drop it at the FEED BIN"
 	if carry_wheat > 0 and feed_deposits == 0:
 		text = "Walk to the FEED BIN to turn wheat into chicken feed"
@@ -917,6 +974,8 @@ func seller_cost() -> int:
 
 
 func _try_hire_farmhand() -> void:
+	if mode == "empire" and _empire_target_pad() != "FARMHAND":
+		return
 	var w: Dictionary = workers["farmhand"]
 	if bool(w["hired"]):
 		return
@@ -940,9 +999,12 @@ func _try_hire_farmhand() -> void:
 	Juice.dust(fx_layer, w["pos"], Color("#fff1b8"))
 	AudioManager.play("unlock", 1.05, -4.0)
 	_float_text("FARMHAND HIRED", pad_farmhand_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_finish_empire_repair(cost)
 
 
 func _try_hire_collector() -> void:
+	if mode == "empire" and _empire_target_pad() != "COLLECTOR":
+		return
 	var w: Dictionary = workers["collector"]
 	if bool(w["hired"]):
 		return
@@ -966,9 +1028,12 @@ func _try_hire_collector() -> void:
 	Juice.dust(fx_layer, w["pos"], Color("#fff1b8"))
 	AudioManager.play("unlock", 1.05, -4.0)
 	_float_text("COLLECTOR HIRED", pad_collector_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_finish_empire_repair(cost)
 
 
 func _try_hire_seller() -> void:
+	if mode == "empire" and _empire_target_pad() != "SELLER":
+		return
 	if seller_hired:
 		return
 	var cost := seller_cost()
@@ -982,6 +1047,7 @@ func _try_hire_seller() -> void:
 	Juice.dust(fx_layer, WorldView.STALL_CENTER + Vector2(0.0, -80.0), Color("#fff1b8"))
 	AudioManager.play("unlock", 1.0, -4.0)
 	_float_text("SELLER HIRED", pad_seller_pos() + Vector2(0.0, -84.0), Color("#9ff0b0"))
+	_finish_empire_repair(cost)
 
 
 func _update_workers(delta: float) -> void:

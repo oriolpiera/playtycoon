@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "starting_coins": 80,
+  "businesses": [
+    {
+      "id": "farm",
+      "unlock_cost": 0,
+      "income_per_min": 60,
+      "capacity": 300,
+      "incident": {
+        "pad": "FARMHAND",
+        "label": "FARMHAND QUIT",
+        "interval_s": 240
+      }
+    },
+    {
+      "id": "pizzeria",
+      "unlock_cost": 120,
+      "income_per_min": 100,
+      "capacity": 600,
+      "incident": null
+    },
+    {
+      "id": "cafeteria",
+      "unlock_cost": 350,
+      "income_per_min": 160,
+      "capacity": 1000,
+      "incident": null
+    },
+    {
+      "id": "hotel",
+      "unlock_cost": 800,
+      "income_per_min": 250,
+      "capacity": 1600,
+      "incident": null
+    },
+    {
+      "id": "carwash",
+      "unlock_cost": 1600,
+      "income_per_min": 380,
+      "capacity": 2500,
+      "incident": null
+    },
+    {
+      "id": "bakery",
+      "unlock_cost": 3200,
+      "income_per_min": 560,
+      "capacity": 3800,
+      "incident": null
+    },
+    {
+      "id": "supermarket",
+      "unlock_cost": 6000,
+      "income_per_min": 820,
+      "capacity": 5600,
+      "incident": null
+    },
+    {
+      "id": "carpentry",
+      "unlock_cost": 11000,
+      "income_per_min": 1180,
+      "capacity": 8000,
+      "incident": null
+    },
+    {
+      "id": "laundry",
+      "unlock_cost": 20000,
+      "income_per_min": 1650,
+      "capacity": 11500,
+      "incident": null
+    },
+    {
+      "id": "gasstation",
+      "unlock_cost": 36000,
+      "income_per_min": 2250,
+      "capacity": 16000,
+      "incident": null
+    }
+  ]
+}
