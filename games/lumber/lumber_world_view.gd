@@ -1,51 +1,67 @@
 class_name LumberWorldView
 extends Node2D
-## Painted river-furniture-mill world for Lumber Tycoon: a forest river with an
-## upper rapids channel, waterfall drop and log pond, a sawmill shed with
-## circular saw machines, a tall stacked-plank yard, a furniture workshop with
-## chair and table benches, a people shop counter, a truck loading dock with a
-## forest road, yard expansion bays and in-world purchase pads.
+## Painted isometric river-furniture-mill world for Lumber Tycoon. The board is
+## projected with LumberIso (isometric diamond floor, diagonal river chute and
+## waterfall, diagonal pedestrian plaza and truck road), with upright sprites
+## placed on logical tiles: sawmill, plank stack, two-bench workshop, people
+## shop counter, truck dock, yard bays and in-world purchase pads.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
 const Art := preload("res://games/lumber/lumber_art.gd")
+const Iso := preload("res://games/lumber/lumber_iso.gd")
 
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
-const UPPER_RIVER_RECT := Rect2(88.0, 446.0, 904.0, 104.0)
-const LOWER_RIVER_RECT := Rect2(88.0, 545.0, 904.0, 120.0)
-const WATERFALL_RECT := Rect2(432.0, 520.0, 124.0, 150.0)
-const POND_CENTER := Vector2(235.0, 600.0)
+const POND_CENTER := Vector2(240.3, 641.0)
 const POND_RADIUS := 112.0
-const SAWMILL_CENTER := Vector2(560.0, 830.0)
-const SAWMILL_DROP_POINT := Vector2(438.0, 900.0)
-const SAWMILL_WORKER_POS := Vector2(668.0, 900.0)
-const SAWMILL_RADIUS := 112.0
-const STACK_CENTER := Vector2(820.0, 950.0)
-const STACK_RADIUS := 104.0
-const CHAIR_BENCH_POS := Vector2(165.0, 1105.0)
-const TABLE_BENCH_POS := Vector2(325.0, 1105.0)
-const BENCH_RADIUS := 62.0
-const SHOP_COUNTER_CENTER := Vector2(225.0, 1275.0)
-const SHOP_COUNTER_RADIUS := 110.0
-const SHOP_DESK := Rect2(95.0, 1210.0, 260.0, 84.0)
-const SHOP_QUEUE_SLOTS := [
-	Vector2(225.0, 1350.0), Vector2(225.0, 1402.0), Vector2(225.0, 1454.0), Vector2(225.0, 1506.0),
+const WATERFALL_LIP := Vector2(302.4, 555.2)
+const WATERFALL_LANDING := Vector2(276.0, 632.0)
+const RIVER_BAND := [
+	Vector2(456.3, 381.4), Vector2(515.7, 429.8), Vector2(321.3, 588.2), Vector2(261.9, 539.8),
 ]
-const DOCK_CENTER := Vector2(740.0, 1315.0)
+const WATERFALL_CHUTE := [
+	Vector2(286.0, 546.0), Vector2(334.0, 558.0), Vector2(304.0, 664.0), Vector2(248.0, 650.0),
+]
+const BOARD_CORNERS := [
+	Vector2(459.0, 322.0), Vector2(1404.0, 1092.0), Vector2(610.2, 1738.8), Vector2(-334.8, 968.8),
+]
+const PLAZA_POLYGON := [
+	Vector2(259.2, 1188.8), Vector2(486.0, 1373.6), Vector2(334.8, 1496.8), Vector2(108.0, 1312.0),
+]
+const ROAD_POLYGON := [
+	Vector2(1080.0, 1224.0), Vector2(1150.2, 1281.2), Vector2(793.8, 1571.6), Vector2(723.6, 1514.4),
+]
+const ROAD_CENTER_A := Vector2(1115.1, 1252.6)
+const ROAD_CENTER_B := Vector2(758.7, 1543.0)
+const SAWMILL_CENTER := Vector2(540.0, 784.0)
+const SAWMILL_DROP_POINT := Vector2(413.0, 887.0)
+const SAWMILL_WORKER_POS := Vector2(650.0, 872.0)
+const SAWMILL_RADIUS := 112.0
+const STACK_CENTER := Vector2(810.0, 960.0)
+const STACK_RADIUS := 104.0
+const CHAIR_BENCH_POS := Vector2(162.0, 1092.0)
+const TABLE_BENCH_POS := Vector2(297.0, 1114.0)
+const BENCH_RADIUS := 62.0
+const WORKSHOP_POLYGON := [
+	Vector2(216.0, 977.6), Vector2(383.4, 1114.0), Vector2(243.0, 1228.4), Vector2(75.6, 1092.0),
+]
+const SHOP_COUNTER_CENTER := Vector2(216.0, 1268.0)
+const SHOP_COUNTER_RADIUS := 110.0
+const SHOP_DESK := Rect2(86.0, 1206.0, 260.0, 84.0)
+const SHOP_QUEUE_SLOTS := [
+	Vector2(253.8, 1298.8), Vector2(291.6, 1329.6), Vector2(329.4, 1360.4), Vector2(367.2, 1391.2),
+]
+const DOCK_CENTER := Vector2(756.0, 1312.0)
 const DOCK_RADIUS := 112.0
-const DOCK_DESK := Rect2(595.0, 1228.0, 290.0, 84.0)
-const DOCK_DROP_POINT := Vector2(700.0, 1275.0)
-const DOCK_WORKER_POS := Vector2(850.0, 1300.0)
-const TRUCK_ROAD := Rect2(470.0, 1380.0, 546.0, 146.0)
+const DOCK_DESK := Rect2(611.0, 1225.0, 290.0, 84.0)
+const DOCK_DROP_POINT := Vector2(715.0, 1272.0)
+const DOCK_WORKER_POS := Vector2(850.0, 1285.0)
 const TRUCK_QUEUE_SLOTS := [
-	Vector2(890.0, 1445.0), Vector2(755.0, 1455.0), Vector2(620.0, 1465.0), Vector2(495.0, 1475.0),
+	Vector2(963.9, 1375.8), Vector2(920.7, 1411.0), Vector2(877.5, 1446.2), Vector2(834.3, 1481.4),
 ]
 const YARD_BAY_POSITIONS := [
-	Vector2(680.0, 1100.0), Vector2(765.0, 1100.0),
+	Vector2(648.0, 1092.0), Vector2(756.0, 1092.0),
 ]
 const PAD_SIZE := Vector2(140.0, 74.0)
-const WATERFALL_PATH := [
-	Vector2(478.0, 500.0), Vector2(494.0, 560.0), Vector2(492.0, 640.0), Vector2(510.0, 690.0),
-]
 
 var yard_level := 0
 var max_yard_levels := 0
@@ -239,32 +255,52 @@ func _draw_playfield() -> void:
 	var overscan := rect.grow(80.0)
 	Style.gradient_round_rect(self, overscan, 56.0, Color("#5e9e4c"), Color("#326230"), 8)
 	Style.gradient_round_rect(self, rect, 40.0, Color("#6fb35a"), Color("#3d7a37"), 8)
-	for p in [Vector2(120.0, 452.0), Vector2(970.0, 452.0), Vector2(96.0, 1380.0), Vector2(985.0, 1180.0), Vector2(96.0, 800.0), Vector2(986.0, 1050.0)]:
-		_draw_pine(p, 0.85)
-	# Central dirt yard.
-	var yard := Rect2(90.0, 690.0, 900.0, 640.0)
-	Style.gradient_round_rect(self, Rect2(yard.position + Vector2(0.0, 10.0), yard.size), 42.0, Color(0.05, 0.06, 0.10, 0.25), Color(0.05, 0.06, 0.10, 0.18), 8)
-	Style.gradient_round_rect(self, yard, 42.0, Color("#dcc49c"), Color("#b39166"), 8)
-	Style.outline_round_rect(self, yard, 42.0, Color("#5a4630"), 5.0, 8)
-	Style.outline_round_rect(self, yard.grow(-8.0), 36.0, Color(1, 1, 1, 0.16), 2.5, 8)
-	for patch in [Vector2(430.0, 1010.0), Vector2(660.0, 1150.0), Vector2(610.0, 760.0), Vector2(900.0, 800.0)]:
-		Style.fill_ellipse(self, patch, Vector2(110.0, 48.0), Color(0.45, 0.34, 0.2, 0.10), 26)
-	# Bottom pedestrian plaza on the left.
-	var plaza := Rect2(76.0, 1320.0, 390.0, 208.0)
-	Style.gradient_round_rect(self, plaza, 22.0, Color("#c9b08a"), Color("#a9875d"), 6)
-	Style.outline_round_rect(self, plaza, 22.0, Color("#5a4630"), 4.0, 6)
-	# Busy truck road on the bottom right.
-	var road := TRUCK_ROAD
-	Style.gradient_round_rect(self, Rect2(road.position + Vector2(0.0, 6.0), road.size), 18.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.18), 6)
-	Style.gradient_round_rect(self, road, 18.0, Color("#6f7a90"), Color("#454f63"), 6)
-	Style.outline_round_rect(self, road, 18.0, Style.OUTLINE_DEEP, 4.5, 6)
-	var edge_color := Color(1, 1, 1, 0.42)
-	draw_line(Vector2(road.position.x + 18.0, road.position.y + 12.0), Vector2(road.end.x - 18.0, road.position.y + 12.0), edge_color, 3.0, true)
-	draw_line(Vector2(road.position.x + 18.0, road.end.y - 12.0), Vector2(road.end.x - 18.0, road.end.y - 12.0), edge_color, 3.0, true)
-	var dash_x := road.position.x + 24.0
-	while dash_x < road.end.x - 40.0:
-		draw_line(Vector2(dash_x, road.position.y + road.size.y * 0.5), Vector2(dash_x + 38.0, road.position.y + road.size.y * 0.5), Color("#ffd45e"), 5.0, true)
-		dash_x += 74.0
+	# Isometric dirt board (diamond extending past the visible frame).
+	var board := PackedVector2Array(BOARD_CORNERS)
+	Style.gradient_polygon(self, board, Color("#e2cca5"), Color("#b08b5b"))
+	draw_polyline(PackedVector2Array([board[0], board[1], board[2], board[3], board[0]]), Color("#5a4630"), 6.0, true)
+	# Isometric tile grid inside the board.
+	for u in range(-8, 10):
+		for v in range(-7, 9):
+			var c := Iso.iso(float(u), float(v))
+			if not rect.grow(110.0).has_point(c):
+				continue
+			var tile := Iso.tile_polygon(float(u), float(v))
+			if (u + v) % 2 == 0:
+				draw_colored_polygon(tile, Color(1.0, 0.94, 0.78, 0.10))
+			draw_polyline(PackedVector2Array([tile[0], tile[1], tile[2], tile[3], tile[0]]), Color(0.35, 0.25, 0.12, 0.16), 1.8, true)
+	# Isometric pedestrian plaza (bottom-left) and truck road (bottom-right).
+	var plaza := PackedVector2Array(PLAZA_POLYGON)
+	Style.gradient_polygon(self, plaza, Color("#d5bb95"), Color("#a5845b"))
+	draw_polyline(PackedVector2Array([plaza[0], plaza[1], plaza[2], plaza[3], plaza[0]]), Color("#5a4630"), 4.5, true)
+	# Plaza tile seams along the iso axes.
+	for k in range(1, 3):
+		var t := float(k) / 3.0
+		var a1 := plaza[0].lerp(plaza[1], t)
+		var a2 := plaza[3].lerp(plaza[2], t)
+		draw_line(a1, a2, Color(0.35, 0.25, 0.12, 0.22), 2.5, true)
+		var a3 := plaza[0].lerp(plaza[3], t)
+		var a4 := plaza[1].lerp(plaza[2], t)
+		draw_line(a3, a4, Color(0.35, 0.25, 0.12, 0.22), 2.5, true)
+	var road := PackedVector2Array(ROAD_POLYGON)
+	Style.gradient_polygon(self, road, Color("#6f7a90"), Color("#454f63"))
+	draw_polyline(PackedVector2Array([road[0], road[1], road[2], road[3], road[0]]), Style.OUTLINE_DEEP, 4.5, true)
+	# Road edge lines and dashed centerline along the iso direction.
+	var edge_l_a := road[0].lerp(road[3], 0.05)
+	var edge_l_b := road[1].lerp(road[2], 0.05)
+	var edge_r_a := road[0].lerp(road[3], 0.95)
+	var edge_r_b := road[1].lerp(road[2], 0.95)
+	draw_line(edge_l_a, edge_l_b, Color(1, 1, 1, 0.42), 3.0, true)
+	draw_line(edge_r_a, edge_r_b, Color(1, 1, 1, 0.42), 3.0, true)
+	for k in 7:
+		var t0 := 0.05 + float(k) * 0.14
+		var t1 := t0 + 0.07
+		if t1 > 0.98:
+			break
+		draw_line(ROAD_CENTER_A.lerp(ROAD_CENTER_B, t0), ROAD_CENTER_A.lerp(ROAD_CENTER_B, t1), Color("#ffd45e"), 5.0, true)
+	# Forest pines around the grass edges.
+	for p in [Vector2(110.0, 430.0), Vector2(976.0, 430.0), Vector2(92.0, 1430.0), Vector2(990.0, 1500.0), Vector2(94.0, 1020.0), Vector2(996.0, 760.0)]:
+		_draw_pine(p, 0.8)
 	Style.outline_round_rect(self, rect, 40.0, Style.OUTLINE_DEEP, 6.0, 8)
 	Style.outline_round_rect(self, rect.grow(-8.0), 33.0, Color(1, 1, 1, 0.18), 3.0, 8)
 
@@ -287,31 +323,26 @@ func _draw_pine(center: Vector2, scale_f: float) -> void:
 # --- river backdrop (logs/foam are animated in LumberRiverFlow) ------------
 
 func _draw_river_backdrop() -> void:
-	# Upper rapids channel.
-	var upper := UPPER_RIVER_RECT
-	Style.gradient_round_rect(self, Rect2(upper.position + Vector2(0.0, 6.0), upper.size), 40.0, Color(0.04, 0.18, 0.3, 0.24), Color(0.04, 0.18, 0.3, 0.14), 8)
-	Style.gradient_round_rect(self, upper, 40.0, Color("#56c8f7"), Color("#1f78c8"), 8)
-	Style.outline_round_rect(self, upper, 40.0, Color("#0d3c6e"), 5.0, 8)
-	# Lower river and pond.
-	var lower := LOWER_RIVER_RECT
-	Style.gradient_round_rect(self, lower, 38.0, Color("#4fbde9"), Color("#1b6dbb"), 8)
-	Style.outline_round_rect(self, lower, 38.0, Color("#0d3c6e"), 4.5, 8)
-	Style.fill_ellipse(self, POND_CENTER + Vector2(0.0, 8.0), Vector2(196.0, 100.0), Color(0.05, 0.16, 0.26, 0.24), 32)
-	Style.fill_ellipse(self, POND_CENTER, Vector2(190.0, 94.0), Color("#62d3ff"), 36)
-	Style.fill_ellipse(self, POND_CENTER + Vector2(0.0, 8.0), Vector2(174.0, 80.0), Color("#2c93dd"), 32)
-	Style.outline_round_rect(self, Rect2(POND_CENTER.x - 190.0, POND_CENTER.y - 94.0, 380.0, 188.0), 90.0, Color("#0d3c6e"), 4.5, 12)
-	# Waterfall chute from the upper channel down into the lower river.
-	var wf := WATERFALL_RECT
-	Style.gradient_round_rect(self, Rect2(wf.position + Vector2(0.0, 6.0), wf.size), 30.0, Color(0.03, 0.14, 0.26, 0.25), Color(0.03, 0.14, 0.26, 0.15), 6)
-	Style.gradient_round_rect(self, wf, 28.0, Color("#a4e8ff"), Color("#3aa8ea"), 6)
-	Style.outline_round_rect(self, wf, 28.0, Color("#0d3c6e"), 4.0, 6)
-	# River banks / rocks.
-	for rock in [Vector2(390.0, 520.0), Vector2(590.0, 552.0), Vector2(408.0, 660.0), Vector2(610.0, 664.0)]:
-		Style.fill_ellipse(self, rock + Vector2(0.0, 6.0), Vector2(28.0, 10.0), Color(0.1, 0.1, 0.12, 0.22), 18)
-		Style.gradient_circle(self, rock, 20.0, Color("#c9c6be"), Color("#8a8882"))
-		Style.fill_ellipse(self, rock + Vector2(-5.0, -7.0), Vector2(9.0, 5.0), Color(1, 1, 1, 0.35))
-	# Small dock plank on the pond bank.
-	var bank := Rect2(POND_CENTER.x - 28.0, POND_CENTER.y + 88.0, 56.0, 14.0)
+	# Isometric upper river chute flowing down-left to the waterfall lip.
+	var river := PackedVector2Array(RIVER_BAND)
+	Style.gradient_polygon(self, river, Color("#56c8f7"), Color("#1f78c8"))
+	draw_polyline(PackedVector2Array([river[0], river[1], river[2], river[3], river[0]]), Color("#0d3c6e"), 5.0, true)
+	# Waterfall chute dropping into the pond.
+	var chute := PackedVector2Array(WATERFALL_CHUTE)
+	Style.gradient_polygon(self, chute, Color("#a4e8ff"), Color("#2b93dc"))
+	draw_polyline(PackedVector2Array([chute[0], chute[1], chute[2], chute[3], chute[0]]), Color("#0d3c6e"), 4.0, true)
+	# Pond basin.
+	Style.fill_ellipse(self, POND_CENTER + Vector2(0.0, 8.0), Vector2(200.0, 100.0), Color(0.05, 0.16, 0.26, 0.24), 32)
+	Style.fill_ellipse(self, POND_CENTER, Vector2(194.0, 94.0), Color("#62d3ff"), 36)
+	Style.fill_ellipse(self, POND_CENTER + Vector2(0.0, 8.0), Vector2(178.0, 80.0), Color("#2c93dd"), 32)
+	Style.outline_round_rect(self, Rect2(POND_CENTER.x - 194.0, POND_CENTER.y - 94.0, 388.0, 188.0), 90.0, Color("#0d3c6e"), 4.5, 12)
+	# River bank rocks.
+	for rock in [Vector2(456.0, 424.0), Vector2(354.0, 576.0), Vector2(458.0, 470.0), Vector2(244.0, 560.0)]:
+		Style.fill_ellipse(self, rock + Vector2(0.0, 6.0), Vector2(26.0, 9.0), Color(0.1, 0.1, 0.12, 0.22), 16)
+		Style.gradient_circle(self, rock, 18.0, Color("#c9c6be"), Color("#8a8882"))
+		Style.fill_ellipse(self, rock + Vector2(-4.0, -6.0), Vector2(8.0, 4.0), Color(1, 1, 1, 0.35))
+	# Short dock plank on the pond bank.
+	var bank := Rect2(POND_CENTER.x - 26.0, POND_CENTER.y + 88.0, 52.0, 13.0)
 	Style.gradient_round_rect(self, bank.grow(3.0), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
 	Style.gradient_round_rect(self, bank, 6.0, Color("#d9a468"), Color("#a36b38"), 4)
 
@@ -324,30 +355,30 @@ func _draw_yard_bays() -> void:
 		if i < yard_level:
 			_draw_yard_bay(c, i + 1)
 		else:
-			var slot := Rect2(c.x - 42.0, c.y - 78.0, 84.0, 156.0)
-			_draw_reserved_slot(slot, "YARD %d" % (i + 1), Vector2(c.x, c.y - 30.0), 16.0, 16.0, 16.0)
+			var slot := Rect2(c.x - 42.0, c.y - 96.0, 84.0, 156.0)
+			_draw_reserved_slot(slot, "YARD %d" % (i + 1), Vector2(c.x, c.y - 48.0), 16.0, 16.0, 16.0)
 
 
 func _draw_yard_bay(c: Vector2, k: int) -> void:
 	var outline := Style.OUTLINE_DEEP
-	Style.fill_ellipse(self, c + Vector2(0.0, 86.0), Vector2(56.0, 14.0), Color(0.02, 0.02, 0.10, 0.24))
-	var shed := Rect2(c.x - 40.0, c.y - 58.0, 80.0, 132.0)
+	Style.fill_ellipse(self, c + Vector2(0.0, 68.0), Vector2(56.0, 14.0), Color(0.02, 0.02, 0.10, 0.24))
+	var shed := Rect2(c.x - 40.0, c.y - 76.0, 80.0, 132.0)
 	Style.gradient_round_rect(self, shed.grow(4.0), 10.0, outline, outline, 6)
 	Style.gradient_round_rect(self, shed, 10.0, Color("#e3c08d"), Color("#b6844e"), 6)
 	for i in 4:
 		var sy := shed.position.y + 22.0 + float(i) * 26.0
 		draw_line(Vector2(shed.position.x + 8.0, sy), Vector2(shed.end.x - 8.0, sy), Color(0.34, 0.2, 0.09, 0.34), 2.5, true)
 	var roof := PackedVector2Array([
-		Vector2(c.x - 54.0, c.y - 54.0), Vector2(c.x - 26.0, c.y - 92.0),
-		Vector2(c.x + 30.0, c.y - 92.0), Vector2(c.x + 54.0, c.y - 54.0),
+		Vector2(c.x - 54.0, c.y - 72.0), Vector2(c.x - 26.0, c.y - 110.0),
+		Vector2(c.x + 30.0, c.y - 110.0), Vector2(c.x + 54.0, c.y - 72.0),
 	])
 	Style.gradient_polygon(self, roof, Color("#d9863d"), Color("#a85820"))
 	draw_polyline(PackedVector2Array([roof[0], roof[1], roof[2], roof[3], roof[0]]), outline, 4.5, true)
-	var win := Rect2(c.x - 16.0, c.y - 32.0, 32.0, 24.0)
+	var win := Rect2(c.x - 16.0, c.y - 50.0, 32.0, 24.0)
 	Style.gradient_round_rect(self, win.grow(3.0), 6.0, outline, outline, 4)
 	Style.gradient_round_rect(self, win, 6.0, Color("#ffe9b5"), Color("#dca54a"), 4)
 	draw_line(Vector2(c.x, win.position.y), Vector2(c.x, win.end.y), outline, 2.5, true)
-	draw_line(Vector2(win.position.x, c.y - 20.0), Vector2(win.end.x, c.y - 20.0), outline, 2.5, true)
+	draw_line(Vector2(win.position.x, c.y - 38.0), Vector2(win.end.x, c.y - 38.0), outline, 2.5, true)
 
 
 func _draw_reserved_slot(rect: Rect2, label: String, plus_center: Vector2, plus_radius: float, font_size: float = 16.0, radius: float = 16.0) -> void:
@@ -503,19 +534,14 @@ func _draw_stack_yard() -> void:
 
 func _draw_workshop() -> void:
 	var outline := Style.OUTLINE_DEEP
-	var floor_rect := Rect2(88.0, 1008.0, 320.0, 180.0)
-	Style.gradient_round_rect(self, floor_rect, 22.0, Color("#e7cea4"), Color("#c49d6b"), 6)
-	Style.outline_round_rect(self, floor_rect, 22.0, Color("#5a4630"), 4.0, 6)
-	# Small roof strip with a WORKSHOP sign.
-	var roof := PackedVector2Array([
-		Vector2(86.0, 1018.0), Vector2(116.0, 982.0), Vector2(380.0, 982.0), Vector2(410.0, 1018.0),
-	])
-	Style.gradient_polygon(self, roof, Color("#7c5a46"), Color("#55392c"))
-	draw_polyline(PackedVector2Array([roof[0], roof[1], roof[2], roof[3], roof[0]]), outline, 4.5, true)
-	var sign := Rect2(202.0, 994.0, 100.0, 24.0)
-	Style.gradient_round_rect(self, sign, 6.0, Color("#fff7e8"), Color("#ead4ae"), 4)
-	Style.outline_round_rect(self, sign, 6.0, outline, 2.5, 4)
-	_text_centered("WORKSHOP", Vector2(252.0, 1012.0), 14, Color("#5d3416"))
+	var floor_poly := PackedVector2Array(WORKSHOP_POLYGON)
+	Style.gradient_polygon(self, floor_poly, Color("#ecd3a8"), Color("#c49d6b"))
+	draw_polyline(PackedVector2Array([floor_poly[0], floor_poly[1], floor_poly[2], floor_poly[3], floor_poly[0]]), Color("#5a4630"), 4.0, true)
+	# Workshop sign standing on the top corner of the iso platform.
+	var sign := Rect2(172.0, 972.0, 118.0, 26.0)
+	Style.gradient_round_rect(self, sign.grow(3.0), 7.0, outline, outline, 4)
+	Style.gradient_round_rect(self, sign, 7.0, Color("#fff7e8"), Color("#ead4ae"), 4)
+	_text_centered("WORKSHOP", Vector2(231.0, 990.0), 14, Color("#5d3416"))
 	_draw_chair_bench(CHAIR_BENCH_POS, chair_timer, chair_ticks)
 	_draw_table_bench(TABLE_BENCH_POS, table_timer, table_ticks)
 
@@ -575,8 +601,6 @@ func _draw_chair_icon(c: Vector2, s: float, small: bool = true) -> void:
 	for lx in [-0.36, 0.22]:
 		var leg := Rect2(c.x + w * lx, c.y + h * 0.26, w * 0.14, h * 0.32)
 		Style.gradient_round_rect(self, leg, 3.0, Color("#c98f59"), Color("#8a562b"), 4)
-	if small:
-		pass
 
 
 func _draw_table_icon(c: Vector2, s: float) -> void:
@@ -601,12 +625,10 @@ func _draw_shop_counter() -> void:
 	var outline := Style.OUTLINE_DEEP
 	var desk := SHOP_DESK
 	var cx := desk.position.x + desk.size.x * 0.5
-	# Pedestrian queue slot markers.
 	for i in SHOP_QUEUE_SLOTS.size():
 		var q: Vector2 = SHOP_QUEUE_SLOTS[i]
-		Style.fill_ellipse(self, q + Vector2(0.0, 26.0), Vector2(28.0, 8.0), Color(0.25, 0.16, 0.06, 0.14))
-		Style.outline_round_rect(self, Rect2(q.x - 26.0, q.y + 8.0, 52.0, 20.0), 10.0, Color(1, 1, 1, 0.36), 3.0, 4)
-	# Counter shadow and body.
+		Style.fill_ellipse(self, q + Vector2(0.0, 24.0), Vector2(28.0, 8.0), Color(0.25, 0.16, 0.06, 0.14))
+		Style.outline_round_rect(self, Rect2(q.x - 26.0, q.y + 6.0, 52.0, 20.0), 10.0, Color(1, 1, 1, 0.36), 3.0, 4)
 	Style.fill_ellipse(self, Vector2(cx, desk.end.y + 10.0), Vector2(150.0, 22.0), Color(0.08, 0.06, 0.04, 0.28))
 	Style.gradient_round_rect(self, Rect2(desk.position + Vector2(0.0, 8.0), desk.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.20), 6)
 	Style.gradient_round_rect(self, desk.grow(4.0), 14.0, outline, outline, 6)
@@ -614,18 +636,16 @@ func _draw_shop_counter() -> void:
 	var top := Rect2(desk.position.x - 6.0, desk.position.y, desk.size.x + 12.0, 22.0)
 	Style.gradient_round_rect(self, top.grow(3.0), 8.0, outline, outline, 4)
 	Style.gradient_round_rect(self, top, 8.0, Color("#f0c68d"), Color("#bd844c"), 4)
-	# Striped shop awning above the counter.
 	var awning := Rect2(desk.position.x + 6.0, desk.position.y - 30.0, desk.size.x - 12.0, 26.0)
 	var stripe := awning.size.x / 7.0
 	for i in 7:
 		var col := Color("#4f9a6b") if i % 2 == 0 else Color("#fff6ea")
 		Style.gradient_round_rect(self, Rect2(awning.position.x + float(i) * stripe, awning.position.y, stripe + 1.0, awning.size.y), 6.0, col.lightened(0.12), col.darkened(0.10), 4)
 	Style.outline_round_rect(self, awning, 8.0, outline, 3.5, 6)
-	# Chair display stock on the counter.
 	var shown := mini(chairs, 8)
 	for i in shown:
 		var ix := desk.position.x + 26.0 + float(i) * 30.0
-		_draw_chair_icon(Vector2(ix, desk.position.y - 6.0), 0.72)
+		_draw_chair_icon(Vector2(ix, desk.position.y - 6.0), 0.72, false)
 	var sign := Rect2(cx - 64.0, desk.end.y - 26.0, 128.0, 26.0)
 	Style.gradient_round_rect(self, sign.grow(2.5), 7.0, outline, outline, 4)
 	Style.gradient_round_rect(self, sign, 7.0, Color("#fff7e8"), Color("#ead4ae"), 4)
@@ -640,7 +660,7 @@ func _draw_truck_dock() -> void:
 	var cx := desk.position.x + desk.size.x * 0.5
 	for i in TRUCK_QUEUE_SLOTS.size():
 		var q: Vector2 = TRUCK_QUEUE_SLOTS[i]
-		Style.outline_round_rect(self, Rect2(q.x - 70.0, q.y - 30.0, 140.0, 60.0), 12.0, Color(1, 1, 1, 0.28), 3.0, 4)
+		Style.outline_round_rect(self, Rect2(q.x - 62.0, q.y - 28.0, 124.0, 56.0), 12.0, Color(1, 1, 1, 0.28), 3.0, 4)
 	Style.fill_ellipse(self, Vector2(cx, desk.end.y + 10.0), Vector2(166.0, 22.0), Color(0.08, 0.06, 0.04, 0.28))
 	Style.gradient_round_rect(self, Rect2(desk.position + Vector2(0.0, 8.0), desk.size), 14.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.20), 6)
 	Style.gradient_round_rect(self, desk.grow(4.0), 14.0, outline, outline, 6)
@@ -651,7 +671,6 @@ func _draw_truck_dock() -> void:
 	for i in 5:
 		var px := desk.position.x + 24.0 + float(i) * 56.0
 		draw_line(Vector2(px, desk.position.y + 26.0), Vector2(px, desk.end.y - 8.0), Color(0.32, 0.18, 0.08, 0.34), 3.0, true)
-	# Table display stock on the dock.
 	var shown := mini(tables, 6)
 	for i in shown:
 		var ix := desk.position.x + 28.0 + float(i) * 44.0

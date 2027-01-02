@@ -3,6 +3,7 @@ extends Node
 ## Run: godot --headless --path . tests/smoke_lumber_game.tscn
 
 const Gen := preload("res://games/lumber/lumber_generator.gd")
+const Iso := preload("res://games/lumber/lumber_iso.gd")
 const WorldView := preload("res://games/lumber/lumber_world_view.gd")
 const Art := preload("res://games/lumber/lumber_art.gd")
 const Registry := preload("res://core/game_registry.gd")
@@ -202,6 +203,13 @@ func _test_daily_load_and_guide() -> void:
 	check(g.carry_logs == 0 and g.carry_planks == 0, "empty carry")
 	check(g.yard_level == 0 and g.chair_timer == 0 and g.table_timer == 0, "base yard and idle benches")
 	check(not g.conveyor_bought and not g.feeder_bought and not g.craftbot_bought and not g.loader_bought and not g.server_bought, "no machines bought")
+	check(Iso.iso(0.0, 0.0) == Vector2(540.0, 960.0), "isometric projection origin")
+	check(WorldView.POND_CENTER.distance_to(Iso.iso(-6.4, -0.85)) < 1.0, "pond sits on its isometric tile")
+	check(WorldView.SAWMILL_CENTER.distance_to(Iso.iso(-2.0, -2.0)) < 1.0, "sawmill sits on its isometric tile")
+	check(WorldView.STACK_CENTER.distance_to(Iso.iso(2.5, -2.5)) < 1.0, "plank stack sits on its isometric tile")
+	check(WorldView.DOCK_CENTER.distance_to(Iso.iso(6.0, 2.0)) < 1.0, "truck dock sits on its isometric tile")
+	check(WorldView.TRUCK_QUEUE_SLOTS[1].x < WorldView.TRUCK_QUEUE_SLOTS[0].x and WorldView.TRUCK_QUEUE_SLOTS[1].y > WorldView.TRUCK_QUEUE_SLOTS[0].y, "truck queue runs diagonally along the isometric road")
+	check(WorldView.SHOP_QUEUE_SLOTS[1].x > WorldView.SHOP_QUEUE_SLOTS[0].x and WorldView.SHOP_QUEUE_SLOTS[1].y > WorldView.SHOP_QUEUE_SLOTS[0].y, "people queue runs diagonally along the plaza")
 	check(g.player_pos == Vector2(540.0, 1110.0), "player starts between the stations")
 	check(g.world_camera != null and g.world_camera.zoom.x > 1.0, "playfield camera is zoomed")
 	check(g.world_viewport != null and g.world_viewport.size == Vector2i(952, 1180), "playfield renders through a viewport")
