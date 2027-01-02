@@ -9,7 +9,8 @@
     "supermarket",
     "carpentry",
     "laundry",
-    "gasstation"
+    "gasstation",
+    "lumber"
   ],
   "rotations": [
     {
@@ -82,6 +83,22 @@
         "carpentry",
         "laundry",
         "gasstation"
+      ]
+    },
+    {
+      "from": "2027-01-14",
+      "games": [
+        "farm",
+        "pizzeria",
+        "cafeteria",
+        "hotel",
+        "carwash",
+        "bakery",
+        "supermarket",
+        "carpentry",
+        "laundry",
+        "gasstation",
+        "lumber"
       ]
     }
   ],

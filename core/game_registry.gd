@@ -64,6 +64,12 @@ const GAMES := {
 		"image": "res://assets/game_cards/supermarket.png",
 		"practice_difficulty": 3,
 	},
+	"lumber": {
+		"title": "LUMBER TYCOON",
+		"scene": "res://games/lumber/lumber_game.tscn",
+		"image": "res://assets/game_cards/lumber.png",
+		"practice_difficulty": 3,
+	},
 }
 
 static var _configs: Dictionary = {}

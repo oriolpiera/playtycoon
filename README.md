@@ -4,7 +4,7 @@
 
 <h1 align="center">Play Tycoon</h1>
 
-<h3 align="center">Ten daily tycoon mini-games: move with a virtual joystick, harvest, craft and sell.</h3>
+<h3 align="center">Eleven daily tycoon mini-games: move with a virtual joystick, harvest, craft and sell.</h3>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="License: AGPL-3.0"></a>
@@ -40,11 +40,11 @@
 
 **Play Tycoon** is a daily tycoon mini-game built with **Godot 4.8 + GDScript**. Every day a different **Tycoon** game takes the spotlight: drive your character with a **virtual joystick**, harvest or fetch resources, run them through a production chain, and sell them to a queue of customers. Reach the coin goal to win the day and keep your streak alive.
 
-- **Ten games, one daily rotation:** the schedule in `data/schedule.json` cycles through all ten games, with date-stamped rotation segments so past assignments and saved streaks stay continuous.
+- **Eleven games, one daily rotation:** the schedule in `data/schedule.json` cycles through all eleven games, with date-stamped rotation segments so past assignments and saved streaks stay continuous. **Lumber Tycoon** (added 2027-01-14) is fully guided: one objective at a time appears in a step card and the camera frames the player together with the next target station.
 - **Deterministic dailies and streaks:** each date maps to a generated level from a fixed seed at the selected difficulty; winning the daily extends that game's streak, and streaks follow each game's scheduled appearances.
 - **Practice any game:** every game has a practice mode with a random seed, saved best time, and its own default difficulty.
 - **Movement-first tycoon loops:** joystick walking, carry bags, timed production stages, customer queues, in-world purchase pads and hireable helpers.
-- **Isometric AI sprite kits:** every game ships a generated sprite set behind its `*_art.gd` loader, with a 2.5D vector fallback (`use_art = false`) when a texture is missing.
+- **Isometric sprite kits and 2.5D vector fallback:** the ten existing games ship generated sprite sets behind their `*_art.gd` loader with a vector fallback (`use_art = false`); Lumber Tycoon uses the 2.5D vector pass directly.
 - **One-command Android release:** a signed APK is built on GitHub Actions and attached to the GitHub Release.
 
 The shared shell (hub, daily schedule + seeds, per-game save/streak, practice, difficulty menu, overlays, juice, placeholder SFX, Android release tooling) comes from **Play Once a Day**.
@@ -111,7 +111,8 @@ The daily game is chosen by `DailySchedule.game_for_date()` from `data/schedule.
 | 1970-01-01 | farm, pizzeria |
 | 2026-12-30 | farm, pizzeria, cafeteria |
 | 2026-12-31 | farm, pizzeria, cafeteria, hotel |
-| 2027-01-01 | all ten games (final segment in the file) |
+| 2027-01-01 | farm, pizzeria, cafeteria, hotel, carwash, bakery, supermarket, carpentry, laundry, gasstation |
+| 2027-01-14 | all eleven games (final segment in the file, first lumber daily 2027-01-15) |
 
 ## Games
 
@@ -129,6 +130,7 @@ Every game has daily + practice modes, its own 6-level `difficulty.json` economy
 | [Carpentry Tycoon](docs/design/carpentry.md) | logs → sawmill planks → workbenches → delivery counter | separate log / plank / furniture carry buffers; pads `WORKBENCH`, `WORKSHOP`, `LOGGER`, `SAWYER`, `RUNNER`, `CASHIER` |
 | [Laundry Tycoon](docs/design/laundry.md) | dirty bags → washers → dryers → folding table → service counter | washer and dryer are sequential timed stages with swap-on-pickup; 24 base sprites + 6 worker recolours |
 | [Gas Station Tycoon](docs/design/gasstation.md) | road queue → fuel pumps ← tanker fuel → payment at pump or kiosk | tanker refills in batches; 11-asset AI sprite kit; pads `PUMP`, `CANOPY`, `ATTENDANT`, `CASHIER`, `SUPPLIER` |
+| [Lumber Tycoon](docs/design/lumber.md) | river pond logs → sawmill circular saws → yard plank stack → truck dock queue | guided one-at-a-time step card + guided camera framing + target marker; 7 tutorial steps; pads `SAW`, `YARD`, `GATHERER`, `SAWYER`, `FORKLIFT`, `DISPATCHER`; vector 2.5D art |
 
 <details>
 <summary><b>Farm Tycoon — full mechanics</b></summary>
@@ -276,6 +278,21 @@ Economy/level generation comes from `GasstationGenerator` (`data/gasstation/diff
 
 </details>
 
+<details>
+<summary><b>Lumber Tycoon — full mechanics</b></summary>
+
+Drive the sawmill hand with the **virtual joystick** while a guided step card and gold target marker teach the chain one objective at a time:
+
+- **Guided focus UX**: the fixed step card shows one objective at a time (`STEP 1/7` … `GOAL`) with live progress text and a progress bar, and advances with a flash + slide animation. The camera frames the player together with the current target (zooming out slightly when the target is far) and returns to the normal 1.5x follow camera once the guided steps are complete. A pulsing gold ring, bouncing arrow and animated dashed route line mark the next station or pad in the world.
+- **River pond**: logs float in the river pond; the current adds one log every 2 ticks up to capacity 10. Step into the pond to pick logs into the carry bag (base cap 4, +1 per yard tier).
+- **Sawmill**: drop carried logs into the intake (capacity 10), then stand at the sawmill to start free circular saws. Each saw runs a timer and deposits one plank into the **yard stack** (base 6, +2 per yard tier). If the stack is full, finished saws hold and a red warning triangle appears until you make room.
+- **Yard stack & truck dock**: pick planks from the tall stack (base cap 2, +1 per yard tier), carry them to the truck dock (capacity 4, +2 per yard tier) and serve the arriving truck queue for 10 coins per plank. Trucks show a plank demand bubble while waiting and drive off loaded after being served.
+- **Purchase pads**: `SAW` adds circular saws, `YARD` expands saw cap / stack / dock / carries and builds an annex bay, and `GATHERER`, `SAWYER`, `FORKLIFT` and `DISPATCHER` automate the pond, saw loading, hauling and truck serving.
+
+Economy/level generation comes from `LumberGenerator` (`data/lumber/difficulty.json`, 6-level ladder, daily default 4, practice default 3). The scene, world, HUD, guide card/marker, worker and truck views are vector-drawn. See [`docs/design/lumber.md`](docs/design/lumber.md).
+
+</details>
+
 ## Development
 
 Requirements:
@@ -301,6 +318,7 @@ godot --headless --path . -s tests/test_supermarket_generator.gd # supermarket l
 godot --headless --path . -s tests/test_carpentry_generator.gd # carpentry level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_laundry_generator.gd   # laundry level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_gasstation_generator.gd # gasstation level economy: rules, policy, generator, validator, 360 seeds
+godot --headless --path . -s tests/test_lumber_generator.gd    # lumber level economy: rules, policy, generator, validator, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd            # registry, rotation history, locked seeds
 ```
 
@@ -321,6 +339,7 @@ godot --headless --path . tests/smoke_supermarket_game.tscn # warehouse boxes ->
 godot --headless --path . tests/smoke_carpentry_game.tscn   # logs->planks->furniture crafting chain, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_laundry_game.tscn     # dirty->wash->dry->fold->counter chain, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_gasstation_game.tscn  # car queue, pump fill/pay, tanker fuel, pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_lumber_game.tscn      # guided step card + camera framing, pond->saw->stack->dock->truck chain, pads, helpers, win/save, practice, menu
 ```
 
 </details>
@@ -345,6 +364,7 @@ godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game superma
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game carpentry --date 2026-12-28 --out /tmp/opencode/carpentry.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game laundry --date 2026-12-28 --out /tmp/opencode/laundry.png
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game gasstation --date 2026-12-28 --out /tmp/opencode/gasstation.png
+godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game lumber --date 2027-01-15 --out /tmp/opencode/lumber.png
 ```
 
 The screenshots in this README were rendered with this tool at 540×960 (the game views above use `--date 2026-12-28`).
@@ -404,6 +424,7 @@ Full setup (Godot templates, SDK, keystore, local build and publish checks): [`d
 | `games/carpentry/` | world/plot/workbench/worker/customer views, `carpentry_game.gd`, level economy `carpentry_*` modules |
 | `games/laundry/` | world/bundle/worker/customer views, `laundry_game.gd`, `assets/` (AI sprite kit), level economy `laundry_*` modules |
 | `games/gasstation/` | world/car/worker views, `gasstation_game.gd`, `gasstation_art.gd`, `assets/` (11 sprite PNGs + `.import`), level economy `gasstation_*` modules |
+| `games/lumber/` | world/worker/truck/guide/HUD views, `lumber_game.gd`, level economy `lumber_*` modules (vector 2.5D art) |
 | `data/<game>/` | `difficulty.json` (6 levels; daily default 4, practice default 3) for every game |
 | `scripts/world/` | shared `joystick_view`, `queue_flow`, `pad_zone` |
 | `scripts/ui/` | `arcade_style`, `arcade_backdrop`, `arcade_surface`, `ui_style`, `drag_scroll_container`, `win_overlay`, `stuck_overlay`, `hamburger_menu`, `menu_button` |
