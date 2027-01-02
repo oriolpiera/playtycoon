@@ -14,6 +14,7 @@ extends Node2D
 const Gen := preload("res://games/lumber/lumber_generator.gd")
 const Rules := preload("res://games/lumber/lumber_rules.gd")
 const Daily := preload("res://core/daily_seed.gd")
+const Iso := preload("res://games/lumber/lumber_iso.gd")
 const WorldView := preload("res://games/lumber/lumber_world_view.gd")
 const HudView := preload("res://games/lumber/lumber_hud_view.gd")
 const GuideView := preload("res://games/lumber/lumber_guide_view.gd")
@@ -52,7 +53,7 @@ const CUSTOMER_SPAWN_POINT := Vector2(112.0, 1490.0)
 const FIRST_CUSTOMER_TICKS := 3
 const CUSTOMER_INTERVAL_TICKS := 6
 const TRUCK_SPEED := 235.0
-const TRUCK_SPAWN_POINT := Vector2(1060.0, 1445.0)
+const TRUCK_SPAWN_POINT := Vector2(1088.0, 1275.0)
 const FIRST_TRUCK_TICKS := 6
 const TRUCK_INTERVAL_TICKS := 10
 const PLAYER_SERVE_TICKS := 4
@@ -387,31 +388,31 @@ func server_cost() -> int:
 
 
 func pad_conveyor_pos() -> Vector2:
-	return Vector2(400.0, 710.0)
+	return Iso.iso(-4.5, -2.0)
 
 
 func pad_saw_pos() -> Vector2:
-	return Vector2(420.0, 950.0)
+	return Iso.iso(-3.5, 0.0)
 
 
 func pad_feeder_pos() -> Vector2:
-	return Vector2(735.0, 790.0)
+	return Iso.iso(0.0, -3.5)
 
 
 func pad_yard_pos() -> Vector2:
-	return Vector2(900.0, 1090.0)
+	return Iso.iso(5.0, -1.5)
 
 
 func pad_craftbot_pos() -> Vector2:
-	return Vector2(455.0, 1160.0)
+	return Iso.iso(1.0, 3.5)
 
 
 func pad_server_pos() -> Vector2:
-	return Vector2(420.0, 1300.0)
+	return Iso.iso(2.5, 5.0)
 
 
 func pad_loader_pos() -> Vector2:
-	return Vector2(930.0, 1320.0)
+	return Iso.iso(8.2, 1.0)
 
 
 func _first_free_saw() -> int:
@@ -549,13 +550,13 @@ func _build_scene() -> void:
 	guide_progress_label = _guide_label(Vector2(gr.position.x + 122.0, gr.position.y + 66.0), Vector2(574.0, 28.0), 22, Color("#cfe3ff"))
 	guide_root.add_child(guide_progress_label)
 
-	pond_label = _station_label("POND 0/10", Rect2(100.0, 700.0, 220.0, 26.0), Color("#d6f1ff"))
-	sawmill_label = _station_label("INTAKE 0/10  SAWS 1", Rect2(420.0, 994.0, 280.0, 24.0), Color("#ffe6a8"))
-	stack_label = _station_label("STACK 0/6", Rect2(700.0, 720.0, 244.0, 26.0), Color("#ffe6a8"))
-	conveyor_label = _station_label("CONVEYOR 0/4", Rect2(110.0, 755.0, 230.0, 26.0), Color("#d6f1ff"))
+	pond_label = _station_label("POND 0/10", Rect2(100.0, 748.0, 220.0, 26.0), Color("#d6f1ff"))
+	sawmill_label = _station_label("INTAKE 0/10  SAWS 1", Rect2(390.0, 910.0, 300.0, 24.0), Color("#ffe6a8"))
+	stack_label = _station_label("STACK 0/6", Rect2(690.0, 715.0, 244.0, 26.0), Color("#ffe6a8"))
+	conveyor_label = _station_label("CONVEYOR 0/4", Rect2(95.0, 788.0, 230.0, 26.0), Color("#d6f1ff"))
 	conveyor_label.visible = false
-	shop_label = _station_label("SHOP 0/4  PEOPLE 0", Rect2(95.0, 1308.0, 250.0, 26.0), Color("#ffe6a8"))
-	dock_label = _station_label("DOCK 0/4  TRUCKS 0", Rect2(585.0, 1196.0, 310.0, 26.0), Color("#ffe6a8"))
+	shop_label = _station_label("SHOP 0/4  PEOPLE 0", Rect2(85.0, 1305.0, 250.0, 26.0), Color("#ffe6a8"))
+	dock_label = _station_label("DOCK 0/4  TRUCKS 0", Rect2(600.0, 1194.0, 310.0, 26.0), Color("#ffe6a8"))
 
 	conveyor_pad_label = _pad_label()
 	saw_pad_label = _pad_label()
@@ -1224,7 +1225,7 @@ func _update_trucks(delta: float) -> void:
 	for i in range(leavers.size() - 1, -1, -1):
 		var l: Dictionary = leavers[i]
 		var lpos: Vector2 = l["pos"]
-		var exit_pt: Vector2 = l.get("exit", Vector2(1140.0, 1420.0))
+		var exit_pt: Vector2 = l.get("exit", Vector2(1145.0, 1250.0))
 		var lv = l["view"]
 		var lstep := TRUCK_SPEED * 1.15 * delta
 		if lpos.distance_to(exit_pt) <= lstep:
@@ -1256,7 +1257,7 @@ func _serve_truck() -> void:
 	truck_served_count += 1
 	leavers.append({
 		"view": view, "pos": c["pos"], "lane": lane,
-		"exit": Vector2(1140.0, 1412.0 + float(lane % 4) * 22.0),
+		"exit": Vector2(1145.0, 1250.0 + float(lane % 4) * 22.0),
 	})
 	tables -= 1
 	var coins := int(level["table_value"])

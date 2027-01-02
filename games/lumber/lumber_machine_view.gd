@@ -6,15 +6,16 @@ extends Node2D
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
 const Art := preload("res://games/lumber/lumber_art.gd")
+const Iso := preload("res://games/lumber/lumber_iso.gd")
 const WorldView := preload("res://games/lumber/lumber_world_view.gd")
 
 const CONVEYOR_PATH := [
-	Vector2(338.0, 672.0), Vector2(362.0, 742.0), Vector2(396.0, 812.0), Vector2(448.0, 902.0),
+	Vector2(267.3, 768.6), Vector2(337.5, 825.8), Vector2(413.1, 887.4),
 ]
 const FEEDER_POS := Vector2(676.0, 858.0)
-const CRAFTBOT_POS := Vector2(432.0, 1068.0)
-const LOADER_POS := Vector2(902.0, 1256.0)
-const SERVER_POS := Vector2(362.0, 1238.0)
+const CRAFTBOT_POS := Vector2(400.0, 1068.0)
+const LOADER_POS := Vector2(885.0, 1270.0)
+const SERVER_POS := Vector2(368.0, 1240.0)
 
 var conveyor_bought := false
 var conveyor_items: Array = []
