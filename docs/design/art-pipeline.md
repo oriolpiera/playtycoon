@@ -705,3 +705,27 @@ vector pass and keeps facing), `tests/test_supermarket_generator.gd` 728 checks
 OK, and staged visual previews of initial, expanded (market level 2), checkout
 with hired cashier and NPC/bubble states. `SupermarketArt.use_art = false`
 forces the vector pass.
+
+## Lumber Tycoon sprite kit
+
+`games/lumber/lumber_art.gd` is the texture loader/cache (`use_art` flag,
+`texture`, `clear_cache`, `draw_centered`, `draw_bottom_centered`,
+`draw_rotated`) reading `res://games/lumber/assets/<name>.png`. The six
+ComfyUI-generated sprites (seed 42, 512 px, FLUX.2 klein 4B + BiRefNet,
+batch prompts in `tools/art/assets.txt` Lumber section, output in
+`output_godot/lumber/`) are:
+
+| Asset | Image size | Target | Used by |
+|---|---:|---:|---|
+| `lumber_sawmill` | 441x432 | 292 px bottom-center at `SAWMILL_CENTER + (0, 104)` | world sawmill building (saw machines/progress stay vector on top) |
+| `lumber_plank_stack` | 334x472 | dynamic 44 + 24/plank, bottom-center at `STACK_CENTER + (0, 76)` | grown stack tower; vector pallet fallback when empty |
+| `lumber_log` | 358x321 | 38 px floating / 34 px on belt, rotated | river cascade/pond logs and conveyor logs |
+| `lumber_chair` | 334x435 | 46-48 px | chair bench, shop stock, customer demand bubble / carried chair |
+| `lumber_table` | 425x363 | 38-40 px | table bench and dock table stock |
+| `lumber_robot_arm` | 292x432 | 118 px, rotated by swing | feeder/craftbot/loader/server machines |
+
+Every view keeps its vector fallback when `LumberArt.use_art = false` or a
+texture is missing. Verified by `tests/smoke_lumber_game.tscn` (all six sprites
+load, `use_art` disables lookup, missing sprite returns null) and visual QA
+previews `tools/capture_preview.tscn -- --game lumber --date 2027-01-15` plus a
+mid-run automation capture.

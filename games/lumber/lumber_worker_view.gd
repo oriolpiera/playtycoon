@@ -1,10 +1,9 @@
 class_name LumberWorkerView
 extends Node2D
-## Vector-drawn lumber crew characters: variant 0 is the player (orange vest +
-## yellow hard hat), 1 the gatherer (green vest), 2 the sawyer (blue vest),
-## 3 the forklift driver (amber vest), 4 the dispatcher (teal vest).
-## Carried logs or planks are drawn as a tall stack above the head (inspired
-## by one-worker carry-stack factory games).
+## Vector-drawn mill hand for the player (variant 0, orange high-visibility
+## vest + yellow hard hat). Other machine automations are drawn by
+## lumber_machine_view.gd; carried logs or planks are drawn as a tall stack
+## above the head (inspired by one-worker carry-stack factory games).
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
 

@@ -235,3 +235,13 @@ supermarket_customer_c | 512 | a cute chubby supermarket shopper wearing a brigh
 supermarket_customer_a_back | 512 | a cute chubby supermarket shopper seen from behind in three-quarter rear view, wearing a coral orange shirt and dark brown hair, full body, cute chunky cartoon character
 supermarket_customer_b_back | 512 | a cute chubby supermarket shopper seen from behind in three-quarter rear view, wearing a sky blue shirt and chestnut brown hair, full body, cute chunky cartoon character
 supermarket_customer_c_back | 512 | a cute chubby supermarket shopper seen from behind in three-quarter rear view, wearing a bright green shirt and grey hair, full body, cute chunky cartoon character
+
+# Lumber Tycoon asset batch (lumber_art.gd loads these from games/lumber/assets/
+# when present; vector 2.5D pass remains as fallback when use_art is off or a
+# sprite is missing). Generated with seed 42 into output_godot/lumber.
+lumber_sawmill | 512 | a wooden lumber sawmill building with mint green pitched roof, open front with circular saw blades, warm timber walls, cute miniature factory building
+lumber_plank_stack | 512 | a tall neat tower stack of golden wooden planks on a wooden pallet, stacked lumber boards, cute miniature factory prop
+lumber_log | 512 | a single floating brown wooden log with light cut end grain, horizontal, cute miniature prop
+lumber_chair | 512 | a cute chunky wooden dining chair with warm honey wood, three-quarter front view, miniature furniture prop
+lumber_table | 512 | a cute chunky wooden dining table with warm honey wood, three-quarter view, miniature furniture prop
+lumber_robot_arm | 512 | a yellow industrial robotic arm on a round steel base with a gripper claw, cute miniature automation machine prop

@@ -4,7 +4,7 @@ extends RefCounted
 ## No scene-tree access: unit-testable headless.
 ##
 ## Each level is the difficulty row with small per-seed jitter on the goal,
-## saw time and prices. The candidate is accepted only when the greedy
+## crafting times and prices. The candidate is accepted only when the greedy
 ## reference policy (LumberPolicy) wins inside the difficulty's par window
 ## and LumberValidator replays its solution to a win at par_ticks.
 
@@ -44,29 +44,36 @@ static func difficulty_params(difficulty: int) -> Dictionary:
 		"starting_saws": int(cfg["starting_saws"]),
 		"starting_logs": int(cfg["starting_logs"]),
 		"starting_pond_logs": int(cfg["starting_pond_logs"]),
-		"plank_value": int(cfg["plank_value"]),
+		"chair_value": int(cfg["chair_value"]),
+		"table_value": int(cfg["table_value"]),
 		"pond_capacity": int(cfg["pond_capacity"]),
 		"river_ticks": int(cfg["river_ticks"]),
 		"log_capacity": int(cfg["log_capacity"]),
 		"plank_capacity": int(cfg["plank_capacity"]),
-		"dock_capacity": int(cfg["dock_capacity"]),
+		"chair_capacity": int(cfg["chair_capacity"]),
+		"table_capacity": int(cfg["table_capacity"]),
 		"queue_capacity": int(cfg["queue_capacity"]),
 		"carry_capacity": int(cfg["carry_capacity"]),
 		"plank_carry": int(cfg["plank_carry"]),
-		"gatherer_ticks": int(cfg["gatherer_ticks"]),
-		"sawyer_ticks": int(cfg["sawyer_ticks"]),
-		"forklift_ticks": int(cfg["forklift_ticks"]),
-		"dispatcher_ticks": int(cfg["dispatcher_ticks"]),
+		"conveyor_ticks": int(cfg["conveyor_ticks"]),
+		"feeder_ticks": int(cfg["feeder_ticks"]),
+		"craftbot_ticks": int(cfg["craftbot_ticks"]),
+		"loader_ticks": int(cfg["loader_ticks"]),
+		"server_ticks": int(cfg["server_ticks"]),
 		"saw_cost_growth": float(cfg["saw_cost_growth"]),
 		"yard_upgrade_saws": int(cfg["yard_upgrade_saws"]),
 		"yard_upgrade_planks": int(cfg["yard_upgrade_planks"]),
-		"yard_upgrade_dock": int(cfg["yard_upgrade_dock"]),
+		"yard_upgrade_chairs": int(cfg["yard_upgrade_chairs"]),
+		"yard_upgrade_tables": int(cfg["yard_upgrade_tables"]),
 		"yard_upgrade_carry": int(cfg["yard_upgrade_carry"]),
+		"yard_upgrade_plank_carry": int(cfg["yard_upgrade_plank_carry"]),
 		"saw_ticks": int(row["saw_ticks"]),
+		"chair_ticks": int(row["chair_ticks"]),
+		"table_ticks": int(row["table_ticks"]),
 		"max_saws": int(row["max_saws"]),
 		"saw_base_cost": int(row["saw_base_cost"]),
-		"gatherer_cost": int(row["gatherer_cost"]),
-		"dispatcher_cost": int(row["dispatcher_cost"]),
+		"conveyor_cost": int(row["conveyor_cost"]),
+		"loader_cost": int(row["loader_cost"]),
 		"yard_upgrade_costs": upgrade_costs,
 		"goal_coins": int(row["goal_coins"]),
 		"par_min_ticks": int(row["par_min_ticks"]),
@@ -91,10 +98,12 @@ static func generate(seed: int, difficulty: int) -> Dictionary:
 
 static func _build(rng: RandomNumberGenerator, params: Dictionary, seed: int) -> Dictionary:
 	var goal_coins: int = maxi(50, roundi(float(params["goal_coins"]) * rng.randf_range(0.90, 1.10) / 10.0) * 10)
-	var saw_ticks: int = maxi(5, int(params["saw_ticks"]) + rng.randi_range(-2, 2))
+	var saw_ticks: int = maxi(3, int(params["saw_ticks"]) + rng.randi_range(-2, 2))
+	var chair_ticks: int = maxi(2, int(params["chair_ticks"]) + rng.randi_range(-1, 1))
+	var table_ticks: int = maxi(3, int(params["table_ticks"]) + rng.randi_range(-2, 2))
 	var base_cost: int = maxi(1, int(params["saw_base_cost"]) + rng.randi_range(-2, 2))
-	var gatherer_cost_value: int = maxi(5, roundi(float(int(params["gatherer_cost"]) + rng.randi_range(-5, 5)) / 5.0) * 5)
-	var dispatcher_cost_value: int = maxi(5, roundi(float(int(params["dispatcher_cost"]) + rng.randi_range(-5, 5)) / 5.0) * 5)
+	var conveyor_cost_value: int = maxi(5, roundi(float(int(params["conveyor_cost"]) + rng.randi_range(-5, 5)) / 5.0) * 5)
+	var loader_cost_value: int = maxi(5, roundi(float(int(params["loader_cost"]) + rng.randi_range(-5, 5)) / 5.0) * 5)
 
 	var upgrade_costs: Array = (params["yard_upgrade_costs"] as Array).duplicate()
 	var upgrade_saws := int(params["yard_upgrade_saws"])
@@ -113,31 +122,38 @@ static func _build(rng: RandomNumberGenerator, params: Dictionary, seed: int) ->
 		"starting_saws": int(params["starting_saws"]),
 		"starting_logs": int(params["starting_logs"]),
 		"starting_pond_logs": int(params["starting_pond_logs"]),
-		"plank_value": int(params["plank_value"]),
+		"chair_value": int(params["chair_value"]),
+		"table_value": int(params["table_value"]),
 		"pond_capacity": int(params["pond_capacity"]),
 		"river_ticks": int(params["river_ticks"]),
 		"log_capacity": int(params["log_capacity"]),
 		"plank_capacity": int(params["plank_capacity"]),
-		"dock_capacity": int(params["dock_capacity"]),
+		"chair_capacity": int(params["chair_capacity"]),
+		"table_capacity": int(params["table_capacity"]),
 		"queue_capacity": int(params["queue_capacity"]),
 		"carry_capacity": int(params["carry_capacity"]),
 		"plank_carry": int(params["plank_carry"]),
 		"saw_ticks": saw_ticks,
+		"chair_ticks": chair_ticks,
+		"table_ticks": table_ticks,
 		"max_saws": int(params["max_saws"]),
 		"saw_base_cost": base_cost,
 		"saw_cost_growth": float(params["saw_cost_growth"]),
 		"saw_costs": saw_costs,
-		"gatherer_cost": gatherer_cost_value,
-		"gatherer_ticks": int(params["gatherer_ticks"]),
-		"sawyer_ticks": int(params["sawyer_ticks"]),
-		"forklift_ticks": int(params["forklift_ticks"]),
-		"dispatcher_cost": dispatcher_cost_value,
-		"dispatcher_ticks": int(params["dispatcher_ticks"]),
+		"conveyor_cost": conveyor_cost_value,
+		"conveyor_ticks": int(params["conveyor_ticks"]),
+		"feeder_ticks": int(params["feeder_ticks"]),
+		"craftbot_ticks": int(params["craftbot_ticks"]),
+		"loader_cost": loader_cost_value,
+		"loader_ticks": int(params["loader_ticks"]),
+		"server_ticks": int(params["server_ticks"]),
 		"yard_upgrade_costs": upgrade_costs,
 		"yard_upgrade_saws": upgrade_saws,
 		"yard_upgrade_planks": int(params["yard_upgrade_planks"]),
-		"yard_upgrade_dock": int(params["yard_upgrade_dock"]),
+		"yard_upgrade_chairs": int(params["yard_upgrade_chairs"]),
+		"yard_upgrade_tables": int(params["yard_upgrade_tables"]),
 		"yard_upgrade_carry": int(params["yard_upgrade_carry"]),
+		"yard_upgrade_plank_carry": int(params["yard_upgrade_plank_carry"]),
 		"goal_coins": goal_coins,
 		"par_ticks": 0,
 		"solution": [],

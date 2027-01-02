@@ -44,7 +44,7 @@
 - **Deterministic dailies and streaks:** each date maps to a generated level from a fixed seed at the selected difficulty; winning the daily extends that game's streak, and streaks follow each game's scheduled appearances.
 - **Practice any game:** every game has a practice mode with a random seed, saved best time, and its own default difficulty.
 - **Movement-first tycoon loops:** joystick walking, carry bags, timed production stages, customer queues, in-world purchase pads and hireable helpers.
-- **Isometric sprite kits and 2.5D vector fallback:** the ten existing games ship generated sprite sets behind their `*_art.gd` loader with a vector fallback (`use_art = false`); Lumber Tycoon uses the 2.5D vector pass directly.
+- **Isometric sprite kits and 2.5D vector fallback:** every game ships a generated sprite set behind its `*_art.gd` loader with a 2.5D vector fallback (`use_art = false`); Lumber Tycoon ships a ComfyUI kit (sawmill, plank stack, log, chair, table, robot arm) and keeps the full vector pass as fallback.
 - **One-command Android release:** a signed APK is built on GitHub Actions and attached to the GitHub Release.
 
 The shared shell (hub, daily schedule + seeds, per-game save/streak, practice, difficulty menu, overlays, juice, placeholder SFX, Android release tooling) comes from **Play Once a Day**.
@@ -130,7 +130,7 @@ Every game has daily + practice modes, its own 6-level `difficulty.json` economy
 | [Carpentry Tycoon](docs/design/carpentry.md) | logs → sawmill planks → workbenches → delivery counter | separate log / plank / furniture carry buffers; pads `WORKBENCH`, `WORKSHOP`, `LOGGER`, `SAWYER`, `RUNNER`, `CASHIER` |
 | [Laundry Tycoon](docs/design/laundry.md) | dirty bags → washers → dryers → folding table → service counter | washer and dryer are sequential timed stages with swap-on-pickup; 24 base sprites + 6 worker recolours |
 | [Gas Station Tycoon](docs/design/gasstation.md) | road queue → fuel pumps ← tanker fuel → payment at pump or kiosk | tanker refills in batches; 11-asset AI sprite kit; pads `PUMP`, `CANOPY`, `ATTENDANT`, `CASHIER`, `SUPPLIER` |
-| [Lumber Tycoon](docs/design/lumber.md) | river pond logs → sawmill circular saws → yard plank stack → truck dock queue | guided one-at-a-time step card + guided camera framing + target marker; 7 tutorial steps; pads `SAW`, `YARD`, `GATHERER`, `SAWYER`, `FORKLIFT`, `DISPATCHER`; vector 2.5D art |
+| [Lumber Tycoon](docs/design/lumber.md) | river pond logs → sawmill circular saws → yard plank stack → chair/table workshops → people shop counter (chairs) + truck dock (tables) | guided one-at-a-time step card + camera framing + hidden route on automated stages; 9 steps; machine pads `CONVEYOR`, `SAW`, `FEEDER`, `YARD`, `CRAFTBOT`, `SERVER`, `LOADER`; animated waterfall logs; MAX carry indicators |
 
 <details>
 <summary><b>Farm Tycoon — full mechanics</b></summary>
@@ -281,15 +281,16 @@ Economy/level generation comes from `GasstationGenerator` (`data/gasstation/diff
 <details>
 <summary><b>Lumber Tycoon — full mechanics</b></summary>
 
-Drive the sawmill hand with the **virtual joystick** while a guided step card and gold target marker teach the chain one objective at a time:
+Drive the mill hand with the **virtual joystick** while a guided step card and gold target marker teach the chain one objective at a time:
 
-- **Guided focus UX**: the fixed step card shows one objective at a time (`STEP 1/7` … `GOAL`) with live progress text and a progress bar, and advances with a flash + slide animation. The camera frames the player together with the current target (zooming out slightly when the target is far) and returns to the normal 1.5x follow camera once the guided steps are complete. A pulsing gold ring, bouncing arrow and animated dashed route line mark the next station or pad in the world.
-- **River pond**: logs float in the river pond; the current adds one log every 2 ticks up to capacity 10. Step into the pond to pick logs into the carry bag (base cap 4, +1 per yard tier).
-- **Sawmill**: drop carried logs into the intake (capacity 10), then stand at the sawmill to start free circular saws. Each saw runs a timer and deposits one plank into the **yard stack** (base 6, +2 per yard tier). If the stack is full, finished saws hold and a red warning triangle appears until you make room.
-- **Yard stack & truck dock**: pick planks from the tall stack (base cap 2, +1 per yard tier), carry them to the truck dock (capacity 4, +2 per yard tier) and serve the arriving truck queue for 10 coins per plank. Trucks show a plank demand bubble while waiting and drive off loaded after being served.
-- **Purchase pads**: `SAW` adds circular saws, `YARD` expands saw cap / stack / dock / carries and builds an annex bay, and `GATHERER`, `SAWYER`, `FORKLIFT` and `DISPATCHER` automate the pond, saw loading, hauling and truck serving.
+- **Guided focus UX**: the fixed step card shows one objective at a time (`STEP 1/9` … `GOAL`) with live progress text and a progress bar, and advances with a flash + slide animation. The camera frames the player with the current target (zooming out when far); a pulsing gold ring, bouncing arrow and animated dashed route line mark the next station/pad. The dashed route line hides (`· AUTO`) whenever the current stage is already automated by a bought machine. When the player (or conveyor) reaches its carry cap, the count appends `MAX` and turns orange.
+- **River cascade & pond**: logs rush the upper rapids, teeter and drop down the waterfall with splashes and drift toward the pond. Step into the pond to gather logs (base carry cap 4, +1 per yard tier); the river refills the pond up to 10.
+- **Sawmill & stack**: drop logs into the intake (capacity 10) and stand at the sawmill to start circular saws. Each saw deposits a plank into the yard stack (base 6, +2 per tier); a full stack makes finished saws hold with a red warning triangle.
+- **Chair & table workshops**: pick planks from the stack (base carry 4, +1 per tier), bring **1 plank to the CHAIR BENCH** or **2 planks to the TABLE BENCH** to start timed crafting. Chairs fill the shop stock, tables fill the dock stock.
+- **Two distribution channels**: people queue at the **SHOP COUNTER** and buy chairs (12 coins); trucks queue on the road at the **TRUCK DOCK** and buy tables (30 coins).
+- **Machine automations (pads next to their action)**: `CONVEYOR` by the pond (carries up to 4 logs along a visible belt), `SAW` and `FEEDER` by the sawmill (auto-feeder robot arm), `YARD` by the stack bays (expansion), `CRAFTBOT` by the workshop (robot arm loads both benches), `SERVER` by the shop counter and `LOADER` by the truck dock (robot arms serve each channel).
 
-Economy/level generation comes from `LumberGenerator` (`data/lumber/difficulty.json`, 6-level ladder, daily default 4, practice default 3). The scene, world, HUD, guide card/marker, worker and truck views are vector-drawn. See [`docs/design/lumber.md`](docs/design/lumber.md).
+Economy/level generation comes from `LumberGenerator` (`data/lumber/difficulty.json`, 6-level ladder, daily default 4, practice default 3). World, river cascade, machines, customers and trucks are drawn in vector 2.5D with an optional ComfyUI sprite kit behind `lumber_art.gd`. See [`docs/design/lumber.md`](docs/design/lumber.md).
 
 </details>
 
@@ -339,7 +340,7 @@ godot --headless --path . tests/smoke_supermarket_game.tscn # warehouse boxes ->
 godot --headless --path . tests/smoke_carpentry_game.tscn   # logs->planks->furniture crafting chain, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_laundry_game.tscn     # dirty->wash->dry->fold->counter chain, pads, helpers, win/save, practice, menu
 godot --headless --path . tests/smoke_gasstation_game.tscn  # car queue, pump fill/pay, tanker fuel, pads, helpers, win/save, practice, menu
-godot --headless --path . tests/smoke_lumber_game.tscn      # guided step card + camera framing, pond->saw->stack->dock->truck chain, pads, helpers, win/save, practice, menu
+godot --headless --path . tests/smoke_lumber_game.tscn      # guided card + camera framing, log->plank->chair/table->people/truck chain, MAX indicators, machine automations, win/save, practice, menu
 ```
 
 </details>
