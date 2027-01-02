@@ -1,0 +1,119 @@
+{
+  "max_difficulty": 6,
+  "daily_difficulty": 4,
+  "tick_ms": 100,
+  "starting_money": 30,
+  "starting_saws": 1,
+  "starting_logs": 6,
+  "starting_pond_logs": 6,
+  "plank_value": 10,
+  "pond_capacity": 10,
+  "river_ticks": 2,
+  "log_capacity": 10,
+  "plank_capacity": 6,
+  "dock_capacity": 4,
+  "queue_capacity": 4,
+  "carry_capacity": 4,
+  "plank_carry": 2,
+  "gatherer_ticks": 2,
+  "sawyer_ticks": 2,
+  "forklift_ticks": 2,
+  "dispatcher_ticks": 10,
+  "saw_cost_growth": 1.25,
+  "yard_upgrade_saws": 1,
+  "yard_upgrade_planks": 2,
+  "yard_upgrade_dock": 2,
+  "yard_upgrade_carry": 1,
+  "difficulties": [
+    {
+      "level": 1,
+      "saw_ticks": 45,
+      "max_saws": 3,
+      "saw_base_cost": 25,
+      "gatherer_cost": 35,
+      "dispatcher_cost": 50,
+      "yard_upgrade_costs": [
+        40,
+        70
+      ],
+      "goal_coins": 100,
+      "par_min_ticks": 200,
+      "par_max_ticks": 650
+    },
+    {
+      "level": 2,
+      "saw_ticks": 42,
+      "max_saws": 4,
+      "saw_base_cost": 25,
+      "gatherer_cost": 45,
+      "dispatcher_cost": 60,
+      "yard_upgrade_costs": [
+        50,
+        100
+      ],
+      "goal_coins": 400,
+      "par_min_ticks": 400,
+      "par_max_ticks": 1050
+    },
+    {
+      "level": 3,
+      "saw_ticks": 39,
+      "max_saws": 6,
+      "saw_base_cost": 26,
+      "gatherer_cost": 55,
+      "dispatcher_cost": 75,
+      "yard_upgrade_costs": [
+        80,
+        150
+      ],
+      "goal_coins": 800,
+      "par_min_ticks": 550,
+      "par_max_ticks": 1250
+    },
+    {
+      "level": 4,
+      "saw_ticks": 36,
+      "max_saws": 7,
+      "saw_base_cost": 28,
+      "gatherer_cost": 65,
+      "dispatcher_cost": 85,
+      "yard_upgrade_costs": [
+        100,
+        190
+      ],
+      "goal_coins": 1700,
+      "par_min_ticks": 800,
+      "par_max_ticks": 1550
+    },
+    {
+      "level": 5,
+      "saw_ticks": 32,
+      "max_saws": 8,
+      "saw_base_cost": 30,
+      "gatherer_cost": 75,
+      "dispatcher_cost": 100,
+      "yard_upgrade_costs": [
+        130,
+        240
+      ],
+      "goal_coins": 3400,
+      "par_min_ticks": 1050,
+      "par_max_ticks": 1900
+    },
+    {
+      "level": 6,
+      "saw_ticks": 28,
+      "max_saws": 9,
+      "saw_base_cost": 32,
+      "gatherer_cost": 85,
+      "dispatcher_cost": 120,
+      "yard_upgrade_costs": [
+        160,
+        300
+      ],
+      "goal_coins": 6000,
+      "par_min_ticks": 1400,
+      "par_max_ticks": 2400
+    }
+  ]
+}

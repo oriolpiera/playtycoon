@@ -24,6 +24,7 @@ GAMES = (
     "gasstation",
     "hotel",
     "laundry",
+    "lumber",
     "pizzeria",
     "supermarket",
 )
