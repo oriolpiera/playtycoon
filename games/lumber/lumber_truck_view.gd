@@ -81,7 +81,11 @@ func _draw_demand_bubble(bc: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([
 		bc + Vector2(-5.0, 20.0), bc + Vector2(2.0, 29.0), bc + Vector2(7.0, 20.0),
 	]), Color("#fff8ef"))
-	for i in 2:
-		var plank := Rect2(bc.x - 15.0, bc.y - 8.0 + float(i) * 8.0, 30.0, 5.5)
-		Style.gradient_round_rect(self, plank.grow(1.8), 2.0, Color("#6b3d20"), Color("#6b3d20"), 3)
-		Style.gradient_round_rect(self, plank, 2.0, Color("#f6d39d"), Color("#c99255"), 3)
+	# Table icon (trucks now buy tables from the dock).
+	var tabletop := Rect2(bc.x - 16.0, bc.y - 8.0, 32.0, 6.0)
+	Style.gradient_round_rect(self, tabletop.grow(2.0), 2.5, Color("#6b3d20"), Color("#6b3d20"), 3)
+	Style.gradient_round_rect(self, tabletop, 2.5, Color("#f6d39d"), Color("#c99255"), 3)
+	for lx in [-12.0, 7.0]:
+		var leg := Rect2(bc.x + lx, bc.y - 2.0, 5.0, 10.0)
+		Style.gradient_round_rect(self, leg.grow(1.8), 2.0, Color("#6b3d20"), Color("#6b3d20"), 3)
+		Style.gradient_round_rect(self, leg, 2.0, Color("#d9a15f"), Color("#a56e36"), 3)
