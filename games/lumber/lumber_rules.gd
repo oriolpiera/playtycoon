@@ -16,7 +16,7 @@ const GAME_ID := "lumber"
 const ACTIONS := [
 	"gather", "cut", "craft_chair", "craft_table", "serve_shop", "serve_dock",
 	"buy_saw", "upgrade_yard", "buy_conveyor", "buy_feeder", "buy_craftbot",
-	"buy_loader", "buy_server",
+	"buy_loader", "buy_server", "buy_dam",
 ]
 
 
@@ -29,8 +29,10 @@ static func new_state(level: Dictionary) -> Dictionary:
 		"tick": 0,
 		"money": int(level["starting_money"]),
 		"earned": 0,
-		"pond": mini(int(level["starting_pond_logs"]), int(level["pond_capacity"])),
-		"river_timer": int(level["river_ticks"]),
+		"pond": 0,
+		"river_logs": [],
+		"river_timer": 0,
+		"dam_bought": false,
 		"logs": int(level["starting_logs"]),
 		"planks": 0,
 		"chairs": 0,
@@ -91,9 +93,14 @@ static func server_cost(level: Dictionary) -> int:
 	return TycoonMath.round5(float(int(level["loader_cost"])) * 1.2)
 
 
+static func dam_cost(level: Dictionary) -> int:
+	return int(level["dam_cost"])
+
+
 static func clone_state(state: Dictionary) -> Dictionary:
 	var out: Dictionary = state.duplicate()
 	out["saw_timers"] = (state["saw_timers"] as Array).duplicate()
+	out["river_logs"] = (state["river_logs"] as Array).duplicate()
 	return out
 
 
@@ -164,11 +171,17 @@ static func first_free_saw(state: Dictionary) -> int:
 static func apply_action(level: Dictionary, state: Dictionary, action: String, arg: int = 0) -> bool:
 	match action:
 		"gather":
-			if int(state["pond"]) <= 0:
-				return false
 			if int(state["logs"]) >= int(level["log_capacity"]):
 				return false
-			state["pond"] = int(state["pond"]) - 1
+			if bool(state["dam_bought"]):
+				if int(state["pond"]) <= 0:
+					return false
+				state["pond"] = int(state["pond"]) - 1
+			else:
+				var river_logs: Array = state["river_logs"]
+				if river_logs.is_empty():
+					return false
+				river_logs.remove_at(0)
 			state["logs"] = int(state["logs"]) + 1
 			state["logs_gathered"] = int(state["logs_gathered"]) + 1
 			return true
@@ -284,6 +297,21 @@ static func apply_action(level: Dictionary, state: Dictionary, action: String, a
 			state["server_timer"] = int(level["server_ticks"])
 			state["machines_bought"] = int(state["machines_bought"]) + 1
 			return true
+		"buy_dam":
+			if bool(state["dam_bought"]):
+				return false
+			var d_cost := dam_cost(level)
+			if int(state["money"]) < d_cost:
+				return false
+			state["money"] = int(state["money"]) - d_cost
+			state["dam_bought"] = true
+			state["machines_bought"] = int(state["machines_bought"]) + 1
+			var rlogs: Array = state["river_logs"]
+			while not rlogs.is_empty() and int(state["pond"]) < int(level["pond_capacity"]):
+				rlogs.remove_at(0)
+				state["pond"] = int(state["pond"]) + 1
+			rlogs.clear()
+			return true
 	return false
 
 
@@ -298,15 +326,24 @@ static func step(level: Dictionary, state: Dictionary, actions: Array = []) -> v
 		var arg := int(pair[1]) if pair.size() > 1 else 0
 		apply_action(level, state, str(pair[0]), arg)
 
-	# 2. River current floats one log into the pond on its interval.
+	# 2. River current sends one log down the stream on its interval. Without
+	#    a dam the log is catchable for river_window_ticks; with a dam it is
+	#    retained in the pond up to pond_capacity.
+	if not bool(state["dam_bought"]):
+		var river_logs: Array = state["river_logs"]
+		for i in range(river_logs.size() - 1, -1, -1):
+			river_logs[i] = int(river_logs[i]) - 1
+			if int(river_logs[i]) <= 0:
+				river_logs.remove_at(i)
 	if int(state["river_timer"]) > 0:
 		state["river_timer"] = int(state["river_timer"]) - 1
 	if int(state["river_timer"]) == 0:
-		if int(state["pond"]) < int(level["pond_capacity"]):
-			state["pond"] = int(state["pond"]) + 1
-			state["river_timer"] = int(level["river_ticks"])
+		if bool(state["dam_bought"]):
+			if int(state["pond"]) < int(level["pond_capacity"]):
+				state["pond"] = int(state["pond"]) + 1
 		else:
-			state["river_timer"] = 0
+			(state["river_logs"] as Array).append(int(level["river_window_ticks"]))
+		state["river_timer"] = int(level["river_ticks"])
 
 	# 3. Saws finish cutting on their timer and move planks to the yard stack.
 	var saw_timers: Array = state["saw_timers"]

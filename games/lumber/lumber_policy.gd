@@ -42,8 +42,16 @@ static func actions_for_tick(level: Dictionary, state: Dictionary) -> Array:
 			break
 		out.append(["cut", 0])
 
-	# 4. Gather pond logs into the intake while the intake has room.
-	while int(work["logs"]) < int(level["log_capacity"]) and int(work["pond"]) > 0:
+	# 4. Catch floating river logs (or gather from the dam pond) while the
+	#    intake has room.
+	while int(work["logs"]) < int(level["log_capacity"]):
+		var available := false
+		if bool(work["dam_bought"]):
+			available = int(work["pond"]) > 0
+		else:
+			available = not (work["river_logs"] as Array).is_empty()
+		if not available:
+			break
 		if not Rules.apply_action(level, work, "gather"):
 			break
 		out.append(["gather", 0])

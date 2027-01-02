@@ -1,7 +1,7 @@
 extends Node2D
 ## Lumber Tycoon controller: the virtual joystick walks the mill hand through a
-## river-fed furniture chain. Gather logs from the river pond, carry them to the
-## sawmill intake, start circular saws that cut planks into the yard stack,
+## river-fed furniture chain. Catch floating logs from the flowing river, carry
+## them to the sawmill intake, start circular saws that cut planks into the yard stack,
 ## carry planks to the chair and table benches, then serve chairs to people at
 ## the shop counter and tables to the trucks at the dock. Buy saws, expand the
 ## yard and buy machine automations (conveyor, feeder, craftbot, server,
@@ -60,6 +60,7 @@ const PLAYER_SERVE_TICKS := 4
 const CONVEYOR_CARRY_CAP := 4
 const CONVEYOR_TRAVEL_TICKS := 8
 const PICKUP_COOLDOWN_TICKS := 2
+const CATCH_RADIUS := 84.0
 const CAMERA_ZOOM := 1.5
 const CAMERA_ZOOM_MIN := 1.15
 const GUIDE_STEPS := 9
@@ -82,7 +83,9 @@ var active_mouse := false
 var money := 0
 var earned := 0
 var pond := 0
+var river_logs: Array = []
 var river_timer := 0
+var dam_bought := false
 var log_pile := 0
 var plank_stack := 0
 var chairs := 0
@@ -119,6 +122,7 @@ var loader_bought := false
 var server_bought := false
 
 var pad_conveyor := PadZone.new()
+var pad_dam := PadZone.new()
 var pad_saw := PadZone.new()
 var pad_feeder := PadZone.new()
 var pad_yard := PadZone.new()
@@ -193,6 +197,7 @@ var shop_label: Label
 var dock_label: Label
 var carry_label: Label
 var conveyor_pad_label: Label
+var dam_pad_label: Label
 var saw_pad_label: Label
 var feeder_pad_label: Label
 var yard_pad_label: Label
@@ -238,8 +243,10 @@ func _prepare_level() -> void:
 		level = Gen.generate(seed_value, difficulty)
 	money = int(level["starting_money"])
 	earned = 0
-	pond = mini(int(level["starting_pond_logs"]), int(level["pond_capacity"]))
-	river_timer = int(level["river_ticks"])
+	pond = 0
+	river_logs = []
+	river_timer = 0
+	dam_bought = false
 	log_pile = int(level["starting_logs"])
 	plank_stack = 0
 	chairs = 0
@@ -275,6 +282,7 @@ func _prepare_level() -> void:
 	loader_bought = false
 	server_bought = false
 	pad_conveyor.reset()
+	pad_dam.reset()
 	pad_saw.reset()
 	pad_feeder.reset()
 	pad_yard.reset()
@@ -387,8 +395,16 @@ func server_cost() -> int:
 	return Rules.server_cost(level)
 
 
+func dam_cost() -> int:
+	return Rules.dam_cost(level)
+
+
 func pad_conveyor_pos() -> Vector2:
-	return Iso.iso(-6.5, -3.5)
+	return Iso.iso(-6.5, 0.5)
+
+
+func pad_dam_pos() -> Vector2:
+	return Iso.iso(-9.0, -6.0)
 
 
 func pad_saw_pos() -> Vector2:
@@ -460,7 +476,6 @@ func _build_scene() -> void:
 
 	river_flow = RiverFlow.new()
 	river_flow.z_index = 2
-	river_flow.log_splashed.connect(_on_river_splash)
 	world_viewport.add_child(river_flow)
 
 	machine_view = MachineView.new()
@@ -550,7 +565,7 @@ func _build_scene() -> void:
 	guide_progress_label = _guide_label(Vector2(gr.position.x + 122.0, gr.position.y + 66.0), Vector2(574.0, 28.0), 22, Color("#cfe3ff"))
 	guide_root.add_child(guide_progress_label)
 
-	pond_label = _station_label("POND 0/10", Rect2(85.0, 712.0, 200.0, 26.0), Color("#d6f1ff"))
+	pond_label = _station_label("RIVER LOGS 0", Rect2(480.0, 580.0, 200.0, 26.0), Color("#d6f1ff"))
 	sawmill_label = _station_label("INTAKE 0/10  SAWS 1", Rect2(395.0, 942.0, 300.0, 24.0), Color("#ffe6a8"))
 	stack_label = _station_label("STACK 0/6", Rect2(706.0, 690.0, 244.0, 26.0), Color("#ffe6a8"))
 	conveyor_label = _station_label("CONVEYOR 0/4", Rect2(125.0, 760.0, 230.0, 26.0), Color("#d6f1ff"))
@@ -559,6 +574,7 @@ func _build_scene() -> void:
 	dock_label = _station_label("DOCK 0/4  TRUCKS 0", Rect2(600.0, 1198.0, 310.0, 26.0), Color("#ffe6a8"))
 
 	conveyor_pad_label = _pad_label()
+	dam_pad_label = _pad_label()
 	saw_pad_label = _pad_label()
 	feeder_pad_label = _pad_label()
 	yard_pad_label = _pad_label()
@@ -668,6 +684,9 @@ func _process(delta: float) -> void:
 		tick_accum_ms -= tick_ms
 		_world_tick()
 		guard += 1
+	if river_flow != null:
+		var frac := clampf(tick_accum_ms / maxf(1.0, tick_ms), 0.0, 1.0)
+		river_flow.set_flow(_river_log_progresses(frac), dam_bought, pond, pond_capacity())
 
 
 func _update_camera(delta: float) -> void:
@@ -806,15 +825,8 @@ func _move_to(pos: Vector2) -> void:
 func _interact() -> void:
 	if finished:
 		return
-	# 1. River pond: pick up one floating log while the carry bag has room.
-	if player_pos.distance_to(WorldView.POND_CENTER) <= POND_RADIUS \
-			and pond > 0 and carry_logs < carry_cap() and pickup_cd == 0:
-		pond -= 1
-		carry_logs += 1
-		logs_gathered += 1
-		pickup_cd = PICKUP_COOLDOWN_TICKS
-		AudioManager.play("pop", 1.12, -6.0)
-		_float_text("+1 LOG", WorldView.POND_CENTER + Vector2(0.0, -90.0), Color("#d6f1ff"))
+	# 1. Catch a floating river log (or pick one from the dam pond).
+	_try_catch_river_log()
 	# 2. Sawmill: drop carried logs into the intake.
 	if player_pos.distance_to(WorldView.SAWMILL_CENTER) <= SAWMILL_RADIUS and carry_logs > 0:
 		var log_space := log_capacity() - log_pile
@@ -853,6 +865,8 @@ func _interact() -> void:
 	# 6. Purchase pads: edge-triggered while standing on a pad.
 	if pad_conveyor.entered(player_pos, pad_conveyor_pos(), PAD_RADIUS) and not conveyor_bought:
 		_try_buy_machine("conveyor")
+	if pad_dam.entered(player_pos, pad_dam_pos(), PAD_RADIUS) and not dam_bought:
+		_try_buy_machine("dam")
 	if pad_saw.entered(player_pos, pad_saw_pos(), PAD_RADIUS) and next_saw_cost() >= 0:
 		_try_buy_saw()
 	if pad_feeder.entered(player_pos, pad_feeder_pos(), PAD_RADIUS) and not feeder_bought:
@@ -870,10 +884,51 @@ func _interact() -> void:
 	_check_end()
 
 
-func _on_river_splash(_pos: Vector2) -> void:
-	if finished:
+func _river_log_progresses(tick_frac: float = 0.0) -> Array:
+	var out: Array = []
+	if dam_bought:
+		return out
+	var window := maxf(1.0, float(int(level["river_window_ticks"])))
+	for t in river_logs:
+		var remaining := maxf(0.0, float(int(t)) - tick_frac)
+		out.append(clampf(1.0 - remaining / window, 0.0, 1.0))
+	return out
+
+
+func _try_catch_river_log() -> void:
+	if finished or carry_logs >= carry_cap() or pickup_cd != 0:
 		return
-	AudioManager.play("sand", 0.8 + randf() * 0.35, -15.0)
+	if dam_bought:
+		if pond > 0 and player_pos.distance_to(WorldView.POND_CENTER) <= POND_RADIUS:
+			pond -= 1
+			carry_logs += 1
+			logs_gathered += 1
+			pickup_cd = PICKUP_COOLDOWN_TICKS
+			AudioManager.play("pop", 1.12, -6.0)
+			_float_text("+1 LOG", WorldView.POND_CENTER + Vector2(0.0, -90.0), Color("#d6f1ff"))
+		return
+	if river_logs.is_empty():
+		return
+	var window := maxf(1.0, float(int(level["river_window_ticks"])))
+	var best_idx := -1
+	var best_dist := CATCH_RADIUS
+	var best_pos := Vector2.ZERO
+	for i in river_logs.size():
+		var prog := 1.0 - clampf(float(int(river_logs[i])) / window, 0.0, 1.0)
+		var log_pos := WorldView.river_log_point(prog)
+		var dist := player_pos.distance_to(log_pos)
+		if dist <= best_dist:
+			best_dist = dist
+			best_idx = i
+			best_pos = log_pos
+	if best_idx >= 0:
+		river_logs.remove_at(best_idx)
+		carry_logs += 1
+		logs_gathered += 1
+		pickup_cd = PICKUP_COOLDOWN_TICKS
+		AudioManager.play("pop", 1.12, -6.0)
+		Juice.dust(fx_layer, best_pos, Color("#d6f1ff"))
+		_float_text("+1 LOG", best_pos + Vector2(0.0, -70.0), Color("#d6f1ff"))
 
 
 func _check_end() -> void:
@@ -935,6 +990,8 @@ func _machine_info(kind: String) -> Dictionary:
 			return {"title": "SERVER", "cost": server_cost(), "pos": pad_server_pos()}
 		"loader":
 			return {"title": "LOADER", "cost": loader_cost(), "pos": pad_loader_pos()}
+		"dam":
+			return {"title": "DAM", "cost": dam_cost(), "pos": pad_dam_pos()}
 	return {"title": "", "cost": 0, "pos": Vector2.ZERO}
 
 
@@ -950,6 +1007,8 @@ func _machine_bought(kind: String) -> bool:
 			return server_bought
 		"loader":
 			return loader_bought
+		"dam":
+			return dam_bought
 	return false
 
 
@@ -979,6 +1038,13 @@ func _try_buy_machine(kind: String) -> void:
 			loader_bought = true
 		"server":
 			server_bought = true
+		"dam":
+			dam_bought = true
+			for _i in river_logs.size():
+				if pond < pond_capacity():
+					pond += 1
+			river_logs = []
+			river_timer = int(level["river_ticks"])
 	AudioManager.play("unlock", 1.05, -4.0)
 	Juice.dust(fx_layer, pos, Color("#fff1b8"))
 	_float_text(str(info["title"]) + " ONLINE", pos + Vector2(0.0, -84.0), Color("#9ff0b0"))
@@ -992,15 +1058,23 @@ func _world_tick() -> void:
 	if pickup_cd > 0:
 		pickup_cd -= 1
 
-	# 1. River current floats one log into the pond on its interval.
+	# 1. River stream: logs float down and stay catchable for a window; the
+	#    dam upgrade retains them in the pond instead.
+	if not dam_bought:
+		for i in range(river_logs.size() - 1, -1, -1):
+			river_logs[i] = int(river_logs[i]) - 1
+			if int(river_logs[i]) <= 0:
+				river_logs.remove_at(i)
 	if river_timer > 0:
 		river_timer -= 1
-	if river_timer == 0:
-		if pond < pond_capacity():
-			pond += 1
-			river_timer = int(level["river_ticks"])
+	if river_timer <= 0:
+		if dam_bought:
+			if pond < pond_capacity():
+				pond += 1
 		else:
-			river_timer = 0
+			river_logs.append(int(level["river_window_ticks"]))
+		river_timer = int(level["river_ticks"])
+	_try_catch_river_log()
 
 	# 2. Saws finish cutting on their timer; ready saws deposit into the stack.
 	for i in saws:
@@ -1035,16 +1109,24 @@ func _world_tick() -> void:
 		tables_made += 1
 		AudioManager.play("pop", 1.12, -10.0)
 
-	# 4. Conveyor belt: gathers pond logs up to its carry cap and rides them
-	#    along the belt to the sawmill intake.
+	# 4. Conveyor belt: scoops river logs (or dam pond logs) up to its carry
+	#    cap and rides them along the belt to the sawmill intake.
 	if conveyor_bought:
 		if conveyor_cd > 0:
 			conveyor_cd -= 1
-		if conveyor_cd == 0 and pond > 0 and conveyor_items.size() < CONVEYOR_CARRY_CAP:
-			pond -= 1
-			logs_gathered += 1
-			conveyor_items.append(0.0)
-			conveyor_cd = int(level["conveyor_ticks"])
+		if conveyor_cd == 0 and conveyor_items.size() < CONVEYOR_CARRY_CAP:
+			var scooped := false
+			if dam_bought:
+				if pond > 0:
+					pond -= 1
+					scooped = true
+			elif not river_logs.is_empty():
+				river_logs.remove_at(0)
+				scooped = true
+			if scooped:
+				logs_gathered += 1
+				conveyor_items.append(0.0)
+				conveyor_cd = int(level["conveyor_ticks"])
 		var ci := 0
 		while ci < conveyor_items.size():
 			conveyor_items[ci] = minf(1.0, float(conveyor_items[ci]) + 1.0 / float(CONVEYOR_TRAVEL_TICKS))
@@ -1434,8 +1516,12 @@ func _recommended_target() -> Vector2:
 		return WorldView.STACK_CENTER
 	if log_pile > 0 and not feeder_bought:
 		return WorldView.SAWMILL_CENTER
-	if pond > 0 and carry_logs == 0 and log_pile < log_capacity() and not conveyor_bought:
-		return WorldView.POND_CENTER
+	if not conveyor_bought and carry_logs == 0 and log_pile < log_capacity():
+		if dam_bought:
+			if pond > 0:
+				return WorldView.POND_CENTER
+		else:
+			return WorldView.RIVER_CENTER
 	if not craftbot_bought and plank_stack >= 1 and chair_timer == 0:
 		return WorldView.CHAIR_BENCH_POS
 	if not craftbot_bought and plank_stack >= 2 and table_timer == 0:
@@ -1444,7 +1530,7 @@ func _recommended_target() -> Vector2:
 
 
 func _target_automated(target: Vector2) -> bool:
-	if target == WorldView.POND_CENTER:
+	if target == WorldView.POND_CENTER or target == WorldView.RIVER_CENTER:
 		return conveyor_bought
 	if target == WorldView.SAWMILL_CENTER:
 		return feeder_bought
@@ -1541,12 +1627,19 @@ func _guide_info() -> Dictionary:
 	match guide_index:
 		0:
 			var done := logs_gathered >= 1
+			var target0 := WorldView.RIVER_CENTER
+			if dam_bought:
+				target0 = WorldView.POND_CENTER
+			elif not river_logs.is_empty():
+				var window := maxf(1.0, float(int(level["river_window_ticks"])))
+				var prog := 1.0 - clampf(float(int(river_logs[0])) / window, 0.0, 1.0)
+				target0 = WorldView.river_log_point(prog)
 			return {
 				"step": "STEP 1/%d" % GUIDE_STEPS,
-				"title": "Gather logs from the river POND",
-				"progress": "Logs gathered %d/1" % (1 if done else 0),
+				"title": "Catch logs from the flowing RIVER",
+				"progress": "Logs caught %d/1" % (1 if done else 0),
 				"fraction": 1.0 if done else 0.0,
-				"target": WorldView.POND_CENTER,
+				"target": target0,
 				"automated": _guide_automated(0),
 			}
 		1:
@@ -1620,7 +1713,7 @@ func _guide_info() -> Dictionary:
 			if money >= cost8:
 				return {
 					"step": "STEP 9/%d" % GUIDE_STEPS,
-					"title": "Buy a CONVEYOR at the river POND pad",
+					"title": "Buy a CONVEYOR at the river bank pad",
 					"progress": "You have %d coins - buy it for %d" % [money, cost8],
 					"fraction": 1.0,
 					"target": pad_conveyor_pos(),
@@ -1709,7 +1802,10 @@ func _sync_labels() -> void:
 	carry_hud_label.add_theme_color_override("font_color", Color("#ff9f43") if carry_full else Color("#ffffff"))
 	yard_label.text = "LV %d/%d" % [yard_level, yard_upgrade_count()]
 	progress_label.text = "Earned %d / %d" % [earned, int(level["goal_coins"])]
-	pond_label.text = "POND %d/%d" % [pond, pond_capacity()]
+	if dam_bought:
+		pond_label.text = "POND %d/%d" % [pond, pond_capacity()]
+	else:
+		pond_label.text = "RIVER LOGS %d" % river_logs.size()
 	sawmill_label.text = "INTAKE %d/%d  SAWS %d" % [log_pile, log_capacity(), saws]
 	stack_label.text = "STACK %d/%d" % [plank_stack, plank_capacity()]
 	conveyor_label.visible = conveyor_bought
@@ -1722,11 +1818,12 @@ func _sync_labels() -> void:
 	world_view.set_yard(yard_level, yard_upgrade_count())
 	world_view.set_saws(saws, max_saws_cap(), saw_timers)
 	world_view.set_pond(pond, pond_capacity())
+	world_view.set_dam(dam_bought)
 	world_view.set_sawmill(log_pile, log_capacity())
 	world_view.set_stack(plank_stack, plank_capacity())
 	world_view.set_shop(chairs, chair_capacity(), chair_timer)
 	world_view.set_dock(tables, table_capacity(), table_timer)
-	river_flow.set_pond(pond, pond_capacity())
+	river_flow.set_flow(_river_log_progresses(), dam_bought, pond, pond_capacity())
 	machine_view.configure(
 		conveyor_bought, conveyor_items,
 		feeder_bought, feeder_cd, int(level["feeder_ticks"]),
@@ -1758,6 +1855,7 @@ func _sync_labels() -> void:
 func _sync_pads() -> void:
 	var pads: Array = []
 	_sync_pad(conveyor_pad_label, pad_conveyor_pos(), not conveyor_bought, "CONVEYOR", conveyor_cost(), money >= conveyor_cost(), pads)
+	_sync_pad(dam_pad_label, pad_dam_pos(), not dam_bought, "DAM", dam_cost(), money >= dam_cost(), pads)
 	var saw_cost := next_saw_cost()
 	_sync_pad(saw_pad_label, pad_saw_pos(), saw_cost >= 0, "SAW", maxi(0, saw_cost), money >= saw_cost and saw_cost >= 0, pads)
 	_sync_pad(feeder_pad_label, pad_feeder_pos(), not feeder_bought, "FEEDER", feeder_cost(), money >= feeder_cost(), pads)

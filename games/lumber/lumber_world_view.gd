@@ -13,14 +13,13 @@ const Iso := preload("res://games/lumber/lumber_iso.gd")
 const PLAY_RECT := Rect2(64.0, 388.0, 952.0, 1180.0)
 const POND_CENTER := Vector2(252.0, 624.0)
 const POND_RADIUS := 112.0
-const WATERFALL_LIP := Vector2(256.8, 554.4)
-const WATERFALL_LANDING := Vector2(270.0, 618.0)
 const RIVER_BAND := [
-	Vector2(453.6, 422.4), Vector2(520.8, 456.0), Vector2(290.4, 571.2), Vector2(223.2, 537.6),
+	Vector2(520.8, 456.0), Vector2(588.0, 489.6), Vector2(55.2, 756.0), Vector2(-12.0, 722.4),
 ]
-const WATERFALL_CHUTE := [
-	Vector2(223.2, 537.6), Vector2(290.4, 571.2), Vector2(300.0, 642.0), Vector2(236.0, 608.0),
-]
+const RIVER_LOG_START := Vector2(530.4, 484.8)
+const RIVER_LOG_END := Vector2(21.6, 739.2)
+const RIVER_CENTER := Vector2(276.0, 612.0)
+const DAM_WALL_RECT := Rect2(-10.8, -0.75, 1.6, 0.55)
 const BOARD_CORNERS := [
 	Vector2(540.0, 240.0), Vector2(1980.0, 960.0), Vector2(540.0, 1680.0), Vector2(-900.0, 960.0),
 ]
@@ -33,7 +32,7 @@ const ROAD_POLYGON := [
 const ROAD_CENTER_A := Vector2(1068.0, 1272.0)
 const ROAD_CENTER_B := Vector2(693.6, 1459.2)
 const SAWMILL_CENTER := Vector2(564.0, 804.0)
-const SAWMILL_DROP_POINT := Vector2(444.0, 888.0)
+const SAWMILL_DROP_POINT := Vector2(396.0, 816.0)
 const SAWMILL_WORKER_POS := Vector2(650.0, 872.0)
 const SAWMILL_RADIUS := 112.0
 const STACK_CENTER := Vector2(828.0, 936.0)
@@ -91,6 +90,7 @@ var chair_timer := 0
 var table_timer := 0
 var chair_ticks := 8
 var table_ticks := 16
+var dam_bought := false
 var pads: Array = []
 var _pads_sig := ""
 
@@ -191,6 +191,13 @@ func set_shop(p_chairs: int, p_chair_capacity: int, p_chair_timer: int) -> void:
 	queue_redraw()
 
 
+func set_dam(value: bool) -> void:
+	if dam_bought == value:
+		return
+	dam_bought = value
+	queue_redraw()
+
+
 func set_dock(p_tables: int, p_table_capacity: int, p_table_timer: int) -> void:
 	var s := maxi(0, p_tables)
 	var c := maxi(1, p_table_capacity)
@@ -233,6 +240,10 @@ func saw_slot_center(i: int) -> Vector2:
 	var col := i % 3
 	var row := i / 3
 	return SAWMILL_CENTER + Vector2(float(col - 1) * 82.0, -40.0 + float(row) * 50.0)
+
+
+static func river_log_point(progress: float) -> Vector2:
+	return RIVER_LOG_START.lerp(RIVER_LOG_END, clampf(progress, 0.0, 1.0))
 
 
 func overflow_warning() -> bool:
@@ -330,23 +341,34 @@ func _draw_river_backdrop() -> void:
 	var river := PackedVector2Array(RIVER_BAND)
 	Style.gradient_polygon(self, river, Color("#56c8f7"), Color("#1f78c8"))
 	draw_polyline(PackedVector2Array([river[0], river[1], river[2], river[3], river[0]]), Color("#0d3c6e"), 5.0, true)
-	for k in range(1, 3):
-		var t := float(k) / 3.0
-		draw_line(river[0].lerp(river[1], t), river[3].lerp(river[2], t), Color(1, 1, 1, 0.16), 5.0, true)
-	var chute := PackedVector2Array(WATERFALL_CHUTE)
-	Style.gradient_polygon(self, chute, Color("#a4e8ff"), Color("#2b93dc"))
-	draw_polyline(PackedVector2Array([chute[0], chute[1], chute[2], chute[3], chute[0]]), Color("#0d3c6e"), 4.0, true)
-	Style.fill_ellipse(self, POND_CENTER + Vector2(0.0, 8.0), Vector2(196.0, 98.0), Color(0.05, 0.16, 0.26, 0.24), 32)
-	Style.fill_ellipse(self, POND_CENTER, Vector2(190.0, 92.0), Color("#62d3ff"), 36)
-	Style.fill_ellipse(self, POND_CENTER + Vector2(0.0, 8.0), Vector2(174.0, 78.0), Color("#2c93dc"), 32)
-	Style.outline_round_rect(self, Rect2(POND_CENTER.x - 190.0, POND_CENTER.y - 92.0, 380.0, 184.0), 86.0, Color("#0d3c6e"), 4.5, 12)
-	for rock in [Vector2(478.0, 438.0), Vector2(336.0, 598.0), Vector2(204.0, 592.0), Vector2(458.0, 474.0)]:
-		Style.fill_ellipse(self, rock + Vector2(0.0, 6.0), Vector2(26.0, 9.0), Color(0.1, 0.1, 0.12, 0.22), 16)
-		Style.gradient_circle(self, rock, 18.0, Color("#c9c6be"), Color("#8a8882"))
-		Style.fill_ellipse(self, rock + Vector2(-4.0, -6.0), Vector2(8.0, 4.0), Color(1, 1, 1, 0.35))
-	var bank := Rect2(POND_CENTER.x - 26.0, POND_CENTER.y + 84.0, 52.0, 13.0)
-	Style.gradient_round_rect(self, bank.grow(3.0), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
-	Style.gradient_round_rect(self, bank, 6.0, Color("#d9a468"), Color("#a36b38"), 4)
+	for k in range(1, 4):
+		var t := float(k) / 4.0
+		draw_line(river[0].lerp(river[1], t), river[3].lerp(river[2], t), Color(1, 1, 1, 0.15), 4.0, true)
+	# River bank rocks along the diagonal channel.
+	for rock in [Vector2(566.0, 492.0), Vector2(430.0, 592.0), Vector2(328.0, 628.0), Vector2(474.0, 474.0)]:
+		Style.fill_ellipse(self, rock + Vector2(0.0, 6.0), Vector2(24.0, 8.0), Color(0.1, 0.1, 0.12, 0.22), 16)
+		Style.gradient_circle(self, rock, 16.0, Color("#c9c6be"), Color("#8a8882"))
+		Style.fill_ellipse(self, rock + Vector2(-4.0, -5.0), Vector2(7.0, 4.0), Color(1, 1, 1, 0.35))
+	# The dam upgrade turns the lower river into a pond and blocks the flow.
+	var dam_spill := Rect2(POND_CENTER.x - 190.0, POND_CENTER.y - 92.0, 380.0, 184.0)
+	if dam_bought:
+		Style.fill_ellipse(self, POND_CENTER + Vector2(0.0, 8.0), Vector2(196.0, 98.0), Color(0.05, 0.16, 0.26, 0.24), 32)
+		Style.fill_ellipse(self, POND_CENTER, Vector2(190.0, 92.0), Color("#62d3ff"), 36)
+		Style.fill_ellipse(self, POND_CENTER + Vector2(0.0, 8.0), Vector2(174.0, 78.0), Color("#2c93dc"), 32)
+		Style.outline_round_rect(self, dam_spill, 86.0, Color("#0d3c6e"), 4.5, 12)
+		var bank := Rect2(POND_CENTER.x - 26.0, POND_CENTER.y + 84.0, 52.0, 13.0)
+		Style.gradient_round_rect(self, bank.grow(3.0), 6.0, Style.OUTLINE_DEEP, Style.OUTLINE_DEEP, 4)
+		Style.gradient_round_rect(self, bank, 6.0, Color("#d9a468"), Color("#a36b38"), 4)
+		# Wooden dam wall across the river channel downstream of the pond.
+		var dam_art := Art.texture("lumber_dam")
+		if dam_art != null:
+			Art.draw_bottom_centered(self, dam_art, Vector2(88.0, 742.0), 96.0)
+		else:
+			var wall_top := Iso.rect_polygon(DAM_WALL_RECT.position.x, DAM_WALL_RECT.position.y, DAM_WALL_RECT.end.x, DAM_WALL_RECT.end.y)
+			_draw_iso_prism(wall_top, 16.0, Color("#c08a52"), Color("#9c6a38"), Color("#7f5329"), Color("#664221"), 4.0)
+			for i in 3:
+				var post := wall_top[0].lerp(wall_top[1], float(i) / 2.0) + Vector2(0.0, -18.0)
+				Style.gradient_round_rect(self, Rect2(post.x - 5.0, post.y, 10.0, 28.0), 4.0, Color("#6f4a24"), Color("#4d3116"), 4)
 
 
 # --- yard expansion bays ---------------------------------------------------

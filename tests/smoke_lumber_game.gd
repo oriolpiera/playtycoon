@@ -10,7 +10,11 @@ const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_lumber_progress.json"
 const TEST_DATE := "2001-01-01"
 const LUMBER_SCENE := "res://games/lumber/lumber_game.tscn"
-const EXPECTED_ART := ["lumber_sawmill", "lumber_plank_stack", "lumber_log", "lumber_chair", "lumber_table", "lumber_robot_arm"]
+const EXPECTED_ART := [
+	"lumber_sawmill", "lumber_plank_stack", "lumber_log", "lumber_chair", "lumber_table",
+	"lumber_robot_arm", "lumber_worker_front", "lumber_worker_back",
+	"lumber_customer_a", "lumber_customer_b", "lumber_truck",
+]
 
 var _failures := 0
 
@@ -25,6 +29,7 @@ func _ready() -> void:
 	await _test_full_guided_chain()
 	await _test_guide_waits_for_affordable_conveyor()
 	await _test_carry_max_indicators()
+	await _test_dam_and_fishing()
 	await _test_pads_and_capacities()
 	await _test_machines_and_automated_guides()
 	await _test_stuck_overlay()
@@ -49,15 +54,15 @@ func _tiny_level(over: Dictionary = {}) -> Dictionary:
 	var lvl := {
 		"version": 1, "game": "lumber", "seed": 1, "difficulty": 1, "tick_ms": 100,
 		"starting_money": 30, "starting_saws": 1, "starting_logs": 2,
-		"starting_pond_logs": 2, "chair_value": 12, "table_value": 30,
-		"pond_capacity": 6, "river_ticks": 2, "log_capacity": 6,
+		"chair_value": 12, "table_value": 30,
+		"pond_capacity": 6, "river_ticks": 2, "river_window_ticks": 16, "log_capacity": 6,
 		"plank_capacity": 4, "chair_capacity": 2, "table_capacity": 2,
 		"queue_capacity": 2, "carry_capacity": 2, "plank_carry": 4,
 		"saw_ticks": 2, "chair_ticks": 2, "table_ticks": 2, "max_saws": 2,
 		"saw_base_cost": 25, "saw_cost_growth": 1.25, "saw_costs": [25, 32, 40, 49],
 		"conveyor_cost": 30, "conveyor_ticks": 2, "feeder_ticks": 2,
-		"craftbot_ticks": 2, "loader_cost": 40, "loader_ticks": 2,
-		"server_ticks": 2,
+		"craftbot_ticks": 2, "loader_cost": 40, "dam_cost": 40,
+		"loader_ticks": 2, "server_ticks": 2,
 		"yard_upgrade_costs": [20, 30], "yard_upgrade_saws": 1,
 		"yard_upgrade_planks": 1, "yard_upgrade_chairs": 1,
 		"yard_upgrade_tables": 1, "yard_upgrade_carry": 1,
@@ -122,23 +127,32 @@ func _wait_for(g: Node, predicate: Callable, max_ticks: int = 160) -> bool:
 	return bool(predicate.call())
 
 
-func _craft_chair_cycle(g: Node) -> void:
-	# Assumes the player is near the mill; gathers, saws, picks and crafts a chair.
-	g.pickup_cd = 0
-	g._move_to(WorldView.POND_CENTER)
-	g._interact()
-	g._move_to(WorldView.SAWMILL_CENTER)
-	g._interact()
-	g._move_to(WorldView.SAWMILL_CENTER)
-	var before_planks: int = g.plank_stack
-	_wait_for(g, func() -> bool: return g.plank_stack > before_planks, 100)
-	g._move_to(Vector2(540.0, 1110.0))
-	g.pickup_cd = 0
-	g._move_to(WorldView.STACK_CENTER)
-	g._interact()
-	if g.carry_planks < 1:
-		g.pickup_cd = 0
+func _gather_log(g: Node) -> bool:
+	if g.carry_logs > 0:
+		return true
+	g._move_to(WorldView.RIVER_CENTER)
+	var n := 0
+	while g.carry_logs <= 0 and n < 160:
+		_advance(g, 1)
 		g._interact()
+		n += 1
+	return g.carry_logs > 0
+
+
+func _craft_chair_cycle(g: Node) -> void:
+	# Assumes the player is near the mill; catches a river log, saws a plank,
+	# picks it and crafts a chair.
+	if g.carry_logs <= 0:
+		_gather_log(g)
+	g._move_to(WorldView.SAWMILL_CENTER)
+	g._interact()
+	_start_saw_until_planks(g, 1)
+	while g.carry_planks < 1:
+		g.pickup_cd = 0
+		g._move_to(WorldView.STACK_CENTER)
+		g._interact()
+		if g.carry_planks < 1:
+			_advance(g, 1)
 	g._move_to(WorldView.CHAIR_BENCH_POS)
 	g._interact()
 	_wait_for(g, func() -> bool: return g.chairs >= 1, 80)
@@ -158,10 +172,15 @@ func _craft_table_cycle(g: Node) -> void:
 
 
 func _start_saw_until_planks(g: Node, count: int) -> void:
-	g._move_to(WorldView.SAWMILL_CENTER)
-	g._interact()
 	var n := 0
-	while g.plank_stack < count and n < 100:
+	while g.plank_stack < count and n < 240:
+		if g.log_pile <= 0:
+			if g.carry_logs <= 0:
+				_gather_log(g)
+			g._move_to(WorldView.SAWMILL_CENTER)
+			g._interact()
+		else:
+			g._move_to(WorldView.SAWMILL_CENTER)
 		_advance(g, 1)
 		n += 1
 
@@ -197,7 +216,7 @@ func _test_daily_load_and_guide() -> void:
 	check(g.money == 30 and g.earned == 0, "initial coins and earned")
 	check(g.saws == int(g.level["starting_saws"]), "starting saws")
 	check(g.saw_timers == [0], "saw timers initialised")
-	check(g.pond == int(g.level["starting_pond_logs"]), "pond starts stocked")
+	check(g.pond == 0 and g.river_logs == [] and not g.dam_bought, "river flows, no pond or dam yet")
 	check(g.log_pile == int(g.level["starting_logs"]), "intake starts stocked")
 	check(g.plank_stack == 0 and g.chairs == 0 and g.tables == 0, "empty stack and shops")
 	check(g.carry_logs == 0 and g.carry_planks == 0, "empty carry")
@@ -218,14 +237,7 @@ func _test_daily_load_and_guide() -> void:
 	check(g.world_camera.position_smoothing_enabled, "camera follow is smoothed")
 	check(g.river_flow != null and g.river_flow.get_parent() == g.world_viewport, "animated river flow layer is in the playfield")
 	check(g.machine_view != null and g.machine_view.get_parent() == g.world_viewport, "machine layer is in the playfield")
-	for _i in 45:
-		g.river_flow._process(0.1)
-	check(g.river_flow._logs.size() > 0, "river cascade spawns fast-moving logs")
-	var has_turbulence := false
-	for lg in g.river_flow._logs:
-		if str(lg["phase"]) in ["teeter", "fall", "drift"]:
-			has_turbulence = true
-	check(has_turbulence, "river logs teeter, fall and drift with the current")
+	check(g.river_flow != null and g.river_flow.log_progresses == [], "river flow starts without catchable logs")
 	check(g.world_view.reserved_yard_bay_count() == 2, "both yard bays reserved at start")
 	check(g.hud_view != null and g.hud_view.get_parent() == g.ui_layer, "HUD pills live on the fixed UI layer")
 	check(g.coins_label.get_parent() == g.ui_layer and g.carry_hud_label.get_parent() == g.ui_layer, "HUD labels stay fixed")
@@ -234,21 +246,22 @@ func _test_daily_load_and_guide() -> void:
 	check(g.guide_marker.get_parent() == g.world_viewport, "guide marker renders in the world viewport")
 	check(g.guide_view != null and g.guide_view.get_parent() == g.guide_root, "guide card is in the fixed UI layer")
 	check(g.guide_step_label.text == "STEP 1/9", "guide starts at step 1 of 9")
-	check(g.guide_title_label.text.contains("POND"), "first objective is the river pond")
+	check(g.guide_title_label.text.contains("RIVER"), "first objective is catching logs from the river")
 	check(g.guide_active and g.guide_route_visible and g.guide_marker.active, "guide marker active at start")
-	check(g.guide_target == WorldView.POND_CENTER, "first guide target is the pond")
-	check(g.guide_index == 0 and g.guide_marker.target == WorldView.POND_CENTER, "guide index and marker target")
+	check(g.guide_target == WorldView.RIVER_CENTER, "first guide target is the river flow")
+	check(g.guide_index == 0 and g.guide_marker.target == WorldView.RIVER_CENTER, "guide index and marker target")
 	check(g.coins_label.text == "30", "coins HUD label")
 	check(g.carry_hud_label.text == "L0 P0", "carry HUD label")
 	check(g.yard_label.text == "LV 0/2", "yard HUD label")
-	check(g.pond_label.text == "POND 6/10", "pond label")
+	check(g.pond_label.text == "RIVER LOGS 0", "river label")
 	check(g.sawmill_label.text == "INTAKE 6/10  SAWS 1", "sawmill label")
 	check(g.stack_label.text == "STACK 0/6", "stack label")
 	check(g.shop_label.text == "SHOP 0/4  PEOPLE 0", "shop label")
 	check(g.dock_label.text.contains("DOCK 0/4"), "dock label")
 	check(not g.conveyor_label.visible, "conveyor label hidden until bought")
-	check(g.world_view.pads.size() == 7, "seven purchase pads visible at start")
+	check(g.world_view.pads.size() == 8, "eight purchase pads visible at start")
 	check(g.conveyor_pad_label.visible and g.conveyor_pad_label.text == "CONVEYOR\n%d" % g.conveyor_cost(), "conveyor pad label")
+	check(g.dam_pad_label.visible and g.dam_pad_label.text == "DAM\n%d" % g.dam_cost(), "dam pad label")
 	check(g.saw_pad_label.visible and g.saw_pad_label.text == "SAW\n%d" % g.next_saw_cost(), "saw pad label")
 	check(g.feeder_pad_label.visible and g.feeder_pad_label.text == "FEEDER\n%d" % g.feeder_cost(), "feeder pad label")
 	check(g.yard_pad_label.visible and g.yard_pad_label.text == "YARD\n%d" % g.next_yard_cost(), "yard pad label")
@@ -256,7 +269,8 @@ func _test_daily_load_and_guide() -> void:
 	check(g.server_pad_label.visible and g.server_pad_label.text == "SERVER\n%d" % g.server_cost(), "server pad label")
 	check(g.loader_pad_label.visible and g.loader_pad_label.text == "LOADER\n%d" % g.loader_cost(), "loader pad label")
 	# Pads sit next to the action they upgrade.
-	check(g.pad_conveyor_pos().distance_to(WorldView.POND_CENTER) < 240.0, "conveyor pad is near the river pond action")
+	check(g.pad_conveyor_pos().distance_to(WorldView.RIVER_CENTER) < 300.0, "conveyor pad is near the river action")
+	check(g.pad_dam_pos().distance_to(WorldView.RIVER_CENTER) < 220.0, "dam pad sits on the river bank")
 	check(g.pad_feeder_pos().distance_to(WorldView.SAWMILL_CENTER) < 230.0, "feeder pad is near the sawmill")
 	check(g.pad_craftbot_pos().distance_to(WorldView.TABLE_BENCH_POS) < 180.0, "craftbot pad is near the workshop benches")
 	check(g.pad_server_pos().distance_to(WorldView.SHOP_COUNTER_CENTER) < 230.0, "server pad is near the shop counter")
@@ -272,6 +286,14 @@ func _test_daily_load_and_guide() -> void:
 		var tex := Art.texture(asset_name)
 		check(tex != null and tex.get_width() > 0 and tex.get_height() > 0, "%s sprite loads" % asset_name)
 		check(Art.TARGET_HEIGHT.has(asset_name), "%s has a target height" % asset_name)
+	g.player_view.set_facing("front")
+	check(g.player_view._art_key() == "lumber_worker_front", "player front sprite key")
+	g.player_view.set_facing("back")
+	check(g.player_view._art_key() == "lumber_worker_back", "player back sprite key")
+	_advance(g, 6)
+	check(g.river_logs.size() > 0, "river stream spawns catchable logs")
+	check(g.river_flow.log_progresses.size() == g.river_logs.size(), "river flow view mirrors active river logs")
+	check(g.guide_target != WorldView.RIVER_CENTER or g.logs_gathered > 0 or g.guide_index > 0, "guide follows the passing river log")
 	check(Registry.title("lumber") == "LUMBER TYCOON", "registry title")
 	check(ResourceLoader.exists(Registry.scene_path("lumber")), "lumber scene registered")
 	g.queue_free()
@@ -302,10 +324,10 @@ func _test_joystick_and_camera() -> void:
 	g._move_to(Vector2(900.0, 1500.0))
 	for _i in 40:
 		g._update_camera(0.05)
-	check(g.guide_target == WorldView.POND_CENTER, "guide target still the pond")
+	check(g.guide_target == WorldView.RIVER_CENTER, "guide target is the river flow")
 	check(g.world_camera.position.distance_to(g.player_pos) > 120.0, "guided camera frames player together with the next objective")
 	check(g.world_camera.zoom.x < 1.49 and g.world_camera.zoom.x >= 1.15, "guided camera zooms out to fit the target")
-	g._move_to(WorldView.POND_CENTER + Vector2(0.0, 90.0))
+	g._move_to(WorldView.RIVER_CENTER + Vector2(0.0, 90.0))
 	for _i in 40:
 		g._update_camera(0.05)
 	check(absf(g.world_camera.zoom.x - 1.5) < 0.03, "camera returns to close follow zoom near the objective")
@@ -321,16 +343,17 @@ func _test_full_guided_chain() -> void:
 	print("== lumber smoke: guided chain log -> saw -> chair & table -> two shops ==")
 	_practice_session(77777)
 	var g: Node = await _spawn(_tiny_level({"starting_money": 30, "goal_coins": 10000}))
-	# Step 1: gather at pond.
-	g._move_to(WorldView.POND_CENTER)
-	g._interact()
-	check(g.pond == 1 and g.carry_logs == 1 and g.logs_gathered == 1, "pond pickup adds a carried log")
-	check(g.guide_index == 1, "guide advances to step 2 after first gather")
+	# Step 1: catch a floating log from the flowing river.
+	g._move_to(WorldView.RIVER_CENTER)
+	var caught := _wait_for(g, func() -> bool: return g.carry_logs >= 1, 120)
+	check(caught and g.logs_gathered >= 1, "catching a passing river log adds it to carry")
+	check(g.guide_index == 1, "guide advances to step 2 after first catch")
 	check(g.guide_title_label.text.contains("SAWMILL"), "guide card shows the sawmill step")
 	check(g.guide_marker.target == WorldView.SAWMILL_CENTER, "marker moves to the sawmill")
+	var carry_before: int = g.carry_logs
 	g._interact()
-	check(g.carry_logs == 1, "pickup cooldown stops instant double pick")
-	g._world_tick()
+	check(g.carry_logs == carry_before, "catch cooldown stops instant double catch")
+	_advance(g, 1)
 	# Step 2: deliver to sawmill.
 	g._move_to(WorldView.SAWMILL_CENTER)
 	g._interact()
@@ -383,7 +406,7 @@ func _test_full_guided_chain() -> void:
 	check(_serve_table(g), "truck served a table at the dock")
 	check(g.tables == 0 and g.tables_sold == 1 and g.earned == 42 and g.money == 72, "table pays 30 coins")
 	check(g.guide_index == 8, "guide advances to the conveyor step")
-	check(g.guide_title_label.text == "Buy a CONVEYOR at the river POND pad", "guide asks for the conveyor machine")
+	check(g.guide_title_label.text == "Buy a CONVEYOR at the river bank pad", "guide asks for the conveyor machine")
 	check(g.guide_progress_label.text.contains("72") and g.guide_progress_label.text.contains("30"), "guide shows saved coins vs conveyor cost")
 	check(g.guide_target == g.pad_conveyor_pos(), "guide target is the conveyor pad")
 	g._move_to(g.pad_conveyor_pos())
@@ -417,7 +440,7 @@ func _test_guide_waits_for_affordable_conveyor() -> void:
 	_craft_chair_cycle(g)
 	check(_serve_chair(g), "second chair sale makes the conveyor affordable")
 	check(g.money == 84 and g.guide_index == 8, "guide remains on conveyor step at 84 coins")
-	check(g.guide_title_label.text == "Buy a CONVEYOR at the river POND pad", "card switches to the conveyor pad once affordable")
+	check(g.guide_title_label.text == "Buy a CONVEYOR at the river bank pad", "card switches to the conveyor pad once affordable")
 	check(g.guide_target == g.pad_conveyor_pos(), "marker targets the conveyor pad once affordable")
 	check(g.guide_marker.active, "route line shows for the affordable pad")
 	g._move_to(g.pad_conveyor_pos())
@@ -431,14 +454,15 @@ func _test_guide_waits_for_affordable_conveyor() -> void:
 func _test_carry_max_indicators() -> void:
 	print("== lumber smoke: carry MAX indicators ==")
 	_practice_session(24680)
-	var g: Node = await _spawn(_tiny_level({"starting_money": 300, "carry_capacity": 2, "plank_carry": 2, "pond_capacity": 10, "starting_pond_logs": 6}))
-	# Fill log carry to the cap.
-	g.pickup_cd = 0
-	g._move_to(WorldView.POND_CENTER)
-	g._interact()
-	g.pickup_cd = 0
-	g._interact()
-	check(g.carry_logs == 2, "log carry filled to cap")
+	var g: Node = await _spawn(_tiny_level({"starting_money": 300, "carry_capacity": 2, "plank_carry": 2, "pond_capacity": 10}))
+	# Fill log carry to the cap by catching logs from the river.
+	g._move_to(WorldView.RIVER_CENTER)
+	var fill_n := 0
+	while g.carry_logs < 2 and fill_n < 180:
+		_advance(g, 1)
+		g._interact()
+		fill_n += 1
+	check(g.carry_logs == 2, "log carry filled to cap from the river")
 	g.manual_sim = true
 	g._sync_labels()
 	check(g.carry_label.text.contains("MAX") and g.carry_label.text.contains("L2"), "player carry label shows MAX at log cap")
@@ -458,6 +482,45 @@ func _test_carry_max_indicators() -> void:
 	check(g.conveyor_items.size() == 4, "conveyor carries its full cap of 4 logs")
 	check(g.conveyor_label.visible and g.conveyor_label.text == "CONVEYOR 4/4 MAX", "conveyor label shows MAX at cap")
 	check(g.conveyor_label.get_theme_color("font_color") == Color("#ff9f43"), "conveyor label changes color at cap")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _test_dam_and_fishing() -> void:
+	print("== lumber smoke: flowing river, expiry and DAM pond upgrade ==")
+	_practice_session(11223)
+	var g: Node = await _spawn(_tiny_level({
+		"starting_money": 200, "river_ticks": 2, "river_window_ticks": 4,
+		"pond_capacity": 4, "dam_cost": 40,
+	}))
+	_advance(g, 1)
+	check(g.river_logs.size() == 1 and g.river_logs[0] == 4, "river spawns a catchable log with its window")
+	_advance(g, 8)
+	check(g.river_logs.size() <= 3, "missed river logs expire after their window")
+	var all_valid := true
+	for t in g.river_logs:
+		if int(t) <= 0 or int(t) > int(g.level["river_window_ticks"]):
+			all_valid = false
+	check(all_valid, "active river log timers stay within the catch window")
+	check(g.river_flow.log_progresses.size() == g.river_logs.size(), "river flow mirrors active logs")
+	# Buy the DAM upgrade on the river bank pad.
+	check(g.dam_cost() == 40, "dam cost from level")
+	g._move_to(g.pad_dam_pos())
+	g._interact()
+	check(g.dam_bought and g.money == 160, "dam bought from its river bank pad")
+	check(not g.dam_pad_label.visible, "dam pad hides once built")
+	check(g.world_view.dam_bought, "world view shows the dam and pond")
+	check(g.river_logs.is_empty(), "dam replaces the flowing river stream")
+	check(g.guide_target == WorldView.POND_CENTER, "guide moves to the dam pond")
+	_advance(g, 12)
+	check(g.pond == 4, "dam pond fills up to its capacity and retains logs")
+	check(g.pond_label.text == "POND 4/4", "pond label shows retained logs")
+	g.pickup_cd = 0
+	g._move_to(WorldView.POND_CENTER)
+	g._interact()
+	check(g.carry_logs == 1 and g.pond == 3 and g.logs_gathered == 1, "picking from the dam pond adds a carried log")
+	check(g.pond_label.text == "POND 3/4", "pond label updates after picking")
+	check(g.guide_index >= 1, "first caught log advances the guide")
 	g.queue_free()
 	await get_tree().process_frame
 
@@ -497,7 +560,7 @@ func _test_pads_and_capacities() -> void:
 func _test_machines_and_automated_guides() -> void:
 	print("== lumber smoke: machines automate the chain and hide automated route lines ==")
 	_practice_session(99999)
-	var lvl := _tiny_level({"starting_money": 800, "pond_capacity": 10, "starting_pond_logs": 8})
+	var lvl := _tiny_level({"starting_money": 800, "pond_capacity": 10})
 	var g: Node = await _spawn(lvl)
 	# Buys all five machines through their nearby pads.
 	g._move_to(g.pad_conveyor_pos())
@@ -543,7 +606,7 @@ func _test_machines_and_automated_guides() -> void:
 func _test_stuck_overlay() -> void:
 	print("== lumber smoke: stuck overlay ==")
 	_practice_session(12121)
-	var lvl := _tiny_level({"starting_saws": 0, "starting_money": 0, "starting_logs": 0, "starting_pond_logs": 0, "goal_coins": 10000})
+	var lvl := _tiny_level({"starting_saws": 0, "starting_money": 0, "starting_logs": 0, "goal_coins": 10000})
 	var g: Node = await _spawn(lvl)
 	check(g.saws == 0 and g._is_stuck(), "no saws and broke is stuck")
 	g._check_end()
@@ -561,7 +624,7 @@ func _test_win_and_daily_save() -> void:
 	GameSession.date_string = TEST_DATE
 	GameSession.seed_value = 0
 	GameSession.difficulty = 0
-	var lvl := _tiny_level({"starting_money": 30, "goal_coins": 12, "starting_logs": 0, "starting_pond_logs": 1})
+	var lvl := _tiny_level({"starting_money": 30, "goal_coins": 12, "starting_logs": 0})
 	var g: Node = await _spawn(lvl)
 	check(g.money == 30, "override level used")
 	_craft_chair_cycle(g)
@@ -584,7 +647,7 @@ func _test_win_and_daily_save() -> void:
 func _test_practice_and_menu() -> void:
 	print("== lumber smoke: practice mode and menu ==")
 	_practice_session(54321)
-	var g: Node = await _spawn(_tiny_level({"starting_money": 40, "goal_coins": 10, "starting_logs": 0, "starting_pond_logs": 1}))
+	var g: Node = await _spawn(_tiny_level({"starting_money": 40, "goal_coins": 10, "starting_logs": 0}))
 	check(g.mode == "practice", "practice mode")
 	check(g.difficulty == 1, "practice difficulty from session")
 	var menu: Node = _find_menu(g)
