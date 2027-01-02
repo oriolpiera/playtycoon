@@ -7,13 +7,13 @@ const Rules := preload("res://games/lumber/lumber_rules.gd")
 const GROWTH := 1.25
 const REQUIRED_KEYS := [
 	"version", "game", "seed", "difficulty", "tick_ms", "starting_money",
-	"starting_saws", "starting_logs", "starting_pond_logs", "chair_value",
-	"table_value", "pond_capacity", "river_ticks", "log_capacity",
+	"starting_saws", "starting_logs", "chair_value",
+	"table_value", "pond_capacity", "river_ticks", "river_window_ticks", "log_capacity",
 	"plank_capacity", "chair_capacity", "table_capacity", "queue_capacity",
 	"carry_capacity", "plank_carry", "saw_ticks", "chair_ticks", "table_ticks",
 	"max_saws", "saw_base_cost", "saw_cost_growth", "saw_costs",
 	"conveyor_cost", "conveyor_ticks", "feeder_ticks", "craftbot_ticks",
-	"loader_cost", "loader_ticks", "server_ticks", "yard_upgrade_costs",
+	"loader_cost", "dam_cost", "loader_ticks", "server_ticks", "yard_upgrade_costs",
 	"yard_upgrade_saws", "yard_upgrade_planks", "yard_upgrade_chairs",
 	"yard_upgrade_tables", "yard_upgrade_carry", "yard_upgrade_plank_carry",
 	"goal_coins", "par_ticks", "solution",
@@ -38,11 +38,11 @@ static func validate(level: Dictionary) -> Dictionary:
 	var starting_money := int(level["starting_money"])
 	var starting_saws := int(level["starting_saws"])
 	var starting_logs := int(level["starting_logs"])
-	var starting_pond_logs := int(level["starting_pond_logs"])
 	var chair_value := int(level["chair_value"])
 	var table_value := int(level["table_value"])
 	var pond_capacity := int(level["pond_capacity"])
 	var river_ticks := int(level["river_ticks"])
+	var river_window_ticks := int(level["river_window_ticks"])
 	var log_capacity := int(level["log_capacity"])
 	var plank_capacity := int(level["plank_capacity"])
 	var chair_capacity := int(level["chair_capacity"])
@@ -61,6 +61,7 @@ static func validate(level: Dictionary) -> Dictionary:
 	var feeder_ticks := int(level["feeder_ticks"])
 	var craftbot_ticks := int(level["craftbot_ticks"])
 	var loader_cost := int(level["loader_cost"])
+	var dam_cost := int(level["dam_cost"])
 	var loader_ticks := int(level["loader_ticks"])
 	var server_ticks := int(level["server_ticks"])
 	var up_saws := int(level["yard_upgrade_saws"])
@@ -78,8 +79,6 @@ static func validate(level: Dictionary) -> Dictionary:
 		errors.append("starting_saws out of range: %d" % starting_saws)
 	if starting_logs < 0:
 		errors.append("starting_logs negative: %d" % starting_logs)
-	if starting_pond_logs < 0 or starting_pond_logs > pond_capacity:
-		errors.append("starting_pond_logs out of range: %d" % starting_pond_logs)
 	if chair_value <= 0 or chair_value > 1000:
 		errors.append("chair_value out of range: %d" % chair_value)
 	if table_value <= 0 or table_value > 1000:
@@ -88,6 +87,8 @@ static func validate(level: Dictionary) -> Dictionary:
 		errors.append("pond_capacity out of range: %d" % pond_capacity)
 	if river_ticks < 1 or river_ticks > 200:
 		errors.append("river_ticks out of range: %d" % river_ticks)
+	if river_window_ticks < 1 or river_window_ticks > 400:
+		errors.append("river_window_ticks out of range: %d" % river_window_ticks)
 	if log_capacity < 1 or log_capacity > 100:
 		errors.append("log_capacity out of range: %d" % log_capacity)
 	if starting_logs > log_capacity:
@@ -120,6 +121,8 @@ static func validate(level: Dictionary) -> Dictionary:
 		errors.append("conveyor_cost out of range: %d" % conveyor_cost)
 	if loader_cost <= 0 or loader_cost > 100000:
 		errors.append("loader_cost out of range: %d" % loader_cost)
+	if dam_cost <= 0 or dam_cost > 100000:
+		errors.append("dam_cost out of range: %d" % dam_cost)
 	if conveyor_ticks < 1 or conveyor_ticks > 100:
 		errors.append("conveyor_ticks out of range: %d" % conveyor_ticks)
 	if feeder_ticks < 1 or feeder_ticks > 100:

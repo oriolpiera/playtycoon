@@ -245,3 +245,13 @@ lumber_log | 512 | a single floating brown wooden log with light cut end grain, 
 lumber_chair | 512 | a cute chunky wooden dining chair with warm honey wood, three-quarter front view, miniature furniture prop
 lumber_table | 512 | a cute chunky wooden dining table with warm honey wood, three-quarter view, miniature furniture prop
 lumber_robot_arm | 512 | a yellow industrial robotic arm on a round steel base with a gripper claw, cute miniature automation machine prop
+
+# Lumber Tycoon second batch (seed 42, 512 px, output_godot/lumber2):
+# grid-aligned sawmill replacement + remaining characters/vehicles/dam prop.
+lumber_sawmill_iso | 512 | a wooden lumber sawmill building with mint green pitched roof, open front with three circular saw blades, warm timber walls, strict orthographic 2:1 isometric grid alignment with base edges parallel to 26.5 degree isometric tile axes and front corner pointing down, cute miniature factory building
+lumber_worker_front | 512 | a friendly lumberjack mill worker wearing an orange high visibility vest and yellow hard hat, facing the camera in three-quarter front view, smiling, full body standing with arms at sides, cute chunky cartoon character
+lumber_worker_back | 512 | a friendly lumberjack mill worker wearing an orange high visibility vest and yellow hard hat, seen from behind in three-quarter rear view, full body standing with arms at sides, cute chunky cartoon character
+lumber_customer_a | 512 | a cute chubby village customer wearing a coral orange shirt and dark brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+lumber_customer_b | 512 | a cute chubby village customer wearing a sky blue shirt and chestnut brown hair, standing three-quarter front view, full body, cute chunky cartoon character smiling
+lumber_truck | 512 | a cute small timber delivery truck with a stack of golden wooden planks on its flatbed, red cab, facing three-quarter left, isometric vehicle, cute miniature truck prop
+lumber_dam | 512 | a small wooden log dam barrier across a river with wooden posts and horizontal beams, strict orthographic 2:1 isometric grid alignment, cute miniature lumber prop

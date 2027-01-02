@@ -1,7 +1,7 @@
 # Lumber Tycoon
 
-Status: movement prototype (joystick + river cascade log pond + timed circular
-saws + yard plank stack + chair/table furniture workshops + people shop counter
+Status: movement prototype (joystick + flowing river log catching + optional
+DAM pond + timed circular saws + yard plank stack + chair/table furniture workshops + people shop counter
 + truck dock queue + machine automations + guided step-by-step objectives,
 daily + practice, headless smoke tests). Game id `lumber`, title `LUMBER
 TYCOON`. Inspired by mobile lumber-sawmill ads and one-worker carry-stack
@@ -37,14 +37,21 @@ The defining UX is **guided focus**:
 - **Playfield**: fixed 1080x1920 portrait forest mill floor, playable bounds
   `(112, 440)-(968, 1530)`, player speed 430 px/s, fixed 100 ms tick, start at
   `(540, 1110)` between the sawmill, workshop and shops.
-- **River cascade & pond** (`POND_CENTER = (252, 624)`, radius 112): logs
-  slide along the diagonal isometric upper river chute, teeter on the
-  waterfall lip, drop with gravity and spin, splash into the pond and drift to
-  a stop (animated by `lumber_river_flow.gd`; foam lanes, splash rings and a
-  subtle splash sound create the waterfall tension). The river current adds
-  one log every `river_ticks = 2` up to `pond_capacity = 10` (starting pond
-  stock 6). Standing in the pond picks one log into the log carry (base cap
-  `carry_capacity = 4`, `+1` per yard tier) with a 2-tick pickup cooldown.
+- **Flowing river** (`RIVER_LOG_START = (530, 485)` to `RIVER_LOG_END = (22, 739)`,
+  `RIVER_CENTER = (276, 612)`): logs float down the diagonal 2:1 isometric
+  river every `river_ticks = 2`; each log stays catchable for
+  `river_window_ticks = 16` ticks (up to ~8 concurrent logs) and is lost if it
+  flows past. Walk near a passing log (within `CATCH_RADIUS = 84 px`) to catch
+  it into the log carry (base cap `carry_capacity = 4`, `+1` per yard tier)
+  with a 2-tick catch cooldown. `lumber_river_flow.gd` draws the moving
+  whitewater streaks and every active catchable log along the current.
+- **Dam upgrade (optional pond)** (`DAM` pad at `(396, 600)` on the river
+  bank): buying the dam for `dam_cost` blocks the river and creates a pond at
+  `POND_CENTER = (252, 624)` (radius 112) that retains incoming logs up to
+  `pond_capacity = 10` instead of letting them expire; any logs currently in
+  the river are transferred into the pond. Standing in the dam pond picks one
+  log with the same carry cap/cooldown and the conveyor scoops from the pond
+  as well.
 - **Sawmill** (`SAWMILL_CENTER = (564, 804)`, radius 112): walking to the
   sawmill drops carried logs into the intake up to `log_capacity = 10` and
   starts one free saw per tick while intake logs remain. Each saw runs a
@@ -74,9 +81,12 @@ The defining UX is **guided focus**:
   `table_value = 30` coins; the truck drives off loaded with a table stack.
 - **Purchase pads next to the action they upgrade** (edge-triggered through
   `PadZone`, one purchase per entry, hidden pads ignore foot traffic):
-  - `CONVEYOR` at `(396, 720)` near the pond/sawmill path: buys the log
-    conveyor machine (`conveyor_cost`) that carries up to 4 logs from the pond
-    along a visible belt to the sawmill intake every `conveyor_ticks`.
+  - `CONVEYOR` at `(204, 816)` near the river/sawmill belt: buys the log
+    conveyor machine (`conveyor_cost`) that scoops up to 4 logs from the river
+    (or dam pond) and carries them along a visible belt to the sawmill intake
+    every `conveyor_ticks`.
+  - `DAM` at `(396, 600)` on the river bank: buys the wooden dam wall
+    (`dam_cost`) that turns the lower river into the retention pond.
   - `SAW` at `(348, 816)` by the sawmill: buys the next circular saw for
     `saw_costs[saws]` while below `max_saws_cap()`.
   - `FEEDER` at `(732, 792)` by the sawmill: buys the saw auto-feeder robot arm
@@ -106,7 +116,8 @@ The defining UX is **guided focus**:
 ### Guided steps (one at a time)
 
 `lumber_game.gd` tracks `guide_index` (0..9) and `_guide_info()`:
-1. Gather logs from the river POND (`logs_gathered >= 1`)
+1. Catch logs from the flowing RIVER (`logs_gathered >= 1`) — target follows
+   the closest passing log (or the dam pond once built)
 2. Carry the logs to the SAWMILL (`logs_deposited >= 1`)
 3. Cut a PLANK at the SAWMILL (`planks_cut >= 1`, live saw progress)
 4. Pick planks from the YARD STACK (`planks_picked >= 1` or craftbot bought)
@@ -116,7 +127,7 @@ The defining UX is **guided focus**:
 7. Craft a TABLE at the TABLE BENCH (`tables_made >= 1`; needs 2 planks,
    dynamic substep as above)
 8. Serve a table at the TRUCK DOCK (`tables_sold >= 1`)
-9. Buy a CONVEYOR at the pond pad (`conveyor_bought`); while unaffordable the
+9. Buy a CONVEYOR at the river bank pad (`conveyor_bought`); while unaffordable the
    card shows coins saved and points the camera/marker at the recommended
    production/sale loop, switching to the pad only once `money >= cost`.
 10. Free play: reach `goal_coins` (live earned progress; target follows the
@@ -144,7 +155,7 @@ every frame.
 - **Isometric vector 2.5D art + optional sprite kit**: `lumber_iso.gd` provides
   the isometric projection used by `lumber_world_view.gd`, which paints the
   diamond dirt board and iso tile grid, forest grass/pines, diagonal river
-  chute/waterfall, isometric plaza and truck road, sawmill with per-saw blades,
+  channel (and dam pond when bought), isometric plaza and truck road, sawmill with per-saw blades,
   tall plank stack with overflow triangle, workshop platform with chair and
   table benches (progress bars/ready badges), people shop counter with awning,
   truck dock, yard bays and blue purchase pads.
@@ -161,15 +172,17 @@ every frame.
 ## 2. Economy layer (pure, deterministic)
 
 `games/lumber/lumber_rules.gd`, `lumber_policy.gd`, `lumber_generator.gd` and
-`lumber_validator.gd` follow the shared economy contract. State terms: `pond`,
-`river_timer`, `logs` (sawmill intake), `planks` (yard stack), `chairs` (shop
+`lumber_validator.gd` follow the shared economy contract. State terms: `river_logs`
+(active catchable log timers), `river_timer`, `pond`, `dam_bought`, `logs`
+(sawmill intake), `planks` (yard stack), `chairs` (shop
 stock), `tables` (dock stock), `saws` with `saw_timers[]` (`0` idle, `>0`
 cutting, `-1` finished plank held because the stack is full), `chair_timer`
 and `table_timer` (`0` idle, `>0` crafting, `-1` finished piece held because
 its stock is full), `yard_level`, and machine flags/timers
 `conveyor_*`, `feeder_*`, `craftbot_*` (including `craftbot_prefer_table` for
-chair/table alternation), `loader_*`, `server_*`. Actions: `gather`
-(pond -> intake up to `log_capacity`), `cut` (intake log -> free saw timer),
+chair/table alternation), `loader_*`, `server_*`. Actions: `gather` (catch the
+oldest active river log into intake up to `log_capacity`, or take from the dam
+pond when built), `buy_dam`, `cut` (intake log -> free saw timer),
 `craft_chair` (1 plank -> chair bench timer), `craft_table` (2 planks -> table
 bench timer), `serve_shop` (sell all chairs for `chair_value`), `serve_dock`
 (sell all tables for `table_value`), `buy_saw`, `upgrade_yard`,
@@ -189,22 +202,23 @@ craftbot, server, loader).
 
 `data/lumber/difficulty.json`: `max_difficulty 6`, `daily_difficulty 4`,
 registry `practice_difficulty 3`. Common constants: `starting_money 30`,
-`starting_saws 1`, `starting_logs 6`, `starting_pond_logs 6`, `chair_value 12`,
-`table_value 30`, `pond_capacity 10`, `river_ticks 2`, `log_capacity 10`,
+`starting_saws 1`, `starting_logs 6`, `chair_value 12`,
+`table_value 30`, `pond_capacity 10`, `river_ticks 2`, `river_window_ticks 16`,
+`log_capacity 10`,
 `plank_capacity 6`, `chair_capacity 4`, `table_capacity 4`, `queue_capacity 4`,
 `carry_capacity 4`, `plank_carry 4`, `conveyor_ticks 2`, `feeder_ticks 2`,
 `craftbot_ticks 2`, `loader_ticks 10`, `server_ticks 8`, growth 1.25, yard
 upgrade bonuses `+1` saw cap / `+2` stack / `+1` chair capacity / `+2` table
 capacity / `+1` log carry / `+1` plank carry.
 
-| d | saw_ticks | chair_ticks | table_ticks | max saws (base -> total) | base saw cost | conveyor | loader | yard upgrades | goal coins | par window |
+| d | saw_ticks | chair_ticks | table_ticks | max saws (base -> total) | base saw cost | conveyor | loader | dam | yard upgrades | goal coins | par window |
 |---:|---:|---:|---:|---|---:|---:|---:|---|---:|---|
-| 1 | 45 | 10 | 20 | 3 -> 5 | 25 | 35 | 50 | 40, 70 | 150 | 15-50 s |
-| 2 | 42 | 9 | 18 | 4 -> 6 | 25 | 45 | 60 | 50, 100 | 600 | 35-80 s |
-| 3 | 39 | 8 | 16 | 6 -> 8 | 26 | 55 | 75 | 80, 150 | 1200 | 50-105 s |
-| 4 | 36 | 7 | 14 | 7 -> 9 | 28 | 65 | 85 | 100, 190 | 2500 | 75-150 s |
-| 5 | 32 | 6 | 12 | 8 -> 10 | 30 | 75 | 100 | 130, 240 | 5000 | 110-210 s |
-| 6 | 28 | 5 | 10 | 9 -> 11 | 32 | 85 | 120 | 160, 300 | 9000 | 150-280 s |
+| 1 | 45 | 10 | 20 | 3 -> 5 | 25 | 35 | 50 | 90 | 40, 70 | 150 | 15-50 s |
+| 2 | 42 | 9 | 18 | 4 -> 6 | 25 | 45 | 60 | 140 | 50, 100 | 600 | 35-80 s |
+| 3 | 39 | 8 | 16 | 6 -> 8 | 26 | 55 | 75 | 200 | 80, 150 | 1200 | 50-105 s |
+| 4 | 36 | 7 | 14 | 7 -> 9 | 28 | 65 | 85 | 280 | 100, 190 | 2500 | 75-150 s |
+| 5 | 32 | 6 | 12 | 8 -> 10 | 30 | 75 | 100 | 380 | 130, 240 | 5000 | 110-210 s |
+| 6 | 28 | 5 | 10 | 9 -> 11 | 32 | 85 | 120 | 500 | 160, 300 | 9000 | 150-280 s |
 
 ## 3. Files & verification
 
@@ -218,8 +232,9 @@ capacity / `+1` log carry / `+1` plank carry.
   diagonal river/waterfall backdrop, yard bays, sawmill, plank stack, workshop
   with two benches, people shop counter, truck dock and road queue markers,
   purchase pads.
-- `games/lumber/lumber_river_flow.gd`: animated rapids, waterfall logs,
-  splashes and pond stock logs.
+- `games/lumber/lumber_river_flow.gd`: animated whitewater streaks, active
+  catchable river logs along the current, and bobbing pond stock logs when the
+  dam retains them.
 - `games/lumber/lumber_machine_view.gd`: conveyor belt with riding logs, robot
   arms for feeder/craftbot/loader/server and status lamps.
 - `games/lumber/lumber_customer_view.gd`, `lumber_truck_view.gd`: people and
@@ -230,7 +245,7 @@ capacity / `+1` log carry / `+1` plank carry.
   eleven-game rotation segment from 2027-01-14 in `data/schedule.json` adds
   `lumber` to the daily cycle (first lumber daily: 2027-01-15).
 - `tests/test_lumber_generator.gd`: rules/policy/generator/validator suite
-  (316 checks, 360-seed sweep, 50-date daily sweep). Locked seed: `lumber`
+  (332 checks, 360-seed sweep, 50-date daily sweep). Locked seed: `lumber`
   2026-12-28 -> `1994730455`.
 - `tests/smoke_lumber_game.tscn`: daily load + guided card, joystick +
   guided camera framing, full guided chair/table/two-channel chain, conveyor

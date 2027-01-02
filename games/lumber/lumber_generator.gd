@@ -43,7 +43,7 @@ static func difficulty_params(difficulty: int) -> Dictionary:
 		"starting_money": int(cfg["starting_money"]),
 		"starting_saws": int(cfg["starting_saws"]),
 		"starting_logs": int(cfg["starting_logs"]),
-		"starting_pond_logs": int(cfg["starting_pond_logs"]),
+		"river_window_ticks": int(cfg["river_window_ticks"]),
 		"chair_value": int(cfg["chair_value"]),
 		"table_value": int(cfg["table_value"]),
 		"pond_capacity": int(cfg["pond_capacity"]),
@@ -74,6 +74,7 @@ static func difficulty_params(difficulty: int) -> Dictionary:
 		"saw_base_cost": int(row["saw_base_cost"]),
 		"conveyor_cost": int(row["conveyor_cost"]),
 		"loader_cost": int(row["loader_cost"]),
+		"dam_cost": int(row["dam_cost"]),
 		"yard_upgrade_costs": upgrade_costs,
 		"goal_coins": int(row["goal_coins"]),
 		"par_min_ticks": int(row["par_min_ticks"]),
@@ -104,6 +105,7 @@ static func _build(rng: RandomNumberGenerator, params: Dictionary, seed: int) ->
 	var base_cost: int = maxi(1, int(params["saw_base_cost"]) + rng.randi_range(-2, 2))
 	var conveyor_cost_value: int = maxi(5, roundi(float(int(params["conveyor_cost"]) + rng.randi_range(-5, 5)) / 5.0) * 5)
 	var loader_cost_value: int = maxi(5, roundi(float(int(params["loader_cost"]) + rng.randi_range(-5, 5)) / 5.0) * 5)
+	var dam_cost_value: int = maxi(10, roundi(float(int(params["dam_cost"]) + rng.randi_range(-10, 10)) / 5.0) * 5)
 
 	var upgrade_costs: Array = (params["yard_upgrade_costs"] as Array).duplicate()
 	var upgrade_saws := int(params["yard_upgrade_saws"])
@@ -121,7 +123,7 @@ static func _build(rng: RandomNumberGenerator, params: Dictionary, seed: int) ->
 		"starting_money": int(params["starting_money"]),
 		"starting_saws": int(params["starting_saws"]),
 		"starting_logs": int(params["starting_logs"]),
-		"starting_pond_logs": int(params["starting_pond_logs"]),
+		"river_window_ticks": int(params["river_window_ticks"]),
 		"chair_value": int(params["chair_value"]),
 		"table_value": int(params["table_value"]),
 		"pond_capacity": int(params["pond_capacity"]),
@@ -145,6 +147,7 @@ static func _build(rng: RandomNumberGenerator, params: Dictionary, seed: int) ->
 		"feeder_ticks": int(params["feeder_ticks"]),
 		"craftbot_ticks": int(params["craftbot_ticks"]),
 		"loader_cost": loader_cost_value,
+		"dam_cost": dam_cost_value,
 		"loader_ticks": int(params["loader_ticks"]),
 		"server_ticks": int(params["server_ticks"]),
 		"yard_upgrade_costs": upgrade_costs,

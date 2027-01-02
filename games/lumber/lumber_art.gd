@@ -11,6 +11,12 @@ const TARGET_HEIGHT := {
 	"lumber_chair": 46.0,
 	"lumber_table": 38.0,
 	"lumber_robot_arm": 118.0,
+	"lumber_worker_front": 118.0,
+	"lumber_worker_back": 118.0,
+	"lumber_customer_a": 100.0,
+	"lumber_customer_b": 100.0,
+	"lumber_truck": 96.0,
+	"lumber_dam": 90.0,
 }
 
 static var use_art := true

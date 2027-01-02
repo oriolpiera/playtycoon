@@ -12,6 +12,7 @@ const SKINS := [Color("#ffe2c4"), Color("#f2c59b"), Color("#d9a273"), Color("#b7
 var shirt := Color("#ff7a59")
 var hair := Color("#3b2a20")
 var skin := Color("#ffe2c4")
+var art_key := "lumber_customer_a"
 var facing := "front"
 var waiting := false
 var has_chair := false
@@ -28,6 +29,7 @@ func setup(seed_value: int) -> void:
 	shirt = SHIRTS[posmod(seed_value * 5 + 1, SHIRTS.size())]
 	hair = HAIRS[posmod(seed_value * 3 + 2, HAIRS.size())]
 	skin = SKINS[posmod(seed_value * 7 + 3, SKINS.size())]
+	art_key = "lumber_customer_a" if posmod(seed_value, 2) == 0 else "lumber_customer_b"
 	queue_redraw()
 
 
@@ -49,6 +51,14 @@ func _draw() -> void:
 	var line := 3.0
 	var outline := Style.OUTLINE_DEEP
 	Style.fill_ellipse(self, Vector2(0.0, 38.0), Vector2(23.0, 7.0), Color(0.02, 0.02, 0.10, 0.26))
+	var tex := Art.texture(art_key)
+	if tex != null:
+		Art.draw_bottom_centered(self, tex, Vector2(0.0, 38.0), 100.0)
+		if has_chair:
+			_draw_chair(Vector2(0.0, 8.0), 0.86)
+		elif waiting:
+			_draw_demand_bubble(Vector2(2.0, -80.0))
+		return
 	for lx in [-11.0, 3.0]:
 		var leg := Rect2(lx, 18.0, 8.0, 20.0)
 		Style.gradient_round_rect(self, leg.grow(line), 5.0, outline, outline, 4)

@@ -5,7 +5,6 @@
   "starting_money": 30,
   "starting_saws": 1,
   "starting_logs": 6,
-  "starting_pond_logs": 6,
   "chair_value": 12,
   "table_value": 30,
   "pond_capacity": 10,
@@ -45,7 +44,8 @@
       ],
       "goal_coins": 150,
       "par_min_ticks": 150,
-      "par_max_ticks": 500
+      "par_max_ticks": 500,
+      "dam_cost": 90
     },
     {
       "level": 2,
@@ -62,7 +62,8 @@
       ],
       "goal_coins": 600,
       "par_min_ticks": 350,
-      "par_max_ticks": 800
+      "par_max_ticks": 800,
+      "dam_cost": 140
     },
     {
       "level": 3,
@@ -79,7 +80,8 @@
       ],
       "goal_coins": 1200,
       "par_min_ticks": 500,
-      "par_max_ticks": 1050
+      "par_max_ticks": 1050,
+      "dam_cost": 200
     },
     {
       "level": 4,
@@ -96,7 +98,8 @@
       ],
       "goal_coins": 2500,
       "par_min_ticks": 750,
-      "par_max_ticks": 1500
+      "par_max_ticks": 1500,
+      "dam_cost": 280
     },
     {
       "level": 5,
@@ -113,7 +116,8 @@
       ],
       "goal_coins": 5000,
       "par_min_ticks": 1100,
-      "par_max_ticks": 2100
+      "par_max_ticks": 2100,
+      "dam_cost": 380
     },
     {
       "level": 6,
@@ -130,7 +134,9 @@
       ],
       "goal_coins": 9000,
       "par_min_ticks": 1500,
-      "par_max_ticks": 2800
+      "par_max_ticks": 2800,
+      "dam_cost": 500
     }
-  ]
+  ],
+  "river_window_ticks": 16
 }
