@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _test_daily_load_and_guide()
 	await _test_joystick_and_camera()
 	await _test_full_guided_chain()
+	await _test_guide_waits_for_affordable_saw()
 	await _test_pads_and_capacities()
 	await _test_helpers()
 	await _test_stuck_overlay()
@@ -254,17 +255,84 @@ func _test_full_guided_chain() -> void:
 	check(g.money == money_before + 10, "coins paid for sold plank")
 	check(g.guide_index == 6, "guide advances to saw purchase step")
 	check(g.leavers.size() == 1, "served truck drives away")
-	# Step 5 (step 7 of card): buy a second saw at the saw pad.
-	g.money = 100
+	# Step 5 (step 7 of card): buy a second saw at the saw pad with the coins
+	# earned from the sale (starting 40 + 10 = 50, second saw costs 32).
+	check(g.money == 50, "sale left exactly the earned coins")
 	g._move_to(g.pad_saw_pos())
 	g._interact()
 	check(g.saws == 2 and g.saws_bought == 1, "saw purchased at the pad")
+	check(g.money == 18, "saw purchase charged the sale coins")
 	check(g.saw_timers.size() == 2, "new saw has a timer slot")
 	check(g.guide_index == 7, "guide completes the 7 tutorial steps")
 	check(g.guide_step_label.text == "GOAL", "guide card switches to the coin goal")
 	check(g.guide_title_label.text.contains("coins"), "goal card shows coin target")
 	check(g.guide_progress_label.text.begins_with("Earned"), "goal card shows earned progress")
 	check(g.guide_root.position == Vector2.ZERO or g.guide_root.modulate.a < 1.0, "guide card animates on completion")
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _complete_sale_cycle(g: Node) -> void:
+	# One full gather -> saw -> stack -> dock -> truck sale cycle.
+	g.pickup_cd = 0
+	g._move_to(WorldView.POND_CENTER)
+	g._interact()
+	g._move_to(WorldView.SAWMILL_CENTER)
+	g._interact()
+	var before_planks: int = g.plank_stack
+	g._world_tick()
+	# Step away so the saw runs once and does not auto-restart.
+	g._move_to(Vector2(540.0, 1100.0))
+	var guard := 0
+	while g.plank_stack <= before_planks and guard < 30:
+		g._world_tick()
+		guard += 1
+	g.pickup_cd = 0
+	g._move_to(WorldView.STACK_CENTER)
+	g._interact()
+	g._move_to(WorldView.DOCK_CENTER)
+	g._interact()
+	var sold_before: int = g.planks_sold
+	guard = 0
+	while g.planks_sold == sold_before and guard < 40:
+		g._world_tick()
+		g._update_trucks(8.0)
+		guard += 1
+
+
+func _test_guide_waits_for_affordable_saw() -> void:
+	print("== lumber smoke: guide waits until the second saw is affordable ==")
+	_practice_session(24680)
+	# Difficulty-6 style jitter: starting 30 coins, second saw costs 43.
+	# After one sale the player has 40 coins and cannot buy it yet.
+	var lvl := _tiny_level({
+		"starting_money": 30, "starting_logs": 2, "starting_pond_logs": 2,
+		"max_saws": 2, "saw_base_cost": 34, "saw_costs": [34, 43, 54, 68],
+		"goal_coins": 10000,
+	})
+	var g: Node = await _spawn(lvl)
+	check(g.next_saw_cost() == 43, "second saw costs 43 coins")
+	_complete_sale_cycle(g)
+	check(g.money == 40 and g.earned == 10, "first sale leaves 40 coins, short of 43")
+	check(g.guide_index == 6, "guide stays on the saw step while unaffordable")
+	check(g.guide_step_label.text == "STEP 7/7", "guide still shows the final tutorial step")
+	check(g.guide_title_label.text.contains("more coins"), "card asks for the missing coins instead of the pad")
+	check(g.guide_progress_label.text.begins_with("Coins 40 / 43"), "card shows coin progress toward the saw")
+	check(g.guide_target != g.pad_saw_pos(), "camera and marker do not target the unaffordable pad")
+	check(g.guide_marker.target == g.guide_target, "world marker follows the production/sale target")
+	check(g.guide_view.progress_fraction < 1.0, "progress bar reflects partial savings")
+	# Follow the guide for one more sale cycle without adding any money.
+	_complete_sale_cycle(g)
+	check(g.money == 50 and g.earned == 20, "second sale makes the saw affordable")
+	check(g.guide_index == 6, "guide still needs the actual purchase")
+	check(g.guide_title_label.text == "Buy a second SAW at the SAW pad", "card switches to the SAW pad once affordable")
+	check(g.guide_progress_label.text.contains("50 coins") and g.guide_progress_label.text.contains("43"), "card shows affordable coin balance")
+	check(g.guide_target == g.pad_saw_pos(), "camera and marker now target the SAW pad")
+	check(g.guide_marker.target == g.pad_saw_pos(), "world marker points at the SAW pad")
+	g._move_to(g.pad_saw_pos())
+	g._interact()
+	check(g.saws == 2 and g.money == 7, "second saw bought from earned coins only")
+	check(g.guide_index == 7, "guide completes after the affordable purchase")
 	g.queue_free()
 	await get_tree().process_frame
 

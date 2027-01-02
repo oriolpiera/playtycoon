@@ -83,7 +83,11 @@ The defining UX is **guided focus**:
 4. Pick planks from the YARD STACK (`planks_picked >= 1`)
 5. Load the planks at the TRUCK DOCK (`planks_loaded >= 1`)
 6. Serve a waiting truck at the DOCK (`planks_sold >= 1`)
-7. Buy a second SAW at the SAW pad (`saws > starting_saws`)
+7. Buy a second SAW at the SAW pad (`saws > starting_saws`): if the second
+   saw is not affordable yet (for example at high difficulty after one
+   sale), the card, camera and marker stay on the production/sale loop and
+   show coins saved toward the saw; once affordable the target switches to
+   the SAW pad.
 8. Free play: reach `goal_coins` (live earned progress; target follows the
    recommended next station from the current carry/stock state)
 

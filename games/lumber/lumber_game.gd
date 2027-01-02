@@ -1409,13 +1409,34 @@ func _guide_info() -> Dictionary:
 			}
 		6:
 			var done6 := saws > int(level["starting_saws"])
-			var cost := maxi(0, next_saw_cost())
+			if done6:
+				return {
+					"step": "STEP 7/%d" % GUIDE_STEPS,
+					"title": "Second SAW bought!",
+					"progress": "Saws %d  -  keep the mill running" % saws,
+					"fraction": 1.0,
+					"target": pad_saw_pos(),
+				}
+			var cost := next_saw_cost()
+			if cost >= 0 and money >= cost:
+				return {
+					"step": "STEP 7/%d" % GUIDE_STEPS,
+					"title": "Buy a second SAW at the SAW pad",
+					"progress": "You have %d coins - buy a SAW for %d" % [money, cost],
+					"fraction": 1.0,
+					"target": pad_saw_pos(),
+				}
+			# Not affordable yet: keep the player on the production/sale loop
+			# until the next saw is within reach, then point at the SAW pad.
+			var target_cost := maxi(0, cost)
+			var missing := maxi(1, target_cost - money)
+			var coins_frac := clampf(float(money) / float(maxi(1, target_cost)), 0.0, 1.0) if target_cost > 0 else 0.0
 			return {
 				"step": "STEP 7/%d" % GUIDE_STEPS,
-				"title": "Buy a second SAW at the SAW pad",
-				"progress": "Saws %d  -  next %d coins" % [saws, cost],
-				"fraction": 1.0 if done6 else 0.0,
-				"target": pad_saw_pos(),
+				"title": "Sell planks - %d more coins for a SAW" % missing,
+				"progress": "Coins %d / %d  -  follow the marker" % [money, target_cost],
+				"fraction": coins_frac,
+				"target": _recommended_target(),
 			}
 	return {
 		"step": "GOAL",
